@@ -1510,8 +1510,12 @@ textarea {
   gap: 0.3125rem;
   min-inline-size: 0;
 }
-.list[data-view='list'] .item__score .tier:not(.tier--none) {
+.list[data-view='list'] .item__score :is(.tier:not(.tier--none), .mention) {
   inline-size: 10rem;
+}
+/* The caption sits centered under the badge, as wide as the badge. */
+.list[data-view='list'] .item__score .mention {
+  text-align: center;
 }
 .badge-row {
   display: flex;
@@ -1522,7 +1526,6 @@ textarea {
 
 /* ── Honorable mention: a gold bookmark on the cover, a gold edge on the row, the words under the score ── */
 .mention {
-  padding-inline-start: 0.25rem;
   color: var(--hl-fg);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1554,12 +1557,28 @@ textarea {
   background: var(--hl-solid);
 }
 
-/* ── S+ (95–100): the letter block in a violet-to-magenta gradient, a hairline edge, a ring round the cover ── */
+/* ── S+ (95–100): a gradient letter block, a hairline edge, a ring round the cover, and now and then a faint glint ── */
 .tier--top {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tier-sp-solid) 60%, transparent);
 }
 .tier--top .tier__name {
   background: linear-gradient(135deg, var(--tier-s-fg), var(--tier-sp-fg));
+}
+/*
+ * The glint: a soft band of light crossing the badge. It sits under the text (z-index -1 inside the
+ * badge's own stacking context), so the letters never lose contrast while it passes.
+ */
+.tier--top::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, var(--glint, rgb(255 255 255 / 0.28)) 50%, transparent 70%);
+  transform: translateX(-110%);
+  pointer-events: none;
 }
 :is(.item--top .item__cover, .top-item--top .top-item__cover, .watch-card--top .watch-card__cover) {
   border-radius: var(--radius-sm);
@@ -1570,11 +1589,10 @@ textarea {
   font-weight: 600;
 }
 
-/* ── Perfect 100: the whole badge in the gradient with a slow sheen, a glowing double ring, a tinted row ── */
+/* ── Perfect 100: the whole badge in the gradient, a brighter glint, a breathing glow, a light running round the cover ── */
 .tier--perfect {
-  background: linear-gradient(110deg, var(--tier-s-fg) 20%, var(--tier-sp-fg) 50%, var(--tier-s-fg) 80%);
-  background-size: 250% 100%;
-  background-position: 100% 0;
+  --glint: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.9));
+  background: linear-gradient(110deg, var(--tier-s-fg), var(--tier-sp-fg));
   color: var(--tier-sp-bg);
   box-shadow: 0 2px 12px -4px var(--tier-sp-solid);
 }
@@ -1582,29 +1600,47 @@ textarea {
   background: var(--tier-sp-bg);
   color: var(--tier-sp-fg);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .tier--perfect {
-    animation: perfect-sheen 6s ease-in-out infinite alternate;
-  }
-}
-@keyframes perfect-sheen {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
+@property --ring-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
 :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover) {
   overflow: visible;
+  outline: none;
 }
+/* The ring: a band of violet, magenta and a bright highlight, masked to a 2.5px frame. */
 :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover)::after {
   content: '';
   position: absolute;
-  inset: -7px;
-  border: 1.5px solid color-mix(in oklch, var(--tier-sp-solid) 55%, transparent);
-  border-radius: calc(var(--radius-sm) + 7px);
-  box-shadow: 0 0 18px 1px color-mix(in oklch, var(--tier-sp-solid) 35%, transparent);
+  inset: -5px;
+  padding: 2.5px;
+  border-radius: calc(var(--radius-sm) + 5px);
+  /* A dimmer violet frame with one bright comet of light on it; the comet is what runs round. */
+  --ring-base: color-mix(in oklch, var(--tier-sp-solid) 50%, transparent);
+  background: conic-gradient(
+    from var(--ring-angle),
+    var(--ring-base) 0deg,
+    var(--ring-base) 250deg,
+    var(--tier-sp-solid) 300deg,
+    var(--perfect-glint) 340deg,
+    var(--perfect-comet) 352deg,
+    var(--ring-base) 360deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* The glow behind the ring. */
+:is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover)::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  z-index: -1;
+  border-radius: calc(var(--radius-sm) + 5px);
+  box-shadow: 0 0 20px 2px color-mix(in oklch, var(--tier-sp-solid) 40%, transparent);
   pointer-events: none;
 }
 :is(.item--perfect .item__title, .top-item--perfect .top-item__title) {
@@ -1622,4 +1658,57 @@ textarea {
 /* On the podium a perfect title's step glows. */
 .top-item--perfect .top-item__step {
   box-shadow: 0 -6px 24px -10px var(--tier-sp-solid);
+}
+
+/* ── The motion. Nothing moves when the system asks for reduced motion. ── */
+@media (prefers-reduced-motion: no-preference) {
+  /* S+: one slow glint every nine seconds. */
+  .tier--top::after {
+    animation: tier-glint 9s ease-in-out infinite;
+  }
+  /* 100: a glint every four seconds, a glow that breathes, a light that runs round the cover. */
+  .tier--perfect::after {
+    animation-duration: 4s;
+  }
+  .tier--perfect {
+    animation: perfect-breathe 3.2s ease-in-out infinite;
+  }
+  :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover)::after {
+    animation: ring-turn 5s linear infinite;
+  }
+  :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover)::before {
+    animation: ring-breathe 3.2s ease-in-out infinite;
+  }
+}
+@keyframes tier-glint {
+  0%,
+  78% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+@keyframes perfect-breathe {
+  0%,
+  100% {
+    box-shadow: 0 2px 10px -4px var(--tier-sp-solid);
+  }
+  50% {
+    box-shadow: 0 2px 18px -2px var(--tier-sp-solid);
+  }
+}
+@keyframes ring-turn {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+@keyframes ring-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }

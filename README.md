@@ -153,11 +153,11 @@ The final score is the refined score when set, otherwise the OA score × 10 (OA 
 
 No badge carries icons or glyphs; the top of the scale stands out by finish instead.
 
-**S+** (95–100): the letter block is a violet-to-magenta gradient, the badge has a hairline edge, and the cover gets a thin ring.
+**S+** (95–100): the letter block is a violet-to-magenta gradient, the badge has a hairline edge, the cover gets a thin ring, and every nine seconds a faint glint crosses the badge.
 
-**A perfect 100** outshines the rest of S+: the whole badge is filled with the gradient and a slow sheen moves across it, the label reads "Perfect", the cover gets a second glowing ring, the row is tinted, and in the Top 10 its podium step glows. The score and label are in `PERFECT_SCORE` / `PERFECT_LABEL` in `src/config/rating.ts`.
+**A perfect 100** outshines the rest of S+: the whole badge is filled with the gradient, a brighter glint crosses it every four seconds and its glow slowly breathes; the label reads "Perfect"; a bright point of light runs round a glowing frame on the cover; the row is tinted, and in the Top 10 its podium step glows. The glint passes under the text, so it never costs contrast. Nothing moves when the system asks for reduced motion. The score and label are in `PERFECT_SCORE` / `PERFECT_LABEL` in `src/config/rating.ts`.
 
-**Honorable mention** is for a title that deserves a nod whatever its tier. Tick "Give this title an honorable mention" in the admin panel and it gets three gold marks: a bookmark hanging from the top of its cover, a thin gold edge on the left of its row, and the words "Honorable mention" under its score. The tier badge itself stays as it is. In the Top 10 and on the watching cards the bookmark alone marks it. They can be filtered with "✧ Honorable mentions".
+**Honorable mention** is for a title that deserves a nod whatever its tier. Tick "Give this title an honorable mention" in the admin panel and it gets three gold marks: a bookmark hanging from the top of its cover, a thin gold edge on the left of its row, and the words "Honorable mention" centered under its score. The tier badge itself stays as it is. In the Top 10 and on the watching cards the bookmark alone marks it. They can be filtered with "✧ Honorable mentions".
 
 **Top 10.** The first three stand on a podium (2 · 1 · 3) with larger covers and steps whose height shows the place; places 4–10 follow as compact rows. On narrow screens the podium becomes three large rows.
 

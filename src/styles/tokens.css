@@ -31,6 +31,7 @@
   /* Perfect 100: the glint that runs across its badge. Dark enough (light theme) or light enough
      (dark theme) that the badge text keeps at least 4.5:1 at every point of the sweep. */
   --perfect-glint: light-dark(oklch(0.47 0.21 330), oklch(0.9 0.08 320));
+  --perfect-comet: light-dark(oklch(0.62 0.26 340), oklch(0.98 0.03 320));
 
   /* Status dots */
   --st-watching: light-dark(oklch(0.58 0.15 150), oklch(0.74 0.15 150));
