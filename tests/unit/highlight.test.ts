@@ -47,65 +47,70 @@ describe('highlight', () => {
     expect(names).toEqual(['Mid', 'Low']);
   });
 
-  it('marks the card and its badge, and says why with a caption', () => {
+  it('puts a small rosette right after the score, and leaves the badge as it is', () => {
     const html = renderItem(get('Mid'));
     expect(html).toContain('<li class="item item--highlight"');
-    expect(html).toContain('class="tier tier--highlight" data-tier="c"');
-    // The caption sits right after the score badge, so the tint never comes from nowhere.
-    expect(html).toContain('</span><span class="mention"><span aria-hidden="true">✧</span>Honorable mention</span></span>');
+    expect(html).toContain('class="tier" data-tier="c"');
+    expect(html).not.toContain('tier--highlight');
+    expect(html).toMatch(/<\/span><span class="mention" title="Honorable mention"><svg[^>]*aria-hidden="true">/);
+    expect(html).toContain('<span class="vh">Honorable mention</span>');
     const plain = renderItem(get('Plain'));
     expect(plain).not.toContain('highlight');
     expect(plain).not.toContain('Honorable mention');
   });
 
-  it('applies in the Top 10 and on the watching cards too, each with the caption', () => {
+  it('shows the rosette in the Top 10 and on the watching cards too', () => {
     const top = renderTop([get('Mid')]);
-    expect(top).toContain('class="top-item top-item--highlight top-item--first"');
-    expect(top).toContain('Honorable mention');
+    expect(top).toContain('class="top-item top-item--highlight top-item--podium top-item--p1"');
+    expect(top).toContain('title="Honorable mention"');
     const watching = { ...get('Mid'), status: 'Watching' as const, watched: 3 };
     const card = renderWatching([watching], 1);
     expect(card).toContain('<li class="watch-card watch-card--highlight">');
-    expect(card).toContain('Honorable mention');
+    expect(card).toContain('title="Honorable mention"');
   });
 });
 
 describe('the top tier look', () => {
-  // OA 10 → 100 (perfect), a refined 97 (S+ but not perfect), OA 9 → 90 (S).
+  // OA 10 → 100 (perfect), a refined 97 (S but not perfect), a refined 89 (A+, just below S).
   const view = annotate([item('Best', { score: 10 }), item('Near', { score: 9 }), item('Great', { score: 9 })], {
     'oa:near': note({ refinedScore: 97 }),
+    'oa:great': note({ refinedScore: 89 }),
   });
   const get = (title: string) => view.find((i) => i.title === title)!;
 
-  it('gives only S+ the special badge, and only 100 the crown and the "Perfect" label', () => {
-    expect(tierBadge(97)).toContain('class="tier tier--top" data-tier="sp"');
-    expect(tierBadge(97)).toContain('Masterpiece');
-    expect(tierBadge(95)).not.toContain('tier--perfect');
+  it('gives only S the special badge, and only 100 the crown and the "Perfect" label', () => {
+    expect(tierBadge(97)).toContain('class="tier tier--top" data-tier="s"');
+    expect(tierBadge(97)).toContain('Exceptional');
+    expect(tierBadge(90)).toContain('class="tier tier--top" data-tier="s"');
+    expect(tierBadge(99)).not.toContain('tier--perfect');
     const perfect = tierBadge(100);
-    expect(perfect).toContain('class="tier tier--top tier--perfect" data-tier="sp"');
+    expect(perfect).toContain('class="tier tier--top tier--perfect" data-tier="s"');
     expect(perfect).toContain('class="tier__crown"');
     expect(perfect).toContain('<span class="tier__label">Perfect</span>');
-    expect(perfect).toContain('title="S+ · 100 · Perfect"');
-    expect(perfect).not.toContain('Masterpiece');
-    expect(tierBadge(94)).toContain('class="tier" data-tier="s"');
-    expect(tierBadge(94)).not.toContain('tier--top');
+    expect(perfect).toContain('title="S · 100 · Perfect"');
+    expect(perfect).not.toContain('Exceptional');
+    expect(tierBadge(89)).toContain('class="tier" data-tier="ap"');
+    expect(tierBadge(89)).not.toContain('tier--top');
   });
 
-  it('marks S+ and perfect cards in the list and in the Top 10', () => {
+  it('marks S and perfect cards in the list, and puts the first three on a podium', () => {
     expect(renderItem(get('Best'))).toContain('<li class="item item--top item--perfect"');
     expect(renderItem(get('Near'))).toContain('<li class="item item--top"');
     expect(renderItem(get('Great'))).toContain('<li class="item"');
-    const top = renderTop([get('Best'), get('Near'), get('Great')]);
-    expect(top).toContain('class="top-item top-item--top top-item--perfect top-item--first"');
-    expect(top).toContain('<li class="top-item top-item--top">');
+    const top = renderTop([get('Best'), get('Near'), get('Great'), get('Great')]);
+    expect(top).toContain('class="top-item top-item--top top-item--perfect top-item--podium top-item--p1"');
+    expect(top).toContain('class="top-item top-item--top top-item--podium top-item--p2"');
+    expect(top).toContain('class="top-item top-item--podium top-item--p3"');
     expect(top).toContain('<li class="top-item">');
+    expect(top).toContain('<span class="top-item__step" aria-hidden="true"><span class="top-item__rank">1</span></span>');
   });
 
-  it('keeps the S+ badge when an S+ title is also highlighted', () => {
+  it('keeps the S badge when an S title also has an honorable mention', () => {
     const both = annotate([item('Best', { score: 10 })], { 'oa:best': note({ highlight: true }) })[0]!;
     const html = renderItem(both);
     expect(html).toContain('<li class="item item--top item--perfect item--highlight"');
     expect(html).toContain('class="tier tier--top tier--perfect"');
-    expect(html).not.toContain('tier--highlight');
+    expect(html).toContain('class="mention"');
   });
 });
 

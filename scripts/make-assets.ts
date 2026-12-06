@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { SITE } from '../src/config/site';
 
+const avatar = readFileSync('public/avatar.webp').toString('base64');
 const font = readFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2').toString('base64');
 const arcs = (cx: number, y: number, count: number, first: number, step: number, color: string, fade = 0.7): string =>
   Array.from({ length: count }, (_, i) => {
@@ -18,22 +19,22 @@ const arcs = (cx: number, y: number, count: number, first: number, step: number,
 const og = `<!doctype html><html><head><style>
 @font-face{font-family:Inter;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:100 900}
 *{margin:0;box-sizing:border-box}
-body{width:1200px;height:630px;background:#fbfaf8;color:#1d1b19;font-family:Inter,sans-serif;position:relative;overflow:hidden}
+body{width:1200px;height:630px;background:#faf9fc;color:#1a181e;font-family:Inter,sans-serif;position:relative;overflow:hidden}
 svg{position:absolute;right:88px;bottom:0}
 .t{position:absolute;left:88px;top:196px}
-.a{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:#1d1b19;color:#fbfaf8;font-size:36px;font-weight:600;margin-bottom:36px}
+.a{display:block;width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:36px;box-shadow:0 0 0 3px #faf9fc,0 0 0 6px #773ac1}
 h1{font-size:76px;font-weight:650;letter-spacing:-0.035em;line-height:1.05}
-p{margin-top:20px;font-size:28px;color:#5b5752}
-.r{position:absolute;left:0;right:0;bottom:0;height:1px;background:#d9d6d2}
+p{margin-top:20px;font-size:28px;color:#4e4b54}
+.r{position:absolute;left:0;right:0;bottom:0;height:1px;background:#e0dee4}
 </style></head><body>
 <svg width="560" height="280" viewBox="0 0 560 280">
-${arcs(280, 280, 5, 80, 44, '#8f8b85')}<path d="M238 280A42 42 0 0 1 322 280Z" fill="#b8233c"/></svg>
-<div class="t"><div class="a">${SITE.nickname.slice(0, 1)}</div><h1>${SITE.title.replace(/'/g, '&#39;')}</h1><p>Ratings, tiers and stats for everything I have watched</p></div>
+${arcs(280, 280, 5, 80, 44, '#87858c')}<path d="M238 280A42 42 0 0 1 322 280Z" fill="#773ac1"/></svg>
+<div class="t"><img class="a" src="data:image/webp;base64,${avatar}" alt=""><h1>${SITE.title.replace(/'/g, '&#39;')}</h1><p>Ratings, tiers and stats for everything I have watched</p></div>
 <div class="r"></div></body></html>`;
 
-const icon = `<!doctype html><html><head><style>*{margin:0}body{width:180px;height:180px;background:#fbfaf8}</style></head><body>
-<svg width="180" height="180" viewBox="0 0 32 32" fill="none" stroke="#b8233c" stroke-width="2" stroke-linecap="round">
-<path d="M11.5 22a4.5 4.5 0 0 1 9 0z" fill="#b8233c" stroke="none"/><path d="M7.5 22a8.5 8.5 0 0 1 17 0"/>
+const icon = `<!doctype html><html><head><style>*{margin:0}body{width:180px;height:180px;background:#faf9fc}</style></head><body>
+<svg width="180" height="180" viewBox="0 0 32 32" fill="none" stroke="#773ac1" stroke-width="2" stroke-linecap="round">
+<path d="M11.5 22a4.5 4.5 0 0 1 9 0z" fill="#773ac1" stroke="none"/><path d="M7.5 22a8.5 8.5 0 0 1 17 0"/>
 <path d="M3.5 22a12.5 12.5 0 0 1 25 0M3.5 26h25" opacity=".55"/></svg></body></html>`;
 
 const browser = await chromium.launch();

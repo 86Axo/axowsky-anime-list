@@ -77,12 +77,12 @@ test('a signed-in admin can save, and the public page shows the result', async (
     await page.goto('/?status=dropped');
     const row = page.locator(`#anime-list .item[data-key="${target.key}"]`);
     await expect(row.locator('.tier__num')).toHaveText('97');
-    await expect(row.locator('.tier__name')).toHaveText('S+');
-    // S+ gets its special look.
+    await expect(row.locator('.tier__name')).toHaveText('S');
+    // S (90–100) gets its special look.
     await expect(row).toHaveClass(/item--top/);
     await expect(row.locator('.tier')).toHaveClass(/tier--top/);
 
-    // A title with an honorable mention gets the quieter look and a caption that says why.
+    // A title with an honorable mention keeps its own tier badge and gets a small rosette after it.
     await request.put(targetUrl, {
       data: { refinedScore: 72, highlight: true, tags: ['e2e-tag'], review: 'Shown inline.', favoriteCharacter: 'E2E Hero' },
       headers,
@@ -90,9 +90,10 @@ test('a signed-in admin can save, and the public page shows the result', async (
     await page.reload();
     await expect(row).toHaveClass(/item--highlight/);
     await expect(row).not.toHaveClass(/item--top/);
-    await expect(row.locator('.tier')).toHaveClass(/tier--highlight/);
+    await expect(row.locator('.tier')).not.toHaveClass(/tier--top/);
     await expect(row.locator('.tier')).toHaveText(/^B\s*72\s*Good$/);
-    await expect(row.locator('.mention')).toHaveText('✧Honorable mention');
+    await expect(row.locator('.mention')).toBeVisible();
+    await expect(row.locator('.mention')).toHaveAttribute('title', 'Honorable mention');
     await page.locator('#filter-tier').selectOption('highlighted');
     await expect(page.locator('#anime-list .item')).toHaveCount(1);
     await expect(row.locator('.chips li')).toHaveText('e2e-tag');
@@ -213,9 +214,9 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await row.locator('[data-cast] .adm-pill', { hasText: 'Kanade Tachibana' }).click();
   await expect(row.locator('[name="favoriteCharacter"]')).toHaveValue('Kanade Tachibana');
   await row.locator('[name="review"]').fill('Admin e2e review.');
-  // Highlighting is a single checkbox; the preview badge shows the look straight away.
+  // The honorable mention is a single checkbox; the preview shows the rosette straight away.
   await row.locator('[data-highlight]').check();
-  await expect(row.locator('[data-preview] .tier')).toHaveClass(/tier--highlight/);
+  await expect(row.locator('[data-preview] .mention')).toBeVisible();
   await save.click();
   await expect(row.locator('.adm-status')).toHaveText('Saved.');
   await expect(row.locator('.adm-row__marks')).toContainText('✧ honorable mention');

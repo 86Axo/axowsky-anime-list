@@ -193,17 +193,14 @@ textarea {
   gap: 1.25rem;
 }
 .avatar {
-  display: grid;
-  place-items: center;
   inline-size: 4rem;
   block-size: 4rem;
   flex: none;
   border-radius: 50%;
-  background: var(--text);
-  color: var(--bg);
-  font-size: 1.625rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  object-fit: cover;
+  background: var(--surface-2);
+  /* A thin violet ring, set off from the picture by a gap in the page color. */
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
 }
 .profile__name {
   font-size: var(--fs-xl);
@@ -359,8 +356,8 @@ textarea {
   color: var(--text-3);
   font-weight: 400;
 }
-[data-tier='sp'] { --tier-bg: var(--tier-sp-bg); --tier-fg: var(--tier-sp-fg); --tier-solid: var(--tier-sp-solid); }
 [data-tier='s'] { --tier-bg: var(--tier-s-bg); --tier-fg: var(--tier-s-fg); --tier-solid: var(--tier-s-solid); }
+[data-tier='ap'] { --tier-bg: var(--tier-ap-bg); --tier-fg: var(--tier-ap-fg); --tier-solid: var(--tier-ap-solid); }
 [data-tier='a'] { --tier-bg: var(--tier-a-bg); --tier-fg: var(--tier-a-fg); --tier-solid: var(--tier-a-solid); }
 [data-tier='bp'] { --tier-bg: var(--tier-bp-bg); --tier-fg: var(--tier-bp-fg); --tier-solid: var(--tier-bp-solid); }
 [data-tier='b'] { --tier-bg: var(--tier-b-bg); --tier-fg: var(--tier-b-fg); --tier-solid: var(--tier-b-solid); }
@@ -368,10 +365,13 @@ textarea {
 [data-tier='c'] { --tier-bg: var(--tier-c-bg); --tier-fg: var(--tier-c-fg); --tier-solid: var(--tier-c-solid); }
 [data-tier='dp'] { --tier-bg: var(--tier-dp-bg); --tier-fg: var(--tier-dp-fg); --tier-solid: var(--tier-dp-solid); }
 [data-tier='d'] { --tier-bg: var(--tier-d-bg); --tier-fg: var(--tier-d-fg); --tier-solid: var(--tier-d-solid); }
+[data-tier='ep'] { --tier-bg: var(--tier-ep-bg); --tier-fg: var(--tier-ep-fg); --tier-solid: var(--tier-ep-solid); }
 [data-tier='e'] { --tier-bg: var(--tier-e-bg); --tier-fg: var(--tier-e-fg); --tier-solid: var(--tier-e-solid); }
 [data-tier='fp'] { --tier-bg: var(--tier-fp-bg); --tier-fg: var(--tier-fp-fg); --tier-solid: var(--tier-fp-solid); }
 [data-tier='f'] { --tier-bg: var(--tier-f-bg); --tier-fg: var(--tier-f-fg); --tier-solid: var(--tier-f-solid); }
 [data-tier='fm'] { --tier-bg: var(--tier-fm-bg); --tier-fg: var(--tier-fm-fg); --tier-solid: var(--tier-fm-solid); }
+[data-tier='z'] { --tier-bg: var(--tier-z-bg); --tier-fg: var(--tier-z-fg); --tier-solid: var(--tier-z-solid); }
+[data-tier='zm'] { --tier-bg: var(--tier-zm-bg); --tier-fg: var(--tier-zm-fg); --tier-solid: var(--tier-zm-solid); }
 
 .chips {
   display: flex;
@@ -494,28 +494,33 @@ textarea {
 }
 
 /* ── Top 10 ───────────────────────────────────────────────────────────────── */
+/*
+ * The first three stand on a podium in the order 2 · 1 · 3, each card resting on a step whose
+ * height shows its place. Places 4–10 follow as compact rows, three to a line.
+ */
 .top {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0 2.5rem;
-  container-type: inline-size;
+  align-items: end;
 }
 .top-item {
   position: relative;
   display: grid;
-  grid-template-columns: 2.75rem 3rem minmax(0, 1fr);
+  grid-template-columns: 2rem 3rem minmax(0, 1fr);
   align-items: center;
-  gap: 1rem;
-  padding-block: 1rem;
+  gap: 0.875rem;
+  padding-block: 0.875rem;
   border-block-start: 1px solid var(--border);
 }
 .top-item__rank {
   color: var(--text-3);
-  font-size: 1.75rem;
+  font-size: 1.375rem;
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .top-item__body {
   display: flex;
@@ -530,57 +535,163 @@ textarea {
   overflow-wrap: anywhere;
 }
 .top-item__meta {
-  display: none;
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
-/* #1 is the feature: a full-height first column with a large cover. */
-.top-item--first {
-  grid-row: span 3;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  align-items: start;
-  align-content: start;
-  gap: 0.875rem;
-  border-block-start-color: var(--accent);
+
+/* Podium cards */
+.top-item--podium {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0 0;
+  border: 0;
+  text-align: center;
 }
-.top-item--first .top-item__rank {
-  color: var(--accent);
-  font-size: 3.5rem;
-  font-weight: 200;
+.top-item--podium .top-item__body {
+  align-items: center;
+  padding-inline: 0.5rem;
 }
-.top-item--first .top-item__cover {
-  inline-size: min(100%, 13.75rem);
+.top-item--podium .title-line {
+  justify-content: center;
 }
-.top-item--first .top-item__title {
+.top-item--p1 {
+  grid-column: 2;
+}
+.top-item--p2 {
+  grid-column: 1;
+}
+.top-item--p3 {
+  grid-column: 3;
+}
+.top-item--p1 .top-item__cover {
+  inline-size: min(100%, 14.5rem);
+}
+.top-item--p2 .top-item__cover {
+  inline-size: min(100%, 10.5rem);
+}
+.top-item--p3 .top-item__cover {
+  inline-size: min(100%, 9rem);
+}
+.top-item--p1 .top-item__title {
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.02em;
 }
-.top-item--first .top-item__meta {
-  display: block;
+.top-item--p2 .top-item__title,
+.top-item--p3 .top-item__title {
+  font-size: var(--fs-md);
+  font-weight: 600;
 }
-@media (max-width: 60rem) {
-  .top {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .top-item--first {
-    grid-row: span 5;
-  }
+/* The step: a block under the card, tallest for first place, with the place number on it. */
+.top-item__step {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  margin-block-start: 0.25rem;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent) 22%, var(--surface-2)), var(--surface-2));
+  border-block-start: 2px solid color-mix(in oklch, var(--accent) 55%, transparent);
 }
-@media (max-width: 40rem) {
+.top-item--p1 .top-item__step {
+  block-size: 6.5rem;
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent) 38%, var(--surface-2)), var(--surface-2));
+  border-block-start-color: var(--accent);
+}
+.top-item--p2 .top-item__step {
+  block-size: 4.5rem;
+}
+.top-item--p3 .top-item__step {
+  block-size: 3rem;
+}
+.top-item__step .top-item__rank {
+  color: var(--text);
+  font-weight: 700;
+  text-align: center;
+}
+.top-item--p1 .top-item__step .top-item__rank {
+  color: var(--accent);
+  font-size: 3.25rem;
+}
+.top-item--p2 .top-item__step .top-item__rank {
+  font-size: 2.25rem;
+}
+.top-item--p3 .top-item__step .top-item__rank {
+  font-size: 1.75rem;
+}
+/* Places 4–10 start on the line after the podium. */
+.top-item:not(.top-item--podium):nth-child(-n + 6) {
+  margin-block-start: 1.5rem;
+}
+
+@media (max-width: 52rem) {
+  /* No room for a podium side by side: the three become large rows, largest first. */
   .top {
     grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
   }
-  .top-item--first {
+  .top-item--podium {
     grid-row: auto;
-    grid-template-columns: 2.75rem 5.5rem minmax(0, 1fr);
-    grid-template-rows: auto;
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: 3.5rem 6rem minmax(0, 1fr);
     align-items: center;
     gap: 1rem;
+    padding-block: 1rem;
+    border-block-start: 1px solid var(--border);
+    text-align: start;
   }
-  .top-item--first .top-item__rank {
-    font-size: 2.25rem;
+  .top-item--podium .top-item__body {
+    align-items: flex-start;
+    padding-inline: 0;
+  }
+  .top-item--podium .title-line {
+    justify-content: flex-start;
+  }
+  .top-item--podium .top-item__cover {
+    grid-column: 2;
+    grid-row: 1;
+    inline-size: 100%;
+  }
+  .top-item--podium .top-item__body {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .top-item__step {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    margin: 0;
+    border-radius: var(--radius);
+    border-block-start: 0;
+    border-inline-start: 3px solid color-mix(in oklch, var(--accent) 55%, transparent);
+  }
+  .top-item--p1 .top-item__step,
+  .top-item--p2 .top-item__step,
+  .top-item--p3 .top-item__step {
+    block-size: auto;
+  }
+  .top-item--p1 .top-item__step {
+    border-inline-start-color: var(--accent);
+  }
+  .top-item--p1 .top-item__cover {
+    inline-size: 100%;
+  }
+  .top-item--p1 {
+    grid-template-columns: 3.5rem 7.5rem minmax(0, 1fr);
+  }
+  .top-item--p3 {
+    grid-template-columns: 3.5rem 5rem minmax(0, 1fr);
+  }
+  .top-item:not(.top-item--podium):nth-child(-n + 6) {
+    margin-block-start: 0;
+  }
+}
+@media (max-width: 52rem) and (min-width: 36rem) {
+  .top-item--p1 .top-item__step .top-item__rank {
+    font-size: 2.75rem;
   }
 }
 
@@ -745,7 +856,7 @@ textarea {
 .list-head,
 .list[data-view='list'] .item {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 12.5rem 3.5rem 5rem;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 14rem 3.5rem;
   gap: 1rem;
   align-items: center;
 }
@@ -797,8 +908,7 @@ textarea {
   white-space: nowrap;
 }
 .item__progress,
-.item__mal,
-.item__added {
+.item__mal {
   color: var(--text-2);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
@@ -847,10 +957,10 @@ textarea {
 @container list (max-width: 56rem) {
   .list-head,
   .list[data-view='list'] .item {
-    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 12.5rem;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 12rem;
   }
-  .list-head :is(.col-mal, .col-added),
-  .list[data-view='list'] :is(.item__mal, .item__added) {
+  .list-head .col-mal,
+  .list[data-view='list'] .item__mal {
     display: none;
   }
 }
@@ -903,7 +1013,7 @@ textarea {
   font-size: var(--fs-sm);
   line-height: 1.3;
 }
-.list[data-view='grid'] :is(.item__meta, .item__mal, .item__added, .item__progress, .chips, .tier__label, .note, .fav__label) {
+.list[data-view='grid'] :is(.item__meta, .item__mal, .item__progress, .chips, .tier__label, .note, .fav__label) {
   display: none;
 }
 .list[data-view='grid'] .item__status {
@@ -1235,7 +1345,7 @@ textarea {
 @container list (min-width: 56.01rem) {
   .list-wrap[data-no-mal] .list-head,
   .list-wrap[data-no-mal] .list[data-view='list'] .item {
-    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 12.5rem 5rem;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 14rem;
   }
 }
 
@@ -1380,20 +1490,14 @@ textarea {
   }
 }
 
-/* ── Honorable mention: the caption that explains a highlighted title ─────── */
+/* ── Honorable mention: a small gold rosette after the score ──────────────── */
 .mention {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid var(--hl-solid);
-  border-radius: 999px;
-  background: var(--hl-bg);
-  color: var(--hl-fg);
-  font-size: var(--fs-xs);
-  font-weight: 550;
-  line-height: 1.5;
-  white-space: nowrap;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+  color: var(--hl-solid);
 }
 .badge-row {
   display: flex;
@@ -1410,37 +1514,50 @@ textarea {
 .list-wrap[data-view='list'] :is(.list-head, .list) {
   margin-inline: -0.625rem;
 }
+/* The score column: badge and mention on one line, a meter under them. */
 .item__score {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: 0.375rem;
+  min-inline-size: 0;
 }
-/* The tint is a rounded band behind the row, inset from the row's edges. */
-.list[data-view='list'] :is(.item--top, .item--highlight)::before {
+.meter {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 11rem;
+  block-size: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.meter__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  background: var(--tier-solid);
+}
+.list[data-view='grid'] .meter {
+  display: none;
+}
+/* The tint is a rounded band behind the row, inset from the row's edges. Only a perfect 100 has one. */
+.list[data-view='list'] .item--perfect::before {
   content: '';
   position: absolute;
   inset: 3px 0;
   z-index: -1;
   border-radius: var(--radius);
+  background: linear-gradient(90deg, var(--tier-s-bg), color-mix(in oklch, var(--tier-s-bg) 40%, transparent) 70%, transparent);
 }
 
-/* ── S+: the top tier gets its own look ───────────────────────────────────── */
+/* ── S (90–100): a solid violet badge with a sparkle and a ring round the cover ── */
 .tier--top {
-  position: relative;
-  overflow: hidden;
   background: var(--tier-fg);
   color: var(--tier-bg);
-  box-shadow: 0 2px 10px -3px color-mix(in oklch, var(--tier-solid) 70%, transparent);
 }
-.tier--top .tier__name,
-.tier--highlight .tier__name {
+.tier--top .tier__name {
   /* A row, so the mark sits beside the letter instead of pushing it out of the chip. */
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-.tier--top .tier__name {
   background: var(--tier-bg);
   color: var(--tier-fg);
 }
@@ -1449,70 +1566,23 @@ textarea {
   margin-inline-end: 0.2em;
   font-size: 0.7em;
 }
-/* A slow sheen crosses the badge every few seconds. */
-@media (prefers-reduced-motion: no-preference) {
-  .tier--top::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 38%, oklch(1 0 0 / 0.32) 50%, transparent 62%);
-    transform: translateX(-130%);
-    animation: sheen 6s var(--ease) infinite;
-    pointer-events: none;
-  }
-}
-@keyframes sheen {
-  0%,
-  70% {
-    transform: translateX(-130%);
-  }
-  100% {
-    transform: translateX(130%);
-  }
-}
 /* The ring goes on the cover's box, not the image: some of those boxes clip their content. */
 :is(.item--top .item__cover, .top-item--top .top-item__cover, .watch-card--top .watch-card__cover) {
   border-radius: var(--radius-sm);
-  outline: 2px solid var(--tier-sp-solid);
+  outline: 2px solid var(--tier-s-solid);
   outline-offset: 2px;
 }
 :is(.item--top .item__title, .top-item--top .top-item__title) {
-  font-weight: 650;
-}
-.list[data-view='list'] .item--top::before {
-  background: linear-gradient(90deg, color-mix(in oklch, var(--tier-sp-bg) 85%, transparent), transparent 60%);
-}
-.top-item--top .top-item__rank {
-  color: var(--tier-sp-solid);
-}
-
-/* ── Highlight: a quieter relative of the S+ look, set by hand ────────────── */
-.tier--highlight {
-  box-shadow: 0 0 0 1.5px var(--hl-solid);
-}
-.tier--highlight .tier__name::before {
-  content: '✧';
-  margin-inline-end: 0.2em;
-  font-size: 0.75em;
-}
-:is(.item--highlight:not(.item--top) .item__cover, .top-item--highlight:not(.top-item--top) .top-item__cover, .watch-card--highlight:not(.watch-card--top) .watch-card__cover) {
-  border-radius: var(--radius-sm);
-  outline: 1.5px solid var(--hl-solid);
-  outline-offset: 2px;
-}
-:is(.item--highlight .item__title, .top-item--highlight .top-item__title) {
   font-weight: 600;
 }
-.list[data-view='list'] .item--highlight:not(.item--top)::before {
-  background: linear-gradient(90deg, color-mix(in oklch, var(--hl-bg) 80%, transparent), transparent 42%);
-}
 
-/* ── Perfect 100: outshines the rest of S+ ────────────────────────────────── */
+/* ── Perfect 100: a crown, its own label, a glint and a glowing double ring ── */
 .tier--perfect {
-  background: linear-gradient(110deg, var(--tier-sp-fg) 25%, var(--perfect-glint) 50%, var(--tier-sp-fg) 75%);
+  position: relative;
+  background: linear-gradient(110deg, var(--tier-s-fg) 25%, var(--perfect-glint) 50%, var(--tier-s-fg) 75%);
   background-size: 260% 100%;
   background-position: 100% 0;
-  box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--tier-sp-solid), 0 3px 14px -3px var(--tier-sp-solid);
+  box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--tier-s-solid), 0 3px 14px -3px var(--tier-s-solid);
 }
 .tier--perfect .tier__name::before {
   content: none; /* the crown replaces the sparkle */
@@ -1534,7 +1604,6 @@ textarea {
     background-position: -160% 0;
   }
 }
-/* A second ring with a glow, a few pixels outside the S+ ring. */
 :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover) {
   position: relative;
   overflow: visible;
@@ -1543,14 +1612,23 @@ textarea {
   content: '';
   position: absolute;
   inset: -7px;
-  border: 1.5px solid color-mix(in oklch, var(--tier-sp-solid) 60%, transparent);
+  border: 1.5px solid color-mix(in oklch, var(--tier-s-solid) 60%, transparent);
   border-radius: calc(var(--radius-sm) + 7px);
-  box-shadow: 0 0 18px 1px color-mix(in oklch, var(--tier-sp-solid) 38%, transparent);
+  box-shadow: 0 0 18px 1px color-mix(in oklch, var(--tier-s-solid) 38%, transparent);
   pointer-events: none;
 }
-.list[data-view='list'] .item--perfect::before {
-  background: linear-gradient(90deg, var(--tier-sp-bg), color-mix(in oklch, var(--tier-sp-bg) 40%, transparent) 70%, transparent);
+:is(.item--perfect .item__title, .top-item--perfect .top-item__title) {
+  font-weight: 650;
 }
-.top-item--perfect .top-item__rank {
-  font-weight: 400;
+/* On the podium a perfect title's step glows and carries a crown above its number. */
+.top-item--perfect .top-item__step {
+  box-shadow: 0 -6px 24px -10px var(--tier-s-solid);
+}
+.top-item--perfect .top-item__step .top-item__rank::before {
+  content: '♛';
+  display: block;
+  margin-block-end: 0.1em;
+  color: var(--tier-s-solid);
+  font-size: 0.45em;
+  line-height: 1;
 }

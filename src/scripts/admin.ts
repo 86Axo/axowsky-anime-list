@@ -4,7 +4,7 @@ import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
 import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries, type ManualEntry } from '../lib/entries';
 import { annotate, rankRated, type ListItem, type ViewItem } from '../lib/model';
-import { tierBadge } from '../lib/render';
+import { mentionChip, tierBadge } from '../lib/render';
 import { STATUSES, type Annotation, type AnnotationMap } from '../lib/types';
 import { initThemeToggle } from './theme';
 
@@ -305,7 +305,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   /** Re-derive everything that depends on the current field values. */
   function refresh(): void {
     const n = read();
-    preview.innerHTML = tierBadge(finalScore(item.score, n.refinedScore), false, n.highlight);
+    preview.innerHTML = tierBadge(finalScore(item.score, n.refinedScore)) + mentionChip({ highlight: n.highlight });
     range.value = String(n.refinedScore ?? base ?? 50);
     counter.textContent = `${review.value.length} / ${LIMITS.review}`;
 

@@ -7,29 +7,30 @@
   color-scheme: light dark;
 
   /* Surfaces and ink */
-  --bg: light-dark(oklch(0.985 0.003 75), oklch(0.165 0.006 275));
-  --surface: light-dark(oklch(1 0 0), oklch(0.205 0.007 275));
-  --surface-2: light-dark(oklch(0.962 0.004 75), oklch(0.245 0.008 275));
-  --border: light-dark(oklch(0.905 0.005 75), oklch(0.305 0.009 275));
-  --border-strong: light-dark(oklch(0.62 0.008 75), oklch(0.56 0.01 275));
-  --text: light-dark(oklch(0.215 0.008 75), oklch(0.95 0.004 275));
-  --text-2: light-dark(oklch(0.42 0.008 75), oklch(0.79 0.008 275));
-  --text-3: light-dark(oklch(0.5 0.008 75), oklch(0.69 0.009 275));
+  /* Neutrals carry a faint violet tint, so grays sit with the accent instead of against it. */
+  --bg: light-dark(oklch(0.985 0.004 300), oklch(0.165 0.012 295));
+  --surface: light-dark(oklch(1 0 0), oklch(0.205 0.014 295));
+  --surface-2: light-dark(oklch(0.963 0.006 300), oklch(0.245 0.016 295));
+  --border: light-dark(oklch(0.905 0.008 300), oklch(0.305 0.018 295));
+  --border-strong: light-dark(oklch(0.62 0.012 300), oklch(0.56 0.02 295));
+  --text: light-dark(oklch(0.215 0.012 300), oklch(0.95 0.006 295));
+  --text-2: light-dark(oklch(0.42 0.014 300), oklch(0.79 0.014 295));
+  --text-3: light-dark(oklch(0.5 0.014 300), oklch(0.69 0.016 295));
 
-  /* One accent: the crimson of a dawn sky */
-  --accent: light-dark(oklch(0.5 0.19 18), oklch(0.76 0.14 18));
-  --accent-soft: light-dark(oklch(0.95 0.03 18), oklch(0.28 0.06 18));
-  --chart: light-dark(oklch(0.56 0.17 18), oklch(0.7 0.15 18));
+  /* One accent: violet */
+  --accent: light-dark(oklch(0.5 0.2 300), oklch(0.76 0.14 300));
+  --accent-soft: light-dark(oklch(0.95 0.035 300), oklch(0.28 0.07 300));
+  --chart: light-dark(oklch(0.55 0.19 300), oklch(0.7 0.15 300));
   --focus: light-dark(oklch(0.5 0.2 262), oklch(0.78 0.14 262));
 
-  /* Highlight: titles singled out by hand. Gold, so it never reads as the crimson of S+. */
+  /* Honorable mention: a small gold mark after the score. Gold, so it never reads as a tier color. */
   --hl-bg: light-dark(oklch(0.95 0.055 85), oklch(0.3 0.05 85));
   --hl-solid: light-dark(oklch(0.6 0.13 80), oklch(0.78 0.13 85));
   --hl-fg: light-dark(oklch(0.42 0.09 85), oklch(0.88 0.1 90));
 
   /* Perfect 100: the glint that runs across its badge. Dark enough (light theme) or light enough
      (dark theme) that the badge text keeps at least 4.5:1 at every point of the sweep. */
-  --perfect-glint: light-dark(oklch(0.5 0.19 32), oklch(0.9 0.08 40));
+  --perfect-glint: light-dark(oklch(0.47 0.21 330), oklch(0.9 0.08 320));
 
   /* Status dots */
   --st-watching: light-dark(oklch(0.58 0.15 150), oklch(0.74 0.15 150));
@@ -39,62 +40,74 @@
   --st-plan-to-watch: light-dark(oklch(0.62 0.01 275), oklch(0.66 0.01 275));
 
   /*
-   * Tier colors: one hue per tier, running through the spectrum from S+ (crimson) to E (violet).
-   * The three lowest tiers step out of the spectrum into a muted mauve and two grays.
+   * Tier colors run along the scale: violet at the top (S), through blue, teal, green, yellow and
+   * orange, to red (F−); the bottom two (Z, Z−) are ever darker reds instead of new hues.
    * -bg / -fg are the badge (text contrast ≥ 4.5:1), -solid is the chart bar (≥ 3:1 on the page).
    * Tier ids come from src/config/rating.ts; tests/unit/rating.test.ts checks the contrast of every tier.
    */
-  --tier-sp-bg: light-dark(oklch(0.945 0.04 15), oklch(0.31 0.07 15));
-  --tier-sp-fg: light-dark(oklch(0.42 0.16 15), oklch(0.87 0.08 15));
-  --tier-sp-solid: light-dark(oklch(0.58 0.2 15), oklch(0.72 0.17 15));
+  --tier-s-bg: light-dark(oklch(0.945 0.045 300), oklch(0.31 0.08 300));
+  --tier-s-fg: light-dark(oklch(0.42 0.17 300), oklch(0.87 0.08 300));
+  --tier-s-solid: light-dark(oklch(0.58 0.2 300), oklch(0.72 0.16 300));
 
-  --tier-s-bg: light-dark(oklch(0.945 0.045 42), oklch(0.31 0.065 42));
-  --tier-s-fg: light-dark(oklch(0.42 0.14 42), oklch(0.87 0.085 42));
-  --tier-s-solid: light-dark(oklch(0.58 0.18 42), oklch(0.72 0.16 42));
+  --tier-ap-bg: light-dark(oklch(0.945 0.04 279), oklch(0.31 0.075 279));
+  --tier-ap-fg: light-dark(oklch(0.42 0.16 279), oklch(0.87 0.075 279));
+  --tier-ap-solid: light-dark(oklch(0.58 0.19 279), oklch(0.72 0.15 279));
 
-  --tier-a-bg: light-dark(oklch(0.945 0.06 78), oklch(0.31 0.05 78));
-  --tier-a-fg: light-dark(oklch(0.42 0.09 78), oklch(0.87 0.1 78));
-  --tier-a-solid: light-dark(oklch(0.58 0.14 78), oklch(0.72 0.14 78));
+  --tier-a-bg: light-dark(oklch(0.945 0.035 258), oklch(0.31 0.065 258));
+  --tier-a-fg: light-dark(oklch(0.42 0.15 258), oklch(0.87 0.07 258));
+  --tier-a-solid: light-dark(oklch(0.58 0.17 258), oklch(0.72 0.14 258));
 
-  --tier-bp-bg: light-dark(oklch(0.945 0.06 112), oklch(0.31 0.05 112));
-  --tier-bp-fg: light-dark(oklch(0.42 0.1 112), oklch(0.87 0.11 112));
-  --tier-bp-solid: light-dark(oklch(0.58 0.15 112), oklch(0.72 0.15 112));
+  --tier-bp-bg: light-dark(oklch(0.945 0.035 236), oklch(0.31 0.055 236));
+  --tier-bp-fg: light-dark(oklch(0.42 0.11 236), oklch(0.87 0.08 236));
+  --tier-bp-solid: light-dark(oklch(0.58 0.14 236), oklch(0.72 0.13 236));
 
-  --tier-b-bg: light-dark(oklch(0.945 0.045 148), oklch(0.31 0.05 148));
-  --tier-b-fg: light-dark(oklch(0.42 0.1 148), oklch(0.87 0.1 148));
-  --tier-b-solid: light-dark(oklch(0.58 0.15 148), oklch(0.72 0.15 148));
+  --tier-b-bg: light-dark(oklch(0.945 0.035 213), oklch(0.31 0.05 213));
+  --tier-b-fg: light-dark(oklch(0.42 0.09 213), oklch(0.87 0.08 213));
+  --tier-b-solid: light-dark(oklch(0.58 0.12 213), oklch(0.72 0.12 213));
 
-  --tier-cp-bg: light-dark(oklch(0.945 0.04 178), oklch(0.31 0.045 178));
-  --tier-cp-fg: light-dark(oklch(0.42 0.08 178), oklch(0.87 0.09 178));
-  --tier-cp-solid: light-dark(oklch(0.58 0.11 178), oklch(0.72 0.11 178));
+  --tier-cp-bg: light-dark(oklch(0.945 0.035 191), oklch(0.31 0.05 191));
+  --tier-cp-fg: light-dark(oklch(0.42 0.08 191), oklch(0.87 0.08 191));
+  --tier-cp-solid: light-dark(oklch(0.58 0.11 191), oklch(0.72 0.11 191));
 
-  --tier-c-bg: light-dark(oklch(0.945 0.035 208), oklch(0.31 0.045 208));
-  --tier-c-fg: light-dark(oklch(0.42 0.08 208), oklch(0.87 0.08 208));
-  --tier-c-solid: light-dark(oklch(0.58 0.11 208), oklch(0.72 0.11 208));
+  --tier-c-bg: light-dark(oklch(0.945 0.04 169), oklch(0.31 0.05 169));
+  --tier-c-fg: light-dark(oklch(0.42 0.09 169), oklch(0.87 0.09 169));
+  --tier-c-solid: light-dark(oklch(0.58 0.12 169), oklch(0.72 0.12 169));
 
-  --tier-dp-bg: light-dark(oklch(0.945 0.03 238), oklch(0.31 0.055 238));
-  --tier-dp-fg: light-dark(oklch(0.42 0.12 238), oklch(0.87 0.075 238));
-  --tier-dp-solid: light-dark(oklch(0.58 0.14 238), oklch(0.72 0.12 238));
+  --tier-dp-bg: light-dark(oklch(0.945 0.045 147), oklch(0.31 0.05 147));
+  --tier-dp-fg: light-dark(oklch(0.42 0.1 147), oklch(0.87 0.1 147));
+  --tier-dp-solid: light-dark(oklch(0.58 0.15 147), oklch(0.72 0.15 147));
 
-  --tier-d-bg: light-dark(oklch(0.945 0.03 268), oklch(0.31 0.06 268));
-  --tier-d-fg: light-dark(oklch(0.42 0.13 268), oklch(0.87 0.07 268));
-  --tier-d-solid: light-dark(oklch(0.58 0.16 268), oklch(0.72 0.13 268));
+  --tier-d-bg: light-dark(oklch(0.945 0.05 125), oklch(0.31 0.05 125));
+  --tier-d-fg: light-dark(oklch(0.42 0.09 125), oklch(0.87 0.1 125));
+  --tier-d-solid: light-dark(oklch(0.58 0.14 125), oklch(0.72 0.14 125));
 
-  --tier-e-bg: light-dark(oklch(0.945 0.035 300), oklch(0.31 0.06 300));
-  --tier-e-fg: light-dark(oklch(0.42 0.13 300), oklch(0.87 0.08 300));
-  --tier-e-solid: light-dark(oklch(0.58 0.16 300), oklch(0.72 0.14 300));
+  --tier-ep-bg: light-dark(oklch(0.945 0.06 105), oklch(0.31 0.05 105));
+  --tier-ep-fg: light-dark(oklch(0.42 0.09 105), oklch(0.87 0.1 105));
+  --tier-ep-solid: light-dark(oklch(0.58 0.14 105), oklch(0.72 0.14 105));
 
-  --tier-fp-bg: light-dark(oklch(0.945 0.02 335), oklch(0.31 0.03 335));
-  --tier-fp-fg: light-dark(oklch(0.42 0.06 335), oklch(0.87 0.04 335));
-  --tier-fp-solid: light-dark(oklch(0.58 0.07 335), oklch(0.72 0.06 335));
+  --tier-e-bg: light-dark(oklch(0.945 0.06 85), oklch(0.31 0.055 85));
+  --tier-e-fg: light-dark(oklch(0.42 0.09 85), oklch(0.87 0.09 85));
+  --tier-e-solid: light-dark(oklch(0.58 0.14 85), oklch(0.72 0.14 85));
 
-  --tier-f-bg: light-dark(oklch(0.945 0.004 275), oklch(0.31 0.008 275));
-  --tier-f-fg: light-dark(oklch(0.42 0.008 275), oklch(0.87 0.008 275));
-  --tier-f-solid: light-dark(oklch(0.58 0.01 275), oklch(0.72 0.01 275));
+  --tier-fp-bg: light-dark(oklch(0.945 0.055 65), oklch(0.31 0.055 65));
+  --tier-fp-fg: light-dark(oklch(0.42 0.1 65), oklch(0.87 0.09 65));
+  --tier-fp-solid: light-dark(oklch(0.58 0.15 65), oklch(0.72 0.15 65));
 
-  --tier-fm-bg: light-dark(oklch(0.9 0.004 275), oklch(0.25 0.006 275));
-  --tier-fm-fg: light-dark(oklch(0.3 0.006 275), oklch(0.78 0.006 275));
-  --tier-fm-solid: light-dark(oklch(0.44 0.008 275), oklch(0.56 0.008 275));
+  --tier-f-bg: light-dark(oklch(0.945 0.045 45), oklch(0.31 0.06 45));
+  --tier-f-fg: light-dark(oklch(0.42 0.13 45), oklch(0.87 0.085 45));
+  --tier-f-solid: light-dark(oklch(0.58 0.17 45), oklch(0.72 0.16 45));
+
+  --tier-fm-bg: light-dark(oklch(0.945 0.04 25), oklch(0.31 0.065 25));
+  --tier-fm-fg: light-dark(oklch(0.42 0.15 25), oklch(0.87 0.08 25));
+  --tier-fm-solid: light-dark(oklch(0.58 0.19 25), oklch(0.72 0.17 25));
+
+  --tier-z-bg: light-dark(oklch(0.9 0.04 25), oklch(0.25 0.07 25));
+  --tier-z-fg: light-dark(oklch(0.34 0.14 25), oklch(0.82 0.08 25));
+  --tier-z-solid: light-dark(oklch(0.46 0.17 25), oklch(0.6 0.16 25));
+
+  --tier-zm-bg: light-dark(oklch(0.86 0.035 22), oklch(0.21 0.06 22));
+  --tier-zm-fg: light-dark(oklch(0.3 0.11 22), oklch(0.8 0.07 22));
+  --tier-zm-solid: light-dark(oklch(0.36 0.14 22), oklch(0.53 0.14 22));
 
   /* Type: one family, small steps */
   --font: 'Inter Variable', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;

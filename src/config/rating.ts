@@ -19,14 +19,16 @@ export interface Tier {
   label: string;
 }
 
-// I rate strictly: 50 already means "OK", and most titles land between 50 and 70.
-// So the scale is finest in the middle and at the bottom, and coarse at the top:
-// half-steps from 50 to 79, and a separate tier for each low score instead of one "bad" bucket.
-// Every OglądajAnime score (1–10) lands in a tier of its own; the "+" tiers in between
-// are reached with a refined score (65 → C+).
+// One rule for the whole scale. I rate strictly (50 already means "OK"), so the bottom gets
+// as much detail as the middle:
+//   - from 30 to 89 every letter is split into a high half (+) and a low half, 5 points each;
+//   - S is 90–100 in one piece, with 100 marked as "Perfect" on its own;
+//   - below 30 there are three more steps down: F− (20–29), Z (10–19) and Z− (1–9).
+// Colors run along the scale from violet (S) through blue, green, yellow and orange to red (F−),
+// then into ever darker reds for Z and Z−.
 export const TIERS: readonly Tier[] = [
-  { id: 'sp', name: 'S+', min: 95, label: 'Masterpiece' },
   { id: 's', name: 'S', min: 90, label: 'Exceptional' },
+  { id: 'ap', name: 'A+', min: 85, label: 'Excellent' },
   { id: 'a', name: 'A', min: 80, label: 'Great' },
   { id: 'bp', name: 'B+', min: 75, label: 'Very good' },
   { id: 'b', name: 'B', min: 70, label: 'Good' },
@@ -34,14 +36,17 @@ export const TIERS: readonly Tier[] = [
   { id: 'c', name: 'C', min: 60, label: 'Decent' },
   { id: 'dp', name: 'D+', min: 55, label: 'Fine' },
   { id: 'd', name: 'D', min: 50, label: 'OK' },
+  { id: 'ep', name: 'E+', min: 45, label: 'Mixed' },
   { id: 'e', name: 'E', min: 40, label: 'Weak' },
-  { id: 'fp', name: 'F+', min: 30, label: 'Poor' },
-  { id: 'f', name: 'F', min: 20, label: 'Bad' },
-  { id: 'fm', name: 'F−', min: 1, label: 'Awful' },
+  { id: 'fp', name: 'F+', min: 35, label: 'Poor' },
+  { id: 'f', name: 'F', min: 30, label: 'Bad' },
+  { id: 'fm', name: 'F−', min: 20, label: 'Awful' },
+  { id: 'z', name: 'Z', min: 10, label: 'Garbage' },
+  { id: 'zm', name: 'Z−', min: 1, label: 'Unwatchable' },
 ];
 
 /** The top tier gets a special look on the page. */
-export const TOP_TIER_ID = 'sp';
+export const TOP_TIER_ID = 's';
 
 /** A perfect score outshines the rest of the top tier: a crown, its own label and a stronger look. */
 export const PERFECT_SCORE = 100;
