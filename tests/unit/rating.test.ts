@@ -33,7 +33,9 @@ describe('finalScore', () => {
 
 describe('tierFor', () => {
   it.each([
-    [100, 'S', 'Exceptional'],
+    [100, 'S+', 'Masterpiece'],
+    [95, 'S+', 'Masterpiece'],
+    [94, 'S', 'Exceptional'],
     [90, 'S', 'Exceptional'],
     [89, 'A+', 'Excellent'],
     [85, 'A+', 'Excellent'],
@@ -71,18 +73,18 @@ describe('tierFor', () => {
     expect(tier.label).toBe(label);
   });
 
-  it('puts every OglądajAnime score in a tier of its own, except 9 and 10 which share S (10 is "Perfect")', () => {
+  it('puts every OglądajAnime score in a tier of its own, with 10 in S+ as "Perfect"', () => {
     const names = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => tierFor(convertScore(s))!.name);
-    expect(names).toEqual(['Z', 'F−', 'F', 'E', 'D', 'C', 'B', 'A', 'S', 'S']);
+    expect(names).toEqual(['Z', 'F−', 'F', 'E', 'D', 'C', 'B', 'A', 'S', 'S+']);
   });
 
-  it('follows one rule: 5-point halves from 30 to 89, S whole, three steps below 30', () => {
+  it('follows one rule: 5-point steps from 30 to 94, S+ to 100, three steps below 30', () => {
     const width = (name: string) => {
       const i = TIERS.findIndex((t) => t.name === name);
       return (TIERS[i - 1]?.min ?? 101) - TIERS[i]!.min;
     };
-    for (const name of ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'E+', 'E', 'F+', 'F']) expect(width(name)).toBe(5);
-    expect(width('S')).toBe(11);
+    for (const name of ['S', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'E+', 'E', 'F+', 'F']) expect(width(name)).toBe(5);
+    expect(width('S+')).toBe(6);
     expect(width('F−')).toBe(10);
     expect(width('Z')).toBe(10);
     expect(width('Z−')).toBe(9);
@@ -106,6 +108,7 @@ describe('tier config', () => {
 
   it('looks tiers up by id and knows the top tier', () => {
     expect(tierById('s')?.name).toBe('S');
+    expect(tierById('sp')?.name).toBe('S+');
     expect(tierById('nope')).toBeNull();
     expect(TIERS[0]!.id).toBe(TOP_TIER_ID);
   });
@@ -173,6 +176,7 @@ describe('tier colors', () => {
   it('runs from violet at the top to red at the bottom', () => {
     const hue = (id: string) => token(`tier-${id}-solid`).light[2];
     expect(hue('s')).toBeGreaterThanOrEqual(290);
+    expect(hue('sp')).toBeGreaterThan(hue('s'));
     expect(hue('fm')).toBeLessThanOrEqual(30);
     const hues = TIERS.slice(0, -2).map((t) => hue(t.id));
     expect(hues).toEqual([...hues].sort((x, y) => y - x));

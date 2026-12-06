@@ -40,11 +40,15 @@
   --st-plan-to-watch: light-dark(oklch(0.62 0.01 275), oklch(0.66 0.01 275));
 
   /*
-   * Tier colors run along the scale: violet at the top (S), through blue, teal, green, yellow and
+   * Tier colors run along the scale: magenta-violet (S+) and violet (S) at the top, through blue, teal, green, yellow and
    * orange, to red (F−); the bottom two (Z, Z−) are ever darker reds instead of new hues.
    * -bg / -fg are the badge (text contrast ≥ 4.5:1), -solid is the chart bar (≥ 3:1 on the page).
    * Tier ids come from src/config/rating.ts; tests/unit/rating.test.ts checks the contrast of every tier.
    */
+  --tier-sp-bg: light-dark(oklch(0.945 0.045 322), oklch(0.31 0.08 322));
+  --tier-sp-fg: light-dark(oklch(0.42 0.17 322), oklch(0.87 0.08 322));
+  --tier-sp-solid: light-dark(oklch(0.58 0.2 322), oklch(0.72 0.16 322));
+
   --tier-s-bg: light-dark(oklch(0.945 0.045 300), oklch(0.31 0.08 300));
   --tier-s-fg: light-dark(oklch(0.42 0.17 300), oklch(0.87 0.08 300));
   --tier-s-solid: light-dark(oklch(0.58 0.2 300), oklch(0.72 0.16 300));

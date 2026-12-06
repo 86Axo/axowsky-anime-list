@@ -22,11 +22,12 @@ export interface Tier {
 // One rule for the whole scale. I rate strictly (50 already means "OK"), so the bottom gets
 // as much detail as the middle:
 //   - from 30 to 89 every letter is split into a high half (+) and a low half, 5 points each;
-//   - S is 90–100 in one piece, with 100 marked as "Perfect" on its own;
+//   - S (90–94) and S+ (95–100) above that, with 100 marked as "Perfect" on its own;
 //   - below 30 there are three more steps down: F− (20–29), Z (10–19) and Z− (1–9).
-// Colors run along the scale from violet (S) through blue, green, yellow and orange to red (F−),
+// Colors run along the scale from magenta-violet (S+) and violet (S) through blue, green, yellow and orange to red (F−),
 // then into ever darker reds for Z and Z−.
 export const TIERS: readonly Tier[] = [
+  { id: 'sp', name: 'S+', min: 95, label: 'Masterpiece' },
   { id: 's', name: 'S', min: 90, label: 'Exceptional' },
   { id: 'ap', name: 'A+', min: 85, label: 'Excellent' },
   { id: 'a', name: 'A', min: 80, label: 'Great' },
@@ -45,10 +46,10 @@ export const TIERS: readonly Tier[] = [
   { id: 'zm', name: 'Z−', min: 1, label: 'Unwatchable' },
 ];
 
-/** The top tier gets a special look on the page. */
-export const TOP_TIER_ID = 's';
+/** The top tier (S+, 95–100) gets a small mark of its own on the page. */
+export const TOP_TIER_ID = 'sp';
 
-/** A perfect score outshines the rest of the top tier: a crown, its own label and a stronger look. */
+/** A perfect score outshines the rest of the top tier: its own label and a stronger look. */
 export const PERFECT_SCORE = 100;
 export const PERFECT_LABEL = 'Perfect';
 

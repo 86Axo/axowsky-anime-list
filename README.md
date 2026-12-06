@@ -89,7 +89,7 @@ Open `/admin` and sign in with GitHub. The panel has two tabs.
 
 - **My score** (1–100): type a number or drag the slider; the tier badge next to it updates as you go. Leave it empty to keep the OglądajAnime score × 10.
 - **Favorite character**: pick one from the cast shown under the field, or type a name (a first name or nickname is enough). The panel gets the cast from AniList in your browser and saves the picture of the character you chose. (It cannot be done on the server: AniList refuses requests from Cloudflare Workers.) The public page shows the picture and the name directly on the row.
-- **Honorable mention**: a checkbox that puts a small gold rosette after the title's score (see "Changing the rating system").
+- **Honorable mention**: a checkbox that marks the title in gold (see "Changing the rating system").
 - **Tags**: type and press Enter; tags you have used before are offered as one-click suggestions.
 - **Review**: shown on the public page as an expandable line.
 
@@ -127,11 +127,12 @@ For an older copy, take the file from an earlier commit first: `git show <commit
 
 Thresholds, tier names and labels are in [`src/config/rating.ts`](src/config/rating.ts). Tier colors are in [`src/styles/tokens.css`](src/styles/tokens.css) as `--tier-<id>-bg`, `-fg` and `-solid`, each defined once for both themes with `light-dark()`. A unit test computes the contrast of every tier in both themes, so a color that is too faint fails the build.
 
-I rate strictly: 50 already means "OK" and most titles land between 50 and 85. So the scale has sixteen tiers, five points wide from A+ down to F, with room at the bottom to tell "bad" from "garbage" from "unwatchable". Colors run from violet at the top through blue, teal, green and yellow to red at the bottom.
+I rate strictly: 50 already means "OK" and most titles land between 50 and 85. So the scale has seventeen tiers, five points wide from S down to F, with room at the bottom to tell "bad" from "garbage" from "unwatchable". Colors run from magenta-violet and violet at the top through blue, teal, green and yellow to red at the bottom.
 
 | Score | Tier | Label |
 | --- | --- | --- |
-| 90–100 | S | Exceptional (100: Perfect) |
+| 95–100 | S+ | Masterpiece (100: Perfect) |
+| 90–94 | S | Exceptional |
 | 85–89 | A+ | Excellent |
 | 80–84 | A | Great |
 | 75–79 | B+ | Very good |
@@ -148,13 +149,15 @@ I rate strictly: 50 already means "OK" and most titles land between 50 and 85. S
 | 10–19 | Z | Garbage |
 | 1–9 | Z− | Unwatchable |
 
-The final score is the refined score when set, otherwise the OA score × 10 (OA 1 → Z, 5 → D, 9 and 10 → S). The "+" tiers in between are reached with a refined score (65 → C+). A score on a Plan to Watch entry is shown in the list but left out of the Top 10, the mean score and the tier chart. Every row also has a thin meter under its badge, filled to the score in the tier's color.
+The final score is the refined score when set, otherwise the OA score × 10 (OA 1 → Z, 5 → D, 9 → S, 10 → S+). The "+" tiers in between are reached with a refined score (65 → C+). A score on a Plan to Watch entry is shown in the list but left out of the Top 10, the mean score and the tier chart. In the list every badge has the same width, so letters, numbers and labels line up from row to row.
 
-**S** has its own look: a solid violet badge with a sparkle and a ring around the cover.
+No badge carries icons or glyphs; the top of the scale stands out by finish instead.
 
-**A perfect 100** outshines the rest of S: a crown instead of the sparkle, the label "Perfect", a glint running across the badge, a second glowing ring around the cover and a tinted row. In the Top 10 a perfect title's podium step carries a crown too. The score and label are in `PERFECT_SCORE` / `PERFECT_LABEL` in `src/config/rating.ts`.
+**S+** (95–100): the letter block is a violet-to-magenta gradient, the badge has a hairline edge, and the cover gets a thin ring.
 
-**Honorable mention** is for a title that deserves a nod whatever its tier. Tick "Give this title an honorable mention" in the admin panel and a small gold rosette appears right after its score (hover it for "Honorable mention"); the badge itself stays as it is. They can be filtered with "✧ Honorable mentions".
+**A perfect 100** outshines the rest of S+: the whole badge is filled with the gradient and a slow sheen moves across it, the label reads "Perfect", the cover gets a second glowing ring, the row is tinted, and in the Top 10 its podium step glows. The score and label are in `PERFECT_SCORE` / `PERFECT_LABEL` in `src/config/rating.ts`.
+
+**Honorable mention** is for a title that deserves a nod whatever its tier. Tick "Give this title an honorable mention" in the admin panel and it gets three gold marks: a bookmark hanging from the top of its cover, a thin gold edge on the left of its row, and the words "Honorable mention" under its score. The tier badge itself stays as it is. In the Top 10 and on the watching cards the bookmark alone marks it. They can be filtered with "✧ Honorable mentions".
 
 **Top 10.** The first three stand on a podium (2 · 1 · 3) with larger covers and steps whose height shows the place; places 4–10 follow as compact rows. On narrow screens the podium becomes three large rows.
 

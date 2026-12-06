@@ -15,11 +15,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const monthLabel = (ym: string): string => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const fmt = (n: number): string => n.toLocaleString('en-US');
 
-const CROWN =
-  '<svg class="tier__crown" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
-  '<path d="M2.5 7.5l5 4.2L12 4l4.5 7.7 5-4.2L19.4 19H4.6z"/></svg>';
-
-/** `S · 92 · Exceptional`. `compact` drops the label. A perfect 100 wears a crown and its own label. */
+/** `S  92  Exceptional`. `compact` drops the label. S+ has its own finish; a perfect 100 also its own label. */
 export function tierBadge(score: number | null, compact = false): string {
   const tier = tierFor(score);
   if (!tier || score === null) return `<span class="tier tier--none">${compact ? '–' : 'Not rated'}</span>`;
@@ -28,7 +24,7 @@ export function tierBadge(score: number | null, compact = false): string {
   const look = tier.id === TOP_TIER_ID ? (perfect ? ' tier--top tier--perfect' : ' tier--top') : '';
   return (
     `<span class="tier${look}" data-tier="${tier.id}" title="${esc(`${tier.name} · ${score} · ${label}`)}">` +
-    `<span class="tier__name">${perfect ? CROWN : ''}${esc(tier.name)}</span>` +
+    `<span class="tier__name">${esc(tier.name)}</span>` +
     `<span class="tier__num">${score}</span>` +
     (compact ? `<span class="vh"> ${esc(label)}</span>` : `<span class="tier__label">${esc(label)}</span>`) +
     `</span>`
@@ -36,8 +32,8 @@ export function tierBadge(score: number | null, compact = false): string {
 }
 
 /**
- * Extra class names for a card. The top tier has its own look, a perfect 100 a stronger one;
- * a title I highlighted by hand gets a quieter version of it.
+ * Extra class names for a card. S+ gets a ring round its cover, a perfect 100 a stronger look;
+ * a title with an honorable mention gets a gold bookmark and a gold edge.
  */
 const marks = (item: ViewItem, base: string): string =>
   base +
@@ -59,21 +55,18 @@ export function renderHeroCovers(items: ViewItem[]): string {
   return `<div class="hero__track">${imgs}${imgs}</div>`;
 }
 
-/** A small gold rosette after the score of a title I gave an honorable mention. */
+/** The words "Honorable mention" in gold, under the score of a title I gave one. */
 export const mentionChip = (item: Pick<ViewItem, 'highlight'>): string =>
-  item.highlight
-    ? `<span class="mention" title="Honorable mention"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">` +
-      `<path d="M12 2l2.4 2.1 3.2-.3.9 3.1 2.8 1.6-1.2 3 1.2 3-2.8 1.6-.9 3.1-3.2-.3L12 22l-2.4-2.1-3.2.3-.9-3.1-2.8-1.6 1.2-3-1.2-3 2.8-1.6.9-3.1 3.2.3z" opacity=".35"/>` +
-      `<path d="M12 6.2l1.7 3.5 3.9.6-2.8 2.7.7 3.8L12 15l-3.5 1.8.7-3.8-2.8-2.7 3.9-.6z"/></svg>` +
-      `<span class="vh">Honorable mention</span></span>`
-    : '';
+  item.highlight ? `<span class="mention">Honorable mention</span>` : '';
 
-/** How far along 1–100 a score is, as a thin bar in its tier color. */
-export function scoreMeter(score: number | null): string {
-  const tier = tierFor(score);
-  if (!tier || score === null) return '';
-  return `<span class="meter" data-tier="${tier.id}" aria-hidden="true"><span class="meter__fill" style="inline-size:${score}%"></span></span>`;
-}
+/**
+ * A gold bookmark hanging from the top edge of the cover of a title with an honorable mention.
+ * Where no caption says it in words, `label` adds the words for screen readers.
+ */
+export const ribbon = (item: Pick<ViewItem, 'highlight'>, label = true): string =>
+  item.highlight
+    ? `<span class="ribbon" title="Honorable mention"${label ? '' : ' aria-hidden="true"'}>${label ? '<span class="vh">Honorable mention</span>' : ''}</span>`
+    : '';
 
 /** MAL page for a title. Unmatched titles link to a MAL search instead. */
 export const malUrl = (item: Pick<ViewItem, 'malId' | 'title'>): string =>
@@ -166,10 +159,10 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
   const cards = shown.map(
     (item, idx) =>
       `<li class="${marks(item, 'watch-card')}">` +
-      `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}</div>` +
+      `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}</div>` +
       `<span class="watch-card__title">${esc(item.title)}</span>` +
       progressBar(item) +
-      `<span class="card-foot">${item.final === null ? '' : tierBadge(item.final, true)}${mentionChip(item)}${malButton(item)}</span>` +
+      `<span class="card-foot">${item.final === null ? '' : tierBadge(item.final, true)}${malButton(item)}</span>` +
       `</li>`,
   );
   if (totalWatching > shown.length) {
@@ -198,20 +191,20 @@ export function renderTop(items: ViewItem[]): string {
         `<div class="top-item__body">` +
         `<p class="title-line"><span class="vh">Rank ${rank}: </span><span class="top-item__title">${esc(item.title)}</span>${malButton(item)}</p>` +
         (meta && rank === 1 ? `<p class="top-item__meta">${meta}</p>` : '') +
-        `<span class="badge-row">${tierBadge(item.final, !podium)}${mentionChip(item)}</span>` +
+        `<span class="badge-row">${tierBadge(item.final, !podium)}</span>` +
         `</div>`;
       if (!podium) {
         return (
           `<li class="${marks(item, 'top-item')}">` +
           `<span class="top-item__rank" aria-hidden="true">${rank}</span>` +
-          `<div class="top-item__cover">${cover(item)}</div>` +
+          `<div class="top-item__cover">${cover(item)}${ribbon(item)}</div>` +
           body +
           `</li>`
         );
       }
       return (
         `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}">` +
-        `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '(min-width: 720px) 230px, 150px' : '(min-width: 720px) 170px, 110px' })}</div>` +
+        `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '(min-width: 720px) 230px, 150px' : '(min-width: 720px) 170px, 110px' })}${ribbon(item)}</div>` +
         body +
         `<span class="top-item__step" aria-hidden="true"><span class="top-item__rank">${rank}</span></span>` +
         `</li>`
@@ -240,7 +233,7 @@ export function renderItem(item: ViewItem): string {
     : '';
   return (
     `<li class="${marks(item, 'item')}" data-key="${esc(item.key)}">` +
-    `<div class="item__cover">${cover(item)}</div>` +
+    `<div class="item__cover">${cover(item)}${ribbon(item, false)}</div>` +
     `<div class="item__body">` +
     `<p class="title-line"><span class="item__title">${esc(item.title)}</span>${malButton(item)}</p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
@@ -250,7 +243,7 @@ export function renderItem(item: ViewItem): string {
     `</div>` +
     `<span class="item__status"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}</span>` +
     `<span class="item__progress"><span class="vh">Progress </span>${esc(progressText(item))}</span>` +
-    `<span class="item__score"><span class="badge-row">${tierBadge(item.final)}${mentionChip(item)}</span>${scoreMeter(item.final)}</span>` +
+    `<span class="item__score">${tierBadge(item.final)}${mentionChip(item)}</span>` +
     `<span class="item__mal"><span class="vh">MAL score </span>${item.malScore === null ? '–' : item.malScore.toFixed(2)}</span>` +
     `</li>`
   );

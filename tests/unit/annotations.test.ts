@@ -123,8 +123,8 @@ describe('model', () => {
 
   it('applies refined scores by key and by the OA fallback key', () => {
     const view = annotate(items, { 'oa:a': { refinedScore: 96, review: null, tags: ['x'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, aliases: [] }, 'oa:f': { refinedScore: 55, review: 'ok', tags: [], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, aliases: [] } });
-    expect(view.find((i) => i.title === 'A')).toMatchObject({ final: 96, tierId: 's', tags: ['x'] });
-    expect(view.find((i) => i.title === 'B')).toMatchObject({ final: 100, tierId: 's' });
+    expect(view.find((i) => i.title === 'A')).toMatchObject({ final: 96, tierId: 'sp', tags: ['x'] });
+    expect(view.find((i) => i.title === 'B')).toMatchObject({ final: 100, tierId: 'sp' });
     expect(view.find((i) => i.title === 'F')).toMatchObject({ final: 55, tierId: 'dp', review: 'ok' });
     expect(view.find((i) => i.title === 'E')).toMatchObject({ final: null, tierId: null });
   });
@@ -174,8 +174,8 @@ describe('model', () => {
 
   it('counts tiers in order, including empty ones', () => {
     const counts = tierCounts(annotate(items, {}));
-    expect(counts.map((c) => c.name)).toEqual(['S', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'E+', 'E', 'F+', 'F', 'F−', 'Z', 'Z−']);
-    expect(counts.map((c) => c.count)).toEqual([3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
+    expect(counts.map((c) => c.name)).toEqual(['S+', 'S', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'E+', 'E', 'F+', 'F', 'F−', 'Z', 'Z−']);
+    expect(counts.map((c) => c.count)).toEqual([2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
   });
 
   it('fills month gaps and reports a bulk import separately', () => {
