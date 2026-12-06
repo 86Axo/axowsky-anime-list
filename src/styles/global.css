@@ -1609,6 +1609,10 @@ textarea {
   overflow: visible;
   outline: none;
 }
+/* The grid clips its covers to their rounded corners; a perfect cover has to let its frame show. */
+.list[data-view='grid'] .item--perfect .item__cover {
+  overflow: visible;
+}
 /* The ring: a band of violet, magenta and a bright highlight, masked to a 2.5px frame. */
 :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover)::after {
   content: '';
