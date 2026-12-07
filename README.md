@@ -13,6 +13,7 @@ data/import/*.csv ─┐
                    ├─► scripts/sync.ts ─► data/anime.json ─► astro build ─► Cloudflare Pages
 OA public list ────┘        │
                             └─► Jikan (MAL), AniList as backup ⇄ data/mal-cache.json
+scripts/community.ts ─► AniList ─► data/community.json      community scores, cover colors
 
 Browser ─► /api/annotations (Pages Function) ─► D1      refined scores, reviews, tags
 /admin  ─► GitHub sign-in ─► PUT /api/annotations/:key  (owner only)
@@ -21,6 +22,7 @@ Browser ─► /api/annotations (Pages Function) ─► D1      refined scores, 
 - **List data** (title, status, score, progress, type, date added) comes only from OglądajAnime: the CSV export, plus one polite request per run for the public list page, which also carries the slug and the date added that the CSV lacks. OA anime pages are never fetched.
 - **Everything else** (covers, genres, studios, episode length, MAL score, links) comes from MyAnimeList through the keyless [Jikan API](https://jikan.moe), cached in `data/mal-cache.json`.
 - **Backup source.** When Jikan is unreachable, the sync asks [AniList](https://anilist.co) instead (also free and keyless). AniList entries carry their MAL id, so titles are still keyed by and linked to MAL. See "When Jikan is down" below.
+- **Community scores** (what everyone else rates a title, to set my score against) are the MAL score when Jikan has it. While Jikan is down, AniList's community score stands in: it is on the same 1–100 scale and every AniList entry carries its MAL id. `npm run community` keeps them in `data/community.json` (eight small requests for the whole list, refreshed weekly by the daily workflow); the page always names which community a number comes from. The same file holds each cover's main color as AniList gives it.
 - **Annotations** (refined score, review, tags, favorite character) live in a Cloudflare D1 database. The page is built with the annotations that exist at build time and re-checks the API on load, so an edit shows up without a rebuild.
 
 ## Stack
@@ -50,7 +52,10 @@ You can also run it by hand: GitHub → Actions → *Sync anime list* → *Run w
 npm run sync               # full run
 npm run sync -- --no-oa    # do not contact OglądajAnime, use the CSV
 npm run sync -- --offline  # no network at all
+npm run community          # community scores and cover colors (weekly; add -- --force to refresh now)
 ```
+
+The daily workflow runs `npm run community` right after the sync. If AniList cannot be reached it keeps the previous file and the run still succeeds.
 
 The sync commits `data/anime.json` only when something changed, and then starts the deploy.
 
@@ -159,7 +164,17 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 
 **Honorable mention** is for a title that deserves a nod whatever its tier. Tick "Give this title an honorable mention" in the admin panel and it gets three gold marks: a bookmark hanging from the top of its cover, a thin gold edge on the left of its row, and the words "Honorable mention" centered under its score. The tier badge itself stays as it is. In the Top 10 and on the watching cards the bookmark alone marks it. They can be filtered with "✧ Honorable mentions".
 
-**Top 10.** The first three stand on a podium (2 · 1 · 3) with larger covers and steps whose height shows the place; places 4–10 follow as compact rows. On narrow screens the podium becomes three large rows.
+**Top 10.** The first three stand on a podium (2 · 1 · 3) with larger covers and steps whose height shows the place; places 4–10 follow as compact rows. Each podium step is tinted with the main color of its cover (from AniList; the violet accent without one). On narrow screens the podium becomes three large rows.
+
+## What else the page shows
+
+- **Best by genre.** My top three in each of the eight genres I watch most.
+- **Hot takes.** The five titles I rate furthest above the community, and the five furthest below, with the gap in points. Plan to Watch entries are left out, and so is anything less than five points apart.
+- **Favorite characters.** Everyone picked as a favorite character in the admin panel, from my best-rated titles down. The first 18 are shown; "Show all" opens the rest. A character picked for several titles appears once, with "+1" for the others.
+- **Community column.** The list has a "Community" column with the community score and my gap to it (+17 green, −12 red). It can be sorted by. Narrow screens leave the column out; the details panel still has it.
+- **Tier list view.** The third view button (next to list and grid) lays every title that passes the filters out as covers in one row per tier, S+ at the top. Filters, search and sorting still apply; `?view=tiers` links straight to it.
+- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
+- **Motion.** Cards lift slightly under the pointer, the panel fades in, and the Top 10, genre cards, hot takes, characters and charts settle into place as they scroll in (movement only, never fading, so nothing is ever hidden). All of it is off when the system asks for reduced motion.
 
 ## Local development
 
@@ -241,7 +256,7 @@ Limits as published at the time of writing. This site uses a tiny fraction of ea
 | GitHub (public repository) | Code, Actions | Actions minutes are free for public repositories | No | Scheduled workflows are switched off after 60 days without repository activity |
 | GitHub OAuth app | Admin sign-in | Free | No | No |
 | Jikan API | MAL metadata | No key; 3 requests per second, 60 per minute | No | No |
-| AniList API | Backup metadata when Jikan is down; favorite character pictures | No key; 90 requests per minute (30 while AniList runs in its degraded mode) | No | No |
+| AniList API | Backup metadata when Jikan is down; community scores and cover colors; favorite character pictures | No key; 90 requests per minute (30 while AniList runs in its degraded mode) | No | No |
 | MyAnimeList CDN, AniList CDN | Cover images | Hot-linked, lazy-loaded | No | No |
 
 About the 60-day rule: the sync makes a small "heartbeat" commit to `data/sync-meta.json` when nothing else has changed for 30 days, so the schedule stays active on its own.
@@ -249,8 +264,8 @@ About the 60-day rule: the sync makes a small "heartbeat" commit to `data/sync-m
 ## Project layout
 
 ```
-data/            import/ (CSV exports), anime.json, mal-cache.json, overrides.json, unmatched.md, sync-meta.json, backup/ (daily copy of my notes)
-scripts/         sync.ts and its parsers, matcher, Jikan and AniList clients; postbuild.ts (security headers); screenshot helpers
+data/            import/ (CSV exports), anime.json, mal-cache.json, community.json, overrides.json, unmatched.md, sync-meta.json, backup/ (daily copy of my notes)
+scripts/         sync.ts and its parsers, community.ts, matcher, Jikan and AniList clients; postbuild.ts (security headers); screenshot helpers
 src/config/      rating.ts (tiers), site.ts
 src/lib/         shared model, filtering, HTML templates used by both the build and the browser
 src/pages/       index.astro, admin.astro, 404.astro, data.json.ts

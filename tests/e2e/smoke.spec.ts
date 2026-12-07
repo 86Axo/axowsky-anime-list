@@ -197,3 +197,82 @@ test('a perfect 100 has its own finish and label, with no glyphs', async ({ page
   await expect(perfect.locator('.tier__label')).toHaveText('Perfect');
   await expect(perfect.locator('.tier__num')).toHaveText('100');
 });
+
+test('the tier view groups every shown title under its tier, and back to the list', async ({ page }) => {
+  await ready(page);
+  await page.locator('.view-toggle [data-view="tiers"]').click();
+  await expect(page).toHaveURL(/[?&]view=tiers/);
+  await expect(page.locator('#tier-list')).toBeVisible();
+  await expect(page.locator('#anime-list')).toBeHidden();
+  const rows = page.locator('#tier-list .tl__row');
+  expect(await rows.count()).toBeGreaterThan(0);
+  // Every title that passes the filters is in exactly one row, with nothing paged away.
+  const total = Number((await page.locator('#result-count').innerText()).match(/\d+/)?.[0]);
+  await expect(page.locator('#tier-list .tl-item')).toHaveCount(total);
+  await expect(page.locator('#show-more')).toBeHidden();
+
+  await page.locator('.view-toggle [data-view="list"]').click();
+  await expect(page.locator('#tier-list')).toBeHidden();
+  await expect(page.locator('#anime-list')).toBeVisible();
+});
+
+test('clicking anywhere on a row opens its details, and Escape or the close button shuts them', async ({ page }) => {
+  await ready(page);
+  const row = page.locator('#anime-list .item').first();
+  const title = (await row.locator('.item__title').innerText()).trim();
+  // Click an empty part of the row, well away from the title and the MAL button.
+  const box = await row.boundingBox();
+  if (!box) throw new Error('row has no box');
+  await row.click({ position: { x: box.width * 0.6, y: box.height - 6 } });
+  const dialog = page.locator('#details');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#details-title')).toHaveText(title);
+  await expect(dialog.locator('[data-close]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // The MAL button still opens MyAnimeList, not the panel.
+  const [popup] = await Promise.all([page.waitForEvent('popup'), row.locator('.mal-link').click()]);
+  await popup.close();
+  await expect(dialog).toBeHidden();
+
+  // A title in the Top 10 opens it too; the close button shuts it.
+  await page.locator('#top-list .top-item__title').first().click();
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-close]').click();
+  await expect(dialog).toBeHidden();
+});
+
+test('best by genre, hot takes and the community column are filled in', async ({ page, isMobile }) => {
+  await ready(page);
+  await expect(page.getByRole('heading', { level: 2, name: 'Best by genre' })).toBeVisible();
+  const genres = page.locator('#genre-best .gbest');
+  expect(await genres.count()).toBeGreaterThan(0);
+  for (const card of (await genres.all()).slice(0, 3)) expect(await card.locator('li').count()).toBeLessThanOrEqual(3);
+
+  // Community scores come from data/community.json; without it the page leaves all of this out.
+  const takes = page.locator('#takes');
+  if ((await takes.count()) === 0) return;
+  await expect(page.getByRole('heading', { level: 2, name: 'Hot takes' })).toBeVisible();
+  await expect(page.locator('#list-wrap')).not.toHaveAttribute('data-no-community', /.*/);
+  // Narrow lists leave the column out; the details panel still has the score.
+  if (!isMobile) await expect(page.locator('#anime-list .item__community').first()).toBeVisible();
+  await expect(page.locator('#sort option[value="community"]')).toHaveCount(1);
+});
+
+test('the character gallery shows the first rows and expands to all of them', async ({ page }) => {
+  await ready(page);
+  const section = page.locator('#characters');
+  test.skip(await section.isHidden(), 'no favorite characters in this data');
+  const chars = page.locator('#chars .char');
+  const total = await chars.count();
+  const toggle = page.locator('#chars-toggle');
+  test.skip(total <= 18, 'everything already fits');
+  await expect(chars.nth(18)).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(chars.nth(18)).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(chars.nth(18)).toBeHidden();
+});

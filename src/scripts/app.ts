@@ -1,6 +1,19 @@
 import { annotationsFingerprint, sanitizeAnnotationMap } from '../lib/annotations';
 import { entriesFingerprint, mergeEntries, sanitizeEntries, type ManualEntry } from '../lib/entries';
-import { activityByMonth, annotate, computeStats, inProgress, statusCounts, tierCounts, topRated, type ListItem, type ViewItem } from '../lib/model';
+import {
+  activityByMonth,
+  annotate,
+  bestByGenre,
+  computeStats,
+  favoriteCharacters,
+  hotTakes,
+  inProgress,
+  statusCounts,
+  tierCounts,
+  topRated,
+  type ListItem,
+  type ViewItem,
+} from '../lib/model';
 import {
   applyState,
   DEFAULT_DIR,
@@ -11,15 +24,22 @@ import {
   stateToQuery,
   type ListState,
   type SortKey,
+  type ViewMode,
+  VIEW_MODES,
 } from '../lib/query';
 import {
   renderActivity,
+  renderCharacters,
+  renderDetails,
+  renderGenreBest,
   renderGenreChart,
+  renderHotTakes,
   renderHeroCovers,
   renderItems,
   renderOptions,
   renderStats,
   renderTierChart,
+  renderTierList,
   renderTop,
   renderTypeChart,
   renderWatching,
@@ -44,6 +64,7 @@ let results: ViewItem[] = [];
 let shown = 0;
 
 const list = $<HTMLUListElement>('anime-list');
+const tierList = $('tier-list');
 const listWrap = $('list-wrap');
 const more = $('list-more');
 const empty = $('empty');
@@ -91,13 +112,24 @@ function syncControls(): void {
 
 function renderList(): void {
   results = applyState(items, state);
-  shown = Math.min(PAGE_SIZE, results.length);
-  list.innerHTML = renderItems(results.slice(0, shown));
+  const tiers = state.view === 'tiers';
+  list.hidden = tiers;
+  tierList.hidden = !tiers;
+  if (tiers) {
+    // The tier list shows every match at once: small covers, loaded lazily.
+    shown = results.length;
+    list.innerHTML = '';
+    tierList.innerHTML = renderTierList(results);
+  } else {
+    shown = Math.min(PAGE_SIZE, results.length);
+    tierList.innerHTML = '';
+    list.innerHTML = renderItems(results.slice(0, shown));
+  }
   updateMeta();
 }
 
 function showMore(): void {
-  if (shown >= results.length) return;
+  if (state.view === 'tiers' || shown >= results.length) return;
   const next = results.slice(shown, shown + PAGE_SIZE);
   list.insertAdjacentHTML('beforeend', renderItems(next));
   shown += next.length;
@@ -135,7 +167,8 @@ for (const t of tabs) {
 }
 for (const b of viewBtns) {
   b.addEventListener('click', () => {
-    state.view = b.dataset.view === 'grid' ? 'grid' : 'list';
+    const view = b.dataset.view as ViewMode;
+    state.view = VIEW_MODES.includes(view) ? view : 'list';
     commit({ animate: true });
   });
 }
@@ -246,6 +279,39 @@ activityBox.addEventListener('pointermove', (e) => {
 });
 activityBox.addEventListener('pointerleave', hideTip);
 
+// ── Details panel ────────────────────────────────────────────────────────────
+// Every title on the page (rows, cards, covers, characters) carries a button with data-open.
+const dialog = $<HTMLDialogElement>('details');
+const dialogBody = $('details-body');
+document.addEventListener('click', (e) => {
+  const btn = (e.target as Element).closest<HTMLElement>('[data-open]');
+  if (!btn) return;
+  const item = items.find((i) => i.key === btn.dataset.open);
+  if (!item) return;
+  dialogBody.innerHTML = renderDetails(item);
+  dialog.showModal();
+  dialog.querySelector<HTMLElement>('[data-close]')?.focus();
+});
+dialog.addEventListener('click', (e) => {
+  // A click on the backdrop lands on the dialog itself; one on the close button on [data-close].
+  if (e.target === dialog || (e.target as Element).closest('[data-close]')) dialog.close();
+});
+dialog.addEventListener('close', () => {
+  dialogBody.innerHTML = '';
+});
+
+// ── Favorite characters: the first rows, or all ──────────────────────────────
+const CHARS_SHOWN = Number($('chars').dataset.shown) || 18;
+const charsToggle = $('chars-toggle');
+charsToggle.addEventListener('click', () => {
+  const chars = $('chars');
+  const open = chars.dataset.expanded !== 'true';
+  chars.dataset.expanded = String(open);
+  charsToggle.setAttribute('aria-expanded', String(open));
+  charsToggle.textContent = open ? 'Show fewer' : `Show all ${chars.children.length}`;
+  if (!open) $('characters').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
 // ── Fresh annotations and hand-added titles ──────────────────────────────────
 /** Re-render every section that depends on the list or on my notes. */
 function renderAll(): void {
@@ -259,6 +325,16 @@ function renderAll(): void {
   $('type-chart').innerHTML = renderTypeChart(items);
   $('genre-chart').innerHTML = renderGenreChart(items);
   $('activity-chart').innerHTML = renderActivity(activityByMonth(items));
+  $('genre-best').innerHTML = renderGenreBest(bestByGenre(items));
+  const takes = document.getElementById('hot-takes');
+  if (takes) takes.innerHTML = renderHotTakes(hotTakes(items));
+  const characters = favoriteCharacters(items);
+  $('chars').innerHTML = renderCharacters(characters);
+  $('characters').hidden = characters.length === 0;
+  $('nav-characters').hidden = characters.length === 0;
+  $('characters-note').textContent = `${characters.length} characters, from my best-rated titles down`;
+  $('chars-more').hidden = characters.length <= CHARS_SHOWN;
+  if ($('chars').dataset.expanded !== 'true') $('chars-toggle').textContent = `Show all ${characters.length}`;
 
   // Counts and filter options were rendered at build time; a hand-added title can change them.
   const counts = statusCounts(items);
@@ -318,7 +394,8 @@ async function refresh(): Promise<void> {
 
 // ── Start ────────────────────────────────────────────────────────────────────
 syncControls();
-const untouched = isDefaultFilter(state) && state.sort === DEFAULT_STATE.sort && state.dir === DEFAULT_STATE.dir;
+const untouched =
+  isDefaultFilter(state) && state.sort === DEFAULT_STATE.sort && state.dir === DEFAULT_STATE.dir && state.view !== 'tiers';
 if (untouched) {
   // The server already rendered this exact view; adopt it without touching the DOM.
   results = applyState(items, state);

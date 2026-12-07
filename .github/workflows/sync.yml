@@ -39,6 +39,11 @@ jobs:
       - name: Sync
         run: npm run sync
 
+      # The community's scores, to set mine against (AniList's while Jikan is down).
+      # Refreshed weekly; if AniList is unreachable the previous file is kept.
+      - name: Community scores
+        run: npm run community
+
       # A copy of my notes and hand-added titles, so every change is in the repository history.
       # It never replaces a good copy with an empty or much smaller one.
       - name: Back up my notes

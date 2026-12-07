@@ -1,9 +1,10 @@
 import { STATUSES, type Status } from './types';
-import type { ViewItem } from './model';
+import { communityOf, type ViewItem } from './model';
 
-export type SortKey = 'score' | 'title' | 'added' | 'mal';
+export type SortKey = 'score' | 'title' | 'added' | 'community';
 export type SortDir = 'asc' | 'desc';
-export type ViewMode = 'list' | 'grid';
+export type ViewMode = 'list' | 'grid' | 'tiers';
+export const VIEW_MODES: readonly ViewMode[] = ['list', 'grid', 'tiers'];
 
 /** Filter / sort / view state of the full list. Mirrors the URL query string. */
 export interface ListState {
@@ -22,8 +23,8 @@ export interface ListState {
 /** Rows rendered per step; more are added as the reader scrolls. */
 export const PAGE_SIZE = 60;
 
-export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'added', 'mal'];
-export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', added: 'desc', mal: 'desc' };
+export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'added', 'community'];
+export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', added: 'desc', community: 'desc' };
 
 export const DEFAULT_STATE: ListState = {
   status: 'all',
@@ -40,7 +41,9 @@ export const statusSlug = (s: Status): string => s.toLowerCase().replace(/ /g, '
 export const STATUS_BY_SLUG: Record<string, Status> = Object.fromEntries(STATUSES.map((s) => [statusSlug(s), s]));
 
 export function parseState(params: URLSearchParams): ListState {
-  const sortRaw = params.get('sort') ?? '';
+  // Links from before the community column said "mal".
+  const sortParam = params.get('sort') ?? '';
+  const sortRaw = sortParam === 'mal' ? 'community' : sortParam;
   const sort = (SORT_KEYS as readonly string[]).includes(sortRaw) ? (sortRaw as SortKey) : DEFAULT_STATE.sort;
   const dirRaw = params.get('dir');
   const status = params.get('status') ?? 'all';
@@ -52,7 +55,7 @@ export function parseState(params: URLSearchParams): ListState {
     tier: params.get('tier') ?? '',
     sort,
     dir: dirRaw === 'asc' || dirRaw === 'desc' ? dirRaw : DEFAULT_DIR[sort],
-    view: params.get('view') === 'grid' ? 'grid' : 'list',
+    view: (VIEW_MODES as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as ViewMode) : 'list',
   };
 }
 
@@ -112,7 +115,7 @@ export function applyState(items: ViewItem[], state: ListState): ViewItem[] {
     score: (a, b) => compareNullable(a.final, b.final, state.dir),
     title: (a, b) => (state.dir === 'asc' ? byTitle(a, b) : byTitle(b, a)),
     added: (a, b) => compareNullable(a.added, b.added, state.dir),
-    mal: (a, b) => compareNullable(a.malScore, b.malScore, state.dir),
+    community: (a, b) => compareNullable(communityOf(a)?.score ?? null, communityOf(b)?.score ?? null, state.dir),
   };
   return filtered.sort((a, b) => cmp[state.sort](a, b) || byTitle(a, b));
 }

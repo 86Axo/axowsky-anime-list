@@ -176,4 +176,24 @@ export class AniListClient {
     );
     return data.Page?.media ?? [];
   }
+
+  /**
+   * AniList's community score (0–100) for up to 50 MAL ids (the weighted average where there is
+   * one, else the plain mean), and the main color of each cover as AniList gives it (#rrggbb).
+   */
+  async communityScores(ids: number[]): Promise<Map<number, { score: number | null; color: string | null }>> {
+    const out = new Map<number, { score: number | null; color: string | null }>();
+    if (ids.length === 0) return out;
+    const data = await this.post<{ Page: { media: { idMal: number | null; averageScore: number | null; meanScore: number | null; coverImage: { color: string | null } | null }[] } | null }>(
+      `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { idMal averageScore meanScore coverImage { color } } } }`,
+      { ids },
+    );
+    for (const m of data.Page?.media ?? []) {
+      const score = m.averageScore ?? m.meanScore;
+      if (m.idMal === null) continue;
+      const color = m.coverImage?.color ?? null;
+      out.set(m.idMal, { score: typeof score === 'number' && score > 0 ? score : null, color: color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null });
+    }
+    return out;
+  }
 }

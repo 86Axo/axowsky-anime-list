@@ -1,4 +1,5 @@
 ---
+import community from '../../data/community.json';
 import dataset from '../../data/anime.json';
 import syncMeta from '../../data/sync-meta.json';
 import SpiderLily from '../components/SpiderLily.astro';
@@ -7,11 +8,16 @@ import { TIERS } from '../config/rating';
 import { SITE } from '../config/site';
 import Layout from '../layouts/Layout.astro';
 import { loadBakedAnnotations, loadBakedEntries } from '../lib/baked-annotations';
+import { COMMUNITY_NAME, type CommunityFile } from '../lib/community';
 import { mergeEntries } from '../lib/entries';
 import {
   activityByMonth,
   annotate,
+  bestByGenre,
+  communityOf,
   computeStats,
+  favoriteCharacters,
+  hotTakes,
   inProgress,
   statusCounts,
   tierCounts,
@@ -21,8 +27,11 @@ import {
 import { applyState, DEFAULT_STATE, PAGE_SIZE, statusSlug } from '../lib/query';
 import {
   renderActivity,
+  renderCharacters,
+  renderGenreBest,
   renderGenreChart,
   renderHeroCovers,
+  renderHotTakes,
   renderItems,
   renderStats,
   renderTierChart,
@@ -33,7 +42,7 @@ import {
 import { ANIME_TYPES, STATUSES, type AnimeEntry } from '../lib/types';
 
 // My OglądajAnime list, plus the titles I added by hand in the admin panel.
-const listItems = mergeEntries(toListItems(dataset.entries as AnimeEntry[]), await loadBakedEntries());
+const listItems = mergeEntries(toListItems(dataset.entries as AnimeEntry[], community as CommunityFile), await loadBakedEntries());
 const annotations = await loadBakedAnnotations();
 const items = annotate(listItems, annotations);
 
@@ -47,8 +56,13 @@ const allGenres = [...new Set(items.flatMap((i) => i.genres))].sort();
 const usedTypes = ANIME_TYPES.filter((t) => items.some((i) => i.type === t));
 // Cover hosts actually used on the first screenful, most used first.
 const imageOrigins = [...new Set(items.flatMap((i) => (i.image ? [new URL(i.image).origin] : [])))].slice(0, 2);
-// MAL scores only come from Jikan. While none are known, the column and the sort option are left out.
-const hasMalScores = items.some((i) => i.malScore !== null);
+// The community's score: MyAnimeList's when Jikan gives one, else AniList's. Without any, the column,
+// the sort option and the hot takes are left out.
+const hasCommunity = items.some((i) => communityOf(i) !== null);
+const communitySource = items.some((i) => communityOf(i)?.source === 'anilist') ? COMMUNITY_NAME.anilist : COMMUNITY_NAME.mal;
+const takes = hotTakes(items);
+const characters = favoriteCharacters(items);
+const CHARS_SHOWN = 18;
 const usesAniList = (dataset.entries as AnimeEntry[]).some((e) => e.mal?.source === 'anilist');
 const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
@@ -75,6 +89,9 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
       <nav class="nav" aria-label="Sections">
         <a href="#watching">Watching</a>
         <a href="#top">Top 10</a>
+        <a href="#genres">Genres</a>
+        {hasCommunity && <a href="#takes">Hot takes</a>}
+        <a href="#characters" id="nav-characters" hidden={characters.length === 0}>Characters</a>
         <a href="#list">List</a>
         <a href="#charts">Charts</a>
       </nav>
@@ -123,6 +140,38 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
         <p class="section__note">Highest rated</p>
       </div>
       <ol class="top" id="top-list" set:html={renderTop(top)} />
+    </section>
+
+    <section class="section wrap" id="genres" aria-labelledby="genres-title">
+      <div class="section__head">
+        <h2 class="section__title" id="genres-title">Best by genre</h2>
+        <p class="section__note">My top 3 in the genres I watch most</p>
+      </div>
+      <ul class="genres-best" id="genre-best" set:html={renderGenreBest(bestByGenre(items))} />
+    </section>
+
+    {
+      hasCommunity && (
+        <section class="section wrap" id="takes" aria-labelledby="takes-title">
+          <div class="section__head">
+            <h2 class="section__title" id="takes-title">Hot takes</h2>
+            <p class="section__note" id="takes-note">Where my score is furthest from the {communitySource} community's</p>
+          </div>
+          <div class="takes" id="hot-takes" set:html={renderHotTakes(takes)} />
+        </section>
+      )
+    }
+
+    {/* Always in the page: notes that could not be baked in at build time still fill it in the browser. */}
+    <section class="section wrap" id="characters" aria-labelledby="characters-title" hidden={characters.length === 0}>
+      <div class="section__head">
+        <h2 class="section__title" id="characters-title">Favorite characters</h2>
+        <p class="section__note" id="characters-note">{characters.length} characters, from my best-rated titles down</p>
+      </div>
+      <ul class="chars" id="chars" data-shown={CHARS_SHOWN} set:html={renderCharacters(characters)} />
+      <div class="chars__more" id="chars-more" hidden={characters.length <= CHARS_SHOWN}>
+        <button class="btn" type="button" id="chars-toggle" aria-controls="chars" aria-expanded="false">Show all {characters.length}</button>
+      </div>
     </section>
 
     <ThreadsDivider />
@@ -181,7 +230,7 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
                 <option value="score">Sort: my score</option>
                 <option value="title">Sort: title</option>
                 <option value="added">Sort: date added</option>
-                {hasMalScores && <option value="mal">Sort: MAL score</option>}
+                {hasCommunity && <option value="community">Sort: community score</option>}
               </select>
             </div>
             <button class="icon-btn" id="sort-dir" type="button" data-dir="desc" aria-label="Sort direction: descending">
@@ -203,6 +252,14 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
                   <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"></rect>
                 </svg>
               </button>
+              <button class="icon-btn" type="button" data-view="tiers" aria-pressed="false" aria-label="Tier list view">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.5" y="4" width="4" height="4" rx="1"></rect>
+                  <rect x="3.5" y="10" width="4" height="4" rx="1"></rect>
+                  <rect x="3.5" y="16" width="4" height="4" rx="1"></rect>
+                  <path d="M11 6h9.5M11 12h6.5M11 18h3.5"></path>
+                </svg>
+              </button>
             </div>
           </div>
         </div>
@@ -213,15 +270,16 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
         </p>
       </div>
 
-      <div class="list-wrap" id="list-wrap" data-view="list" data-no-mal={hasMalScores ? undefined : ''}>
+      <div class="list-wrap" id="list-wrap" data-view="list" data-no-community={hasCommunity ? undefined : ''}>
         <div class="list-head" aria-hidden="true">
           <span>Title</span>
           <span>Status</span>
           <span>Progress</span>
           <span>My score</span>
-          <span class="num col-mal">MAL</span>
+          <span class="num col-community" title={`${communitySource} community score, and how far mine is from it`}>Community</span>
         </div>
         <ul class="list" id="anime-list" data-view="list" aria-labelledby="list-title" set:html={renderItems(firstPage)} />
+        <div class="tl" id="tier-list" hidden></div>
         <div class="empty" id="empty" hidden>
           <SpiderLily />
           <p>Nothing matches these filters.</p>
@@ -274,6 +332,10 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
       </div>
     </section>
   </main>
+
+  <dialog class="details-dialog" id="details" aria-labelledby="details-title">
+    <div id="details-body"></div>
+  </dialog>
 
   <footer class="footer">
     <div class="wrap footer__inner">

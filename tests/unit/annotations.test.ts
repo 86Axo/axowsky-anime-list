@@ -235,7 +235,7 @@ describe('list state', () => {
     expect(names({ sort: 'score', dir: 'asc' })).toEqual(['Gamma', 'Alpha', 'Beta']);
     expect(names({ sort: 'title', dir: 'desc' })).toEqual(['Gamma', 'Beta', 'Alpha']);
     expect(names({ sort: 'added', dir: 'desc' })).toEqual(['Gamma', 'Alpha', 'Beta']);
-    expect(names({ sort: 'mal', dir: 'desc' })).toEqual(['Alpha', 'Gamma', 'Beta']);
+    expect(names({ sort: 'community', dir: 'desc' })).toEqual(['Alpha', 'Gamma', 'Beta']);
   });
 });
 
@@ -391,9 +391,9 @@ describe('favorite character picture', () => {
     expect(renderItem(withoutPicture)).not.toContain('<details');
   });
 
-  it('puts the MAL link on a small button, not on the title or the whole card', () => {
+  it('puts the MAL link on a small button; the title itself opens the details panel', () => {
     const html = renderItem(annotate([item('X', { malId: 6547 })], {})[0]!);
-    expect(html).toContain('<span class="item__title">X</span><a class="mal-link" href="https://myanimelist.net/anime/6547"');
+    expect(html).toContain('<button class="item__title open-btn" type="button" data-open="oa:x">X</button><a class="mal-link" href="https://myanimelist.net/anime/6547"');
     expect(html).toContain('aria-label="MAL page of X, opens in a new tab"');
     expect(html.match(/<a /g)).toHaveLength(1);
   });

@@ -4,8 +4,19 @@
  * when filters change or fresh annotations arrive, so both always agree.
  * Every value that comes from data goes through esc().
  */
-import { PERFECT_LABEL, PERFECT_SCORE, tierById, tierFor, TOP_TIER_ID } from '../config/rating';
-import { genreCounts, typeCounts, type Activity, type Stats, type ViewItem } from './model';
+import { PERFECT_LABEL, PERFECT_SCORE, tierById, tierFor, TIERS, TOP_TIER_ID } from '../config/rating';
+import { COMMUNITY_NAME } from './community';
+import {
+  communityOf,
+  genreCounts,
+  scoreGap,
+  typeCounts,
+  type Activity,
+  type FavoriteCharacter,
+  type HotTakes,
+  type Stats,
+  type ViewItem,
+} from './model';
 import { statusSlug } from './query';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -160,7 +171,7 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
     (item, idx) =>
       `<li class="${marks(item, 'watch-card')}">` +
       `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}</div>` +
-      `<span class="watch-card__title">${esc(item.title)}</span>` +
+      `<button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>` +
       progressBar(item) +
       `<span class="card-foot">${item.final === null ? '' : tierBadge(item.final, true)}${malButton(item)}</span>` +
       `</li>`,
@@ -180,6 +191,10 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
  * Top 10. The first three stand on a podium (2 · 1 · 3), each on a step whose height shows its
  * place; the rest follow as compact rows. DOM order stays 1 → 10 for screen readers.
  */
+/** A podium step takes the main color of its cover. Only a checked #rrggbb value gets into the markup. */
+const tintStyle = (item: ViewItem): string =>
+  item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? ` style="--cover-tint:${item.coverColor}"` : '';
+
 export function renderTop(items: ViewItem[]): string {
   if (items.length === 0) return `<li class="top-empty">No rated titles yet.</li>`;
   return items
@@ -189,7 +204,7 @@ export function renderTop(items: ViewItem[]): string {
       const meta = [item.titleEn, item.type, item.year, item.studio].filter(Boolean).map(esc).join(' · ');
       const body =
         `<div class="top-item__body">` +
-        `<p class="title-line"><span class="vh">Rank ${rank}: </span><span class="top-item__title">${esc(item.title)}</span>${malButton(item)}</p>` +
+        `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>${malButton(item)}</p>` +
         (meta && rank === 1 ? `<p class="top-item__meta">${meta}</p>` : '') +
         `<span class="badge-row">${tierBadge(item.final, !podium)}</span>` +
         `</div>`;
@@ -203,7 +218,7 @@ export function renderTop(items: ViewItem[]): string {
         );
       }
       return (
-        `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}">` +
+        `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}"${tintStyle(item)}>` +
         `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '(min-width: 720px) 230px, 150px' : '(min-width: 720px) 170px, 110px' })}${ribbon(item)}</div>` +
         body +
         `<span class="top-item__step" aria-hidden="true"><span class="top-item__rank">${rank}</span></span>` +
@@ -235,7 +250,7 @@ export function renderItem(item: ViewItem): string {
     `<li class="${marks(item, 'item')}" data-key="${esc(item.key)}">` +
     `<div class="item__cover">${cover(item)}${ribbon(item, false)}</div>` +
     `<div class="item__body">` +
-    `<p class="title-line"><span class="item__title">${esc(item.title)}</span>${malButton(item)}</p>` +
+    `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>${malButton(item)}</p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
     favorite +
     chips +
@@ -244,7 +259,7 @@ export function renderItem(item: ViewItem): string {
     `<span class="item__status"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}</span>` +
     `<span class="item__progress"><span class="vh">Progress </span>${esc(progressText(item))}</span>` +
     `<span class="item__score">${tierBadge(item.final)}${mentionChip(item)}</span>` +
-    `<span class="item__mal"><span class="vh">MAL score </span>${item.malScore === null ? '–' : item.malScore.toFixed(2)}</span>` +
+    communityCell(item) +
     `</li>`
   );
 }
@@ -345,5 +360,182 @@ export function renderActivity({ months, bulk }: Activity): string {
     bulkNote +
     `<details class="chart-table"><summary>Show as table</summary><div class="chart-table__scroll"><table>` +
     `<thead><tr><th scope="col">Month</th><th scope="col">Titles added</th></tr></thead><tbody>${rows}</tbody></table></div></details>`
+  );
+}
+
+// ── My score against the community's ────────────────────────────────────────
+
+const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
+
+/** `+12` / `−8`: how far my score is from the community's. */
+export function gapChip(item: ViewItem): string {
+  const g = scoreGap(item);
+  const c = communityOf(item);
+  if (g === null || !c) return '';
+  const dir = g > 0 ? 'up' : g < 0 ? 'down' : 'even';
+  const words = g === 0 ? 'the same as' : `${Math.abs(g)} points ${g > 0 ? 'above' : 'below'}`;
+  return `<span class="gap gap--${dir}" title="${esc(`My score is ${words} the ${COMMUNITY_NAME[c.source]} community score`)}">${signed(g)}</span>`;
+}
+
+/** List column: the community's score and my gap to it. */
+function communityCell(item: ViewItem): string {
+  const c = communityOf(item);
+  if (!c) return `<span class="item__community"><span class="vh">Community score </span>–</span>`;
+  return (
+    `<span class="item__community"><span class="vh">${esc(COMMUNITY_NAME[c.source])} community score </span>` +
+    `<span class="community__num">${c.score}</span>${gapChip(item)}</span>`
+  );
+}
+
+/** Hot takes: where I rate a title far above or far below the community. */
+export function renderHotTakes(takes: HotTakes): string {
+  const row = (item: ViewItem): string => {
+    const c = communityOf(item)!;
+    return (
+      `<li class="${marks(item, 'take')}">` +
+      `<div class="take__cover">${cover(item)}${ribbon(item)}</div>` +
+      `<div class="take__body">` +
+      `<button class="take__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>` +
+      `<span class="take__scores">${tierBadge(item.final, true)}<span class="take__vs">vs ${esc(COMMUNITY_NAME[c.source])} ${c.score}</span></span>` +
+      `</div>` +
+      `<span class="take__gap">${gapChip(item)}</span>` +
+      `</li>`
+    );
+  };
+  const col = (title: string, note: string, list: ViewItem[]): string =>
+    `<div class="takes__col"><h3 class="takes__title">${esc(title)}</h3><p class="takes__note">${esc(note)}</p>` +
+    (list.length ? `<ol class="takes__list">${list.map(row).join('')}</ol>` : `<p class="chart-empty">None yet.</p>`) +
+    `</div>`;
+  return (
+    col('I rate higher', 'Titles I like far more than most people', takes.higher) +
+    col('I rate lower', 'Titles most people like far more than I do', takes.lower)
+  );
+}
+
+// ── Best titles per genre ────────────────────────────────────────────────────
+
+export function renderGenreBest(groups: { genre: string; count: number; items: ViewItem[] }[]): string {
+  if (groups.length === 0) return `<li class="chart-empty">Genre data is not available yet.</li>`;
+  return groups
+    .map(
+      (g) =>
+        `<li class="gbest">` +
+        `<h3 class="gbest__name">${esc(g.genre)}<span class="gbest__count">${g.count} titles</span></h3>` +
+        `<ol class="gbest__list">` +
+        g.items
+          .map(
+            (item, i) =>
+              `<li class="${marks(item, 'gbest-item')}">` +
+              `<span class="gbest-item__rank" aria-hidden="true">${i + 1}</span>` +
+              `<div class="gbest-item__cover">${cover(item)}${ribbon(item)}</div>` +
+              `<div class="gbest-item__body"><button class="gbest-item__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>` +
+              `${tierBadge(item.final, true)}</div>` +
+              `</li>`,
+          )
+          .join('') +
+        `</ol></li>`,
+    )
+    .join('');
+}
+
+// ── Favorite characters ──────────────────────────────────────────────────────
+
+/** Round portraits of my favorite characters; each opens the title I picked them for. */
+export function renderCharacters(chars: FavoriteCharacter[]): string {
+  if (chars.length === 0) return `<li class="chart-empty">No favorite characters yet.</li>`;
+  return chars
+    .map((c) => {
+      const first = c.items[0]!;
+      const more = c.items.length > 1 ? ` <span class="char__more">+${c.items.length - 1}</span>` : '';
+      return (
+        `<li class="char">` +
+        `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async">` +
+        `<button class="char__name open-btn" type="button" data-open="${esc(first.key)}">${esc(c.name)}</button>` +
+        `<span class="char__from">${esc(first.title)}${more}</span>` +
+        `</li>`
+      );
+    })
+    .join('');
+}
+
+// ── Tier list view ───────────────────────────────────────────────────────────
+
+/** The list as a tier list: one row per tier, its covers in score order. Unrated titles come last. */
+export function renderTierList(items: ViewItem[]): string {
+  const byScore = (a: ViewItem, b: ViewItem) => (b.final ?? 0) - (a.final ?? 0) || a.title.localeCompare(b.title);
+  const groups = [
+    ...TIERS.map((t) => ({ id: t.id, name: t.name, label: t.label, items: items.filter((i) => i.tierId === t.id) })),
+    { id: 'none', name: '–', label: 'Not rated', items: items.filter((i) => i.tierId === null) },
+  ].filter((g) => g.items.length > 0);
+  return groups
+    .map(
+      (g) =>
+        `<section class="tl__row"${g.id === 'none' ? ' data-none' : ` data-tier="${g.id}"`} aria-label="${esc(`${g.name} ${g.label}, ${g.items.length} titles`)}">` +
+        `<div class="tl__label${g.id === TOP_TIER_ID ? ' tl__label--top' : ''}" aria-hidden="true">` +
+        `<span class="tl__name">${esc(g.name)}</span><span class="tl__sub">${esc(g.label)}</span><span class="tl__count">${g.items.length}</span></div>` +
+        `<ul class="tl__items">` +
+        [...g.items]
+          .sort(byScore)
+          .map(
+            (item) =>
+              `<li class="${marks(item, 'tl-item')}">` +
+              `<button class="tl-item__open" type="button" data-open="${esc(item.key)}" title="${esc(`${item.title}${item.final === null ? '' : ` · ${item.final}`}`)}">` +
+              `<span class="tl-item__cover">${cover(item)}${ribbon(item, false)}</span>` +
+              `<span class="vh">${esc(item.title)}${item.final === null ? '' : `, ${item.final}`}${item.highlight ? ', honorable mention' : ''}</span>` +
+              `</button></li>`,
+          )
+          .join('') +
+        `</ul></section>`,
+    )
+    .join('');
+}
+
+// ── Details panel ────────────────────────────────────────────────────────────
+
+const DATE_FMT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Everything about one title, for the panel that opens from any row, card or cover. */
+export function renderDetails(item: ViewItem): string {
+  const c = communityOf(item);
+  const meta = [item.type, item.year, item.studio].filter(Boolean).map(esc).join(' · ');
+  const fact = (label: string, value: string): string => `<div class="details__fact"><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
+  const length =
+    item.duration === null ? null : item.type === 'Movie' ? `${Math.round(item.duration)} min` : `${Math.round(item.duration)} min per episode`;
+  const facts = [
+    fact('Status', `<span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}`),
+    fact('Progress', progressBar(item)),
+    length ? fact('Length', esc(length)) : '',
+    item.added ? fact('Added', esc(DATE_FMT.format(new Date(item.added)))) : '',
+    item.genres.length ? fact('Genres', esc(item.genres.join(', '))) : '',
+  ].join('');
+  const community = c
+    ? `<p class="details__community"><span>${esc(COMMUNITY_NAME[c.source])} community</span><strong>${c.score}</strong>${gapChip(item)}</p>`
+    : '';
+  const favorite = item.favoriteCharacter
+    ? `<div class="details__fav">` +
+      (item.favoriteCharacterImage
+        ? `<img class="details__fav-img" src="${esc(item.favoriteCharacterImage)}" width="56" height="56" alt="" loading="lazy" decoding="async">`
+        : '') +
+      `<p><span class="fav__label">Favorite character</span><span class="details__fav-name">${esc(item.favoriteCharacter)}</span></p></div>`
+    : '';
+  const tags = item.tags.length ? `<ul class="chips" aria-label="Tags">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+  const review = item.review ? `<div class="details__review"><h3>Review</h3><p>${esc(item.review)}</p></div>` : '';
+  return (
+    `<div class="${marks(item, 'details')}"${item.tierId ? ` data-tier="${item.tierId}"` : ''}>` +
+    `<button class="icon-btn details__close" type="button" data-close aria-label="Close">` +
+    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` +
+    `<div class="details__cover">${cover(item, { large: true, eager: true, sizes: '260px' })}${ribbon(item)}</div>` +
+    `<div class="details__body">` +
+    (meta ? `<p class="details__meta">${meta}</p>` : '') +
+    `<h2 class="details__title" id="details-title">${esc(item.title)}</h2>` +
+    (item.titleEn ? `<p class="details__alt">${esc(item.titleEn)}</p>` : '') +
+    `<div class="details__score">${tierBadge(item.final)}${mentionChip(item)}</div>` +
+    community +
+    `<dl class="details__facts">${facts}</dl>` +
+    favorite +
+    tags +
+    review +
+    `<p class="details__links">${malButton(item)}</p>` +
+    `</div></div>`
   );
 }

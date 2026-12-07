@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { sanitizeAnnotation } from '../../src/lib/annotations';
+import { communityScore, type CommunityFile } from '../../src/lib/community';
+import { annotate, bestByGenre, communityOf, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
+import { parseState, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
+import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderTierList } from '../../src/lib/render';
+import type { Annotation } from '../../src/lib/types';
+
+const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
+  key: `oa:${title.toLowerCase()}`,
+  altKey: null,
+  title,
+  titleEn: null,
+  malId: null,
+  image: null,
+  status: 'Completed',
+  score: 7,
+  watched: 12,
+  total: 12,
+  type: 'TV',
+  added: '2024-03-01T10:00:00',
+  genres: [],
+  year: 2020,
+  malScore: null,
+  studio: null,
+  duration: 24,
+  ...extra,
+});
+const note = (extra: Partial<Annotation>): Annotation => ({ ...sanitizeAnnotation({}), ...extra });
+const file: CommunityFile = { updated: '2026-12-07', source: 'anilist', scores: { '1': 82, '2': 55 }, checked: { '1': true, '2': true, '3': true } };
+
+describe('community score', () => {
+  it('prefers the MAL score (×10), falls back to AniList, else none', () => {
+    expect(communityScore(1, 8.46, file)).toEqual({ score: 85, source: 'mal' });
+    expect(communityScore(1, null, file)).toEqual({ score: 82, source: 'anilist' });
+    expect(communityScore(3, null, file)).toBeNull();
+    expect(communityScore(null, null, file)).toBeNull();
+    expect(communityScore(2, null, null)).toBeNull();
+  });
+
+  it('measures my gap only for rated titles, never for plan-to-watch', () => {
+    const [a, b, c] = annotate(
+      [
+        item('A', { score: 9, community: { score: 70, source: 'anilist' } }),
+        item('B', { score: 9, status: 'Plan to Watch', community: { score: 70, source: 'anilist' } }),
+        item('C', { score: null, community: { score: 70, source: 'anilist' } }),
+      ],
+      {},
+    );
+    expect(scoreGap(a!)).toBe(20);
+    expect(scoreGap(b!)).toBeNull();
+    expect(scoreGap(c!)).toBeNull();
+    // Items built before the community field existed fall back to their MAL score.
+    expect(communityOf(item('D', { malScore: 7.1 }))).toEqual({ score: 71, source: 'mal' });
+  });
+});
+
+describe('hot takes', () => {
+  const view = annotate(
+    [
+      item('Loved', { score: 9, community: { score: 60, source: 'anilist' } }),
+      item('Liked', { score: 8, community: { score: 70, source: 'anilist' } }),
+      item('Close', { score: 7, community: { score: 68, source: 'anilist' } }),
+      item('Hated', { score: 3, community: { score: 75, source: 'anilist' } }),
+      item('Meh', { score: 6, community: { score: 70, source: 'anilist' } }),
+    ],
+    {},
+  );
+
+  it('splits the biggest disagreements into higher and lower, ignoring small gaps', () => {
+    const t = hotTakes(view);
+    expect(t.higher.map((i) => i.title)).toEqual(['Loved', 'Liked']);
+    expect(t.lower.map((i) => i.title)).toEqual(['Hated', 'Meh']);
+  });
+
+  it('renders both columns with the gap', () => {
+    const html = renderHotTakes(hotTakes(view));
+    expect(html).toContain('I rate higher');
+    expect(html).toContain('I rate lower');
+    expect(html).toContain('<span class="gap gap--up"');
+    expect(html).toContain('>+30</span>');
+    expect(html).toContain('>−45</span>');
+    expect(html).toContain('vs AniList 60');
+    expect(html).toContain('data-open="oa:loved"');
+  });
+});
+
+describe('best by genre', () => {
+  it('lists my top titles in the most common genres, best first', () => {
+    const view = annotate(
+      [
+        item('A1', { score: 9, genres: ['Action'] }),
+        item('A2', { score: 7, genres: ['Action', 'Drama'] }),
+        item('A3', { score: 8, genres: ['Action'] }),
+        item('A4', { score: 6, genres: ['Action'] }),
+        item('D1', { score: 10, genres: ['Drama'] }),
+        item('P', { score: 10, status: 'Plan to Watch', genres: ['Action'] }),
+      ],
+      {},
+    );
+    const groups = bestByGenre(view);
+    expect(groups.map((g) => g.genre)).toEqual(['Action', 'Drama']);
+    expect(groups[0]!.items.map((i) => i.title)).toEqual(['A1', 'A3', 'A2']);
+    expect(groups[1]!.items.map((i) => i.title)).toEqual(['D1', 'A2']);
+    const html = renderGenreBest(groups);
+    expect(html).toContain('<h3 class="gbest__name">Action<span class="gbest__count">4 titles</span></h3>');
+    expect(html).not.toContain('>P<');
+  });
+});
+
+describe('favorite characters', () => {
+  it('shows each character once, with every title they were picked for, best first', () => {
+    const view = annotate([item('S1', { score: 7 }), item('S2', { score: 9 }), item('Other', { score: 8 }), item('NoPic', { score: 10 })], {
+      'oa:s1': note({ favoriteCharacter: 'Lena', favoriteCharacterImage: 'https://s4.anilist.co/a.png' }),
+      'oa:s2': note({ favoriteCharacter: 'lena ', favoriteCharacterImage: 'https://s4.anilist.co/b.png' }),
+      'oa:other': note({ favoriteCharacter: 'Shin', favoriteCharacterImage: 'https://s4.anilist.co/c.png' }),
+      'oa:nopic': note({ favoriteCharacter: 'Nobody' }),
+    });
+    const chars = favoriteCharacters(view);
+    expect(chars.map((c) => c.name)).toEqual(['Lena', 'Shin']);
+    expect(chars[0]!.items.map((i) => i.title)).toEqual(['S2', 'S1']);
+    expect(chars[0]!.image).toBe('https://s4.anilist.co/b.png');
+    const html = renderCharacters(chars);
+    expect(html).toContain('data-open="oa:s2">Lena</button>');
+    expect(html).toContain('<span class="char__from">S2 <span class="char__more">+1</span></span>');
+  });
+});
+
+describe('tier list view', () => {
+  it('groups titles by tier in scale order, unrated last, best score first in each row', () => {
+    const view = annotate([item('Low', { score: 3 }), item('Top', { score: 10 }), item('Mid', { score: 7 }), item('Mid2', { score: 7 }), item('None', { score: null })], {
+      'oa:mid2': note({ refinedScore: 73, highlight: true }),
+    });
+    const html = renderTierList(view);
+    const order = [...html.matchAll(/<section class="tl__row" (?:data-tier="(\w+)"|data-none)/g)].map((m) => m[1] ?? 'none');
+    expect(order).toEqual(['sp', 'b', 'f', 'none']);
+    expect(html.indexOf('data-open="oa:mid2"')).toBeLessThan(html.indexOf('data-open="oa:mid"'));
+    expect(html).toContain('aria-label="B Good, 2 titles"');
+    expect(html).toContain('<span class="vh">Mid2, 73, honorable mention</span>');
+    expect(html).toContain('class="tl-item tl-item--top tl-item--perfect"');
+  });
+
+  it('is a view of its own in the URL', () => {
+    expect(parseState(new URLSearchParams('view=tiers')).view).toBe('tiers');
+    expect(parseState(new URLSearchParams('view=nope')).view).toBe('list');
+    expect(stateToQuery({ ...DEFAULT_STATE, view: 'tiers' })).toBe('?view=tiers');
+    // Old links sorted by "mal"; they now sort by the community score.
+    expect(parseState(new URLSearchParams('sort=mal')).sort).toBe('community');
+  });
+});
+
+describe('details panel', () => {
+  it('shows the whole title: score, community, facts, character, tags, review, MAL link', () => {
+    const [x] = annotate(
+      [item('X', { malId: 5, titleEn: 'Ex', studio: 'Studio', genres: ['Drama'], community: { score: 70, source: 'anilist' } })],
+      { 'oa:x': note({ refinedScore: 100, review: 'Line one.\nLine two.', tags: ['cry'], favoriteCharacter: 'Lena', favoriteCharacterImage: 'https://s4.anilist.co/a.png', highlight: true }) },
+    );
+    const html = renderDetails(x!);
+    expect(html).toContain('<div class="details details--top details--perfect details--highlight" data-tier="sp">');
+    expect(html).toContain('<h2 class="details__title" id="details-title">X</h2>');
+    expect(html).toContain('<p class="details__alt">Ex</p>');
+    expect(html).toContain('tier--perfect');
+    expect(html).toContain('<span class="mention">Honorable mention</span>');
+    expect(html).toContain('<span>AniList community</span><strong>70</strong>');
+    expect(html).toContain('>+30</span>');
+    expect(html).toContain('<dt>Genres</dt><dd>Drama</dd>');
+    expect(html).toContain('<dt>Length</dt><dd>24 min per episode</dd>');
+    expect(html).toContain('details__fav-name">Lena</span>');
+    expect(html).toContain('<li>cry</li>');
+    expect(html).toContain('<p>Line one.\nLine two.</p>');
+    expect(html).toContain('href="https://myanimelist.net/anime/5"');
+    expect(html).toContain('data-close aria-label="Close"');
+  });
+
+  it('escapes everything that comes from data', () => {
+    const [x] = annotate([item('<b>x</b>')], { 'oa:<b>x</b>': note({ review: '<img src=x onerror=alert(1)>' }) });
+    const html = renderDetails(x!);
+    expect(html).not.toContain('<b>x</b>');
+    expect(html).not.toContain('<img src=x');
+  });
+});

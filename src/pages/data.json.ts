@@ -1,5 +1,7 @@
 import type { APIRoute } from 'astro';
+import community from '../../data/community.json';
 import dataset from '../../data/anime.json';
+import type { CommunityFile } from '../lib/community';
 import { loadBakedAnnotations, loadBakedEntries } from '../lib/baked-annotations';
 import { toListItems } from '../lib/model';
 import type { AnimeEntry } from '../lib/types';
@@ -11,7 +13,7 @@ import type { AnimeEntry } from '../lib/types';
 export const GET: APIRoute = async () =>
   new Response(
     JSON.stringify({
-      items: toListItems(dataset.entries as AnimeEntry[]),
+      items: toListItems(dataset.entries as AnimeEntry[], community as CommunityFile),
       annotations: await loadBakedAnnotations(),
       entries: await loadBakedEntries(),
     }),

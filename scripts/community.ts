@@ -1,0 +1,65 @@
+/**
+ * Community scores for comparing my ratings with everyone else's, and each cover's main color
+ * (AniList provides it; the Top 10 podium tints its steps with it).
+ *
+ *   npm run community            refresh when the file is older than a week or new titles appeared
+ *   npm run community -- --force refresh now
+ *
+ * MyAnimeList scores come from Jikan and stay empty while Jikan is down. Until then the page
+ * compares against AniList's community score instead: it is on the same 1–100 scale as mine,
+ * and every AniList entry carries its MAL id. Eight small requests cover the whole list.
+ * If AniList cannot be reached, the previous file is kept and the run still succeeds.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { AnimeEntry } from '../src/lib/types';
+import type { CommunityFile } from '../src/lib/community';
+import { AniListClient } from './lib/anilist';
+
+const DATA = join(import.meta.dirname, '..', 'data');
+const PATH = join(DATA, 'community.json');
+const REFRESH_DAYS = 7;
+const FORCE = process.argv.includes('--force');
+
+const dataset = JSON.parse(readFileSync(join(DATA, 'anime.json'), 'utf8')) as { entries: AnimeEntry[] };
+let previous: CommunityFile | null = null;
+try {
+  previous = JSON.parse(readFileSync(PATH, 'utf8')) as CommunityFile;
+} catch {
+  /* first run */
+}
+
+const ids = [...new Set(dataset.entries.flatMap((e) => (e.mal ? [e.mal.id] : [])))].sort((a, b) => a - b);
+const today = new Date().toISOString().slice(0, 10);
+const age = previous ? (Date.parse(today) - Date.parse(previous.updated)) / 86_400_000 : Infinity;
+const known = new Set(Object.keys(previous?.checked ?? {}).map(Number));
+const missing = ids.filter((id) => !known.has(id));
+
+if (!FORCE && age < REFRESH_DAYS && missing.length === 0) {
+  console.log(`Community scores are ${Math.round(age)} days old and cover every title; nothing to do.`);
+  process.exit(0);
+}
+
+try {
+  const client = new AniListClient();
+  const scores: Record<string, number> = {};
+  const colors: Record<string, string> = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    for (const [id, r] of await client.communityScores(ids.slice(i, i + 50))) {
+      if (r.score !== null) scores[String(id)] = r.score;
+      if (r.color) colors[String(id)] = r.color;
+    }
+  }
+  const file: CommunityFile = {
+    updated: today,
+    source: 'anilist',
+    scores,
+    colors,
+    // Every id asked about, so a title AniList has no score for is not asked again every day.
+    checked: Object.fromEntries(ids.map((id) => [String(id), true])),
+  };
+  writeFileSync(PATH, JSON.stringify(file, null, 2) + '\n');
+  console.log(`Community scores: ${Object.keys(scores).length} of ${ids.length} titles (AniList, ${client.requests} requests).`);
+} catch (err) {
+  console.warn(`AniList could not be reached (${(err as Error).message}); keeping the previous community scores.`);
+}

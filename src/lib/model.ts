@@ -1,5 +1,6 @@
 import { finalScore, tierFor, TIERS } from '../config/rating';
 import { findAnnotation, indexAnnotations } from './annotations';
+import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
 
 /** What the page needs per entry. Built at build time and embedded as JSON for the client. */
@@ -27,6 +28,10 @@ export interface ListItem {
   duration: number | null;
   /** Added by hand in the admin panel, not on my OglądajAnime list. */
   manual?: boolean;
+  /** The community's score on my 1–100 scale (MyAnimeList, else AniList). Missing = derive from malScore. */
+  community?: Community | null;
+  /** Main color of the cover (#rrggbb), from AniList. */
+  coverColor?: string | null;
 }
 
 /** A list item with my annotations and the final score applied. */
@@ -46,7 +51,7 @@ export interface ViewItem extends ListItem {
 const sameTitle = (a: string, b: string): boolean =>
   a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-export function toListItems(entries: AnimeEntry[]): ListItem[] {
+export function toListItems(entries: AnimeEntry[], community?: CommunityFile | null): ListItem[] {
   return entries.map((e) => {
     const mal = e.mal;
     const english = mal?.titleEnglish && !sameTitle(mal.titleEnglish, e.title) ? mal.titleEnglish : null;
@@ -68,6 +73,8 @@ export function toListItems(entries: AnimeEntry[]): ListItem[] {
       malScore: mal?.score ?? null,
       studio: mal?.studios[0] ?? null,
       duration: mal?.durationMin ?? null,
+      community: communityScore(mal?.id ?? null, mal?.score ?? null, community),
+      coverColor: coverColor(mal?.id ?? null, community),
     };
   });
 }
@@ -229,4 +236,77 @@ export function activityByMonth(items: ViewItem[], bulkThreshold = 50): Activity
     }
   }
   return { months, bulk };
+}
+
+// ── My score against the community's ─────────────────────────────────────────
+
+/** The community's score for an item; items built without one fall back to their MAL score. */
+export const communityOf = (i: Pick<ListItem, 'community' | 'malScore' | 'malId'>): Community | null =>
+  i.community !== undefined ? i.community : communityScore(i.malId, i.malScore, null);
+
+/** How many points above (+) or below (−) the community I rate a title; null when either score is missing. */
+export function scoreGap(i: ViewItem): number | null {
+  const c = communityOf(i);
+  return isRated(i) && c ? i.final! - c.score : null;
+}
+
+export interface HotTakes {
+  /** Titles I rate well above the community, biggest gap first. */
+  higher: ViewItem[];
+  /** Titles I rate well below the community, biggest gap first. */
+  lower: ViewItem[];
+}
+
+/** Where I disagree with the community most. Gaps under `min` points are not hot takes. */
+export function hotTakes(items: ViewItem[], n = 5, min = 5): HotTakes {
+  const gaps = items.flatMap((i) => {
+    const g = scoreGap(i);
+    return g === null ? [] : [{ i, g }];
+  });
+  const byTitle = (a: ViewItem, b: ViewItem) => a.title.localeCompare(b.title);
+  return {
+    higher: gaps.filter((x) => x.g >= min).sort((a, b) => b.g - a.g || byTitle(a.i, b.i)).slice(0, n).map((x) => x.i),
+    lower: gaps.filter((x) => x.g <= -min).sort((a, b) => a.g - b.g || byTitle(a.i, b.i)).slice(0, n).map((x) => x.i),
+  };
+}
+
+// ── Best titles per genre ────────────────────────────────────────────────────
+
+/** My best-rated titles in each of the most common genres. Genres with nothing rated are left out. */
+export function bestByGenre(items: ViewItem[], genres = 8, per = 3): { genre: string; count: number; items: ViewItem[] }[] {
+  const ranked = rankRated(items);
+  return genreCounts(items)
+    .slice(0, genres)
+    .map((g) => ({ genre: g.name, count: g.count, items: ranked.filter((i) => i.genres.includes(g.name)).slice(0, per) }))
+    .filter((g) => g.items.length > 0);
+}
+
+// ── Favorite characters ──────────────────────────────────────────────────────
+
+export interface FavoriteCharacter {
+  name: string;
+  image: string;
+  /** Titles I picked this character for, best rated first. */
+  items: ViewItem[];
+}
+
+/**
+ * Every favorite character with a picture, once each (the same character picked for several
+ * seasons is one entry), ordered by the best score among their titles.
+ */
+export function favoriteCharacters(items: ViewItem[]): FavoriteCharacter[] {
+  const groups = new Map<string, FavoriteCharacter>();
+  for (const i of items) {
+    if (!i.favoriteCharacter || !i.favoriteCharacterImage) continue;
+    const key = i.favoriteCharacter.trim().toLowerCase();
+    const g = groups.get(key);
+    if (g) g.items.push(i);
+    else groups.set(key, { name: i.favoriteCharacter.trim(), image: i.favoriteCharacterImage, items: [i] });
+  }
+  const best = (g: FavoriteCharacter) => g.items[0]!.final ?? -1;
+  for (const g of groups.values()) {
+    g.items.sort((a, b) => (b.final ?? -1) - (a.final ?? -1) || a.title.localeCompare(b.title));
+    g.image = g.items[0]!.favoriteCharacterImage!;
+  }
+  return [...groups.values()].sort((a, b) => best(b) - best(a) || a.name.localeCompare(b.name));
 }
