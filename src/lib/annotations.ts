@@ -1,6 +1,6 @@
 import type { Annotation, AnnotationMap } from './types';
 
-export const LIMITS = { review: 2000, tag: 32, tags: 12, favoriteCharacter: 80, key: 200, topOrder: 999, aliases: 6 } as const;
+export const LIMITS = { review: 2000, tag: 32, tags: 12, favoriteCharacter: 80, quote: 300, quoteBy: 80, key: 200, topOrder: 999, aliases: 6 } as const;
 
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -39,6 +39,7 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
     ? [...new Set(r.aliases.filter((k): k is string => typeof k === 'string' && isValidKey(k)))].slice(0, LIMITS.aliases)
     : [];
   const favoriteCharacter = text(r.favoriteCharacter, LIMITS.favoriteCharacter);
+  const quote = text(r.quote, LIMITS.quote);
   const out: Annotation = {
     refinedScore: score !== null && score >= 1 && score <= 100 ? score : null,
     review: text(r.review, LIMITS.review),
@@ -51,6 +52,8 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
         ? r.topOrder
         : null,
     highlight: r.highlight === true,
+    quote,
+    quoteBy: quote ? text(r.quoteBy, LIMITS.quoteBy) : null,
     aliases,
   };
   if (typeof r.updatedAt === 'string') out.updatedAt = r.updatedAt;
@@ -59,7 +62,7 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
 
 /** Nothing worth keeping. Aliases alone are bookkeeping, not content. */
 export const isEmptyAnnotation = (a: Annotation): boolean =>
-  a.refinedScore === null && a.review === null && a.tags.length === 0 && a.favoriteCharacter === null && a.topOrder === null && !a.highlight;
+  a.refinedScore === null && a.review === null && a.tags.length === 0 && a.favoriteCharacter === null && a.topOrder === null && !a.highlight && a.quote === null;
 
 export function sanitizeAnnotationMap(raw: unknown): AnnotationMap {
   const out: AnnotationMap = {};
@@ -79,7 +82,7 @@ export function annotationsFingerprint(map: AnnotationMap): string {
       .sort()
       .map((k) => {
         const a = map[k]!;
-        return [k, a.refinedScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.aliases];
+        return [k, a.refinedScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.quote, a.quoteBy, a.aliases];
       }),
   );
 }

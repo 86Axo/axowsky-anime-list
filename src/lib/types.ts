@@ -76,6 +76,10 @@ export interface Annotation {
   topOrder: number | null;
   /** A highlighted title: singled out on the page with a quieter version of the S+ look. */
   highlight: boolean;
+  /** A favorite quote or scene from the title. */
+  quote: string | null;
+  /** Who says the quote (optional; only kept next to a quote). */
+  quoteBy: string | null;
   /**
    * The title's other keys (its `oa:<slug>`). They let the notes find their title again
    * if a later sync matches it to a different MAL entry.

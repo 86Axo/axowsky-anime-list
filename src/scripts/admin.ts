@@ -134,7 +134,7 @@ const template = $<HTMLTemplateElement>('adm-editor');
 
 /** Notes worth showing on a row: everything except a bare Top 10 position. */
 const hasNotes = (a: Annotation): boolean =>
-  a.refinedScore !== null || a.review !== null || a.tags.length > 0 || a.favoriteCharacter !== null || a.highlight;
+  a.refinedScore !== null || a.review !== null || a.tags.length > 0 || a.favoriteCharacter !== null || a.highlight || a.quote !== null;
 
 const rows = new Map<string, HTMLLIElement>();
 
@@ -151,6 +151,7 @@ function updateHead(item: ListItem): void {
   if (a.refinedScore !== null) add('own score');
   if (a.favoriteCharacter) add(a.favoriteCharacter);
   if (a.tags.length) add(`${a.tags.length} tag${a.tags.length > 1 ? 's' : ''}`);
+  if (a.quote) add('quote');
   if (a.review) add('review');
 }
 
@@ -175,6 +176,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const tagInput = q<HTMLInputElement>('[name="tags"]');
   const suggestBox = q<HTMLElement>('[data-suggest]');
   const review = q<HTMLTextAreaElement>('[name="review"]');
+  const quote = q<HTMLTextAreaElement>('[name="quote"]');
+  const quoteBy = q<HTMLInputElement>('[name="quoteBy"]');
   const counter = q<HTMLElement>('[data-count]');
   const saveBtn = q<HTMLButtonElement>('[data-save]');
   const discardBtn = q<HTMLButtonElement>('[data-discard]');
@@ -212,6 +215,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       favoriteCharacterImage: pictureFor(character.value),
       review: review.value,
       highlight: highlightBox.checked,
+      quote: quote.value,
+      quoteBy: quoteBy.value,
       topOrder: current(item).topOrder,
     });
   };
@@ -227,6 +232,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       // A picture that became available for an unchanged name is worth saving too.
       (n.favoriteCharacterImage !== null && n.favoriteCharacterImage !== a.favoriteCharacterImage) ||
       n.highlight !== a.highlight ||
+      n.quote !== a.quote ||
+      n.quoteBy !== a.quoteBy ||
       n.tags.join('\n') !== a.tags.join('\n')
     );
   };
@@ -331,6 +338,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     score.placeholder = base !== null ? String(base) : '–';
     character.value = a.favoriteCharacter ?? '';
     review.value = a.review ?? '';
+    quote.value = a.quote ?? '';
+    quoteBy.value = a.quoteBy ?? '';
     highlightBox.checked = a.highlight;
     tagInput.value = '';
     tags = [...a.tags];
@@ -371,7 +380,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     delete status.dataset.kind;
     refresh();
   });
-  for (const field of [character, review]) {
+  for (const field of [character, review, quote, quoteBy]) {
     field.addEventListener('input', () => {
       delete status.dataset.kind;
       refresh();

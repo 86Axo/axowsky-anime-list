@@ -5,7 +5,14 @@ import { newSessionPayload, SESSION_COOKIE, signSession } from '../../server/aut
 const origin = `http://localhost:${E2E.port}`;
 const KEY = 'mal:999999001';
 const url = `/api/annotations/${encodeURIComponent(KEY)}`;
-const body = { refinedScore: 93, review: 'E2E test review', tags: ['rewatchable', ' made me cry '], favoriteCharacter: 'Test Character' };
+const body = {
+  refinedScore: 93,
+  review: 'E2E test review',
+  tags: ['rewatchable', ' made me cry '],
+  favoriteCharacter: 'Test Character',
+  quote: ' A line that stayed. ',
+  quoteBy: 'Test Character',
+};
 
 async function sessionCookie(githubId: string): Promise<string> {
   const token = await signSession(newSessionPayload(githubId, 'e2e-admin'), E2E.sessionSecret);
@@ -54,8 +61,13 @@ test('a signed-in admin can save, and the public page shows the result', async (
     review: 'E2E test review',
     tags: ['rewatchable', 'made me cry'],
     favoriteCharacter: 'Test Character',
+    quote: 'A line that stayed.',
+    quoteBy: 'Test Character',
   });
-  expect((await (await request.get('/api/annotations')).json()).annotations[KEY].refinedScore).toBe(93);
+  const read = (await (await request.get('/api/annotations')).json()).annotations[KEY];
+  expect(read.refinedScore).toBe(93);
+  expect(read.quote).toBe('A line that stayed.');
+  expect(read.quoteBy).toBe('Test Character');
 
   // Out-of-range scores are dropped rather than stored.
   const clamped = await request.put(url, { data: { ...body, refinedScore: 500 }, headers });

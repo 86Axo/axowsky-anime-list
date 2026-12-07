@@ -46,6 +46,9 @@ export interface ViewItem extends ListItem {
   topOrder: number | null;
   /** Singled out by hand: shown with a quieter version of the S+ look. */
   highlight: boolean;
+  /** A favorite quote or scene, and who says it. */
+  quote: string | null;
+  quoteBy: string | null;
 }
 
 const sameTitle = (a: string, b: string): boolean =>
@@ -98,6 +101,8 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
       favoriteCharacterImage: (a?.favoriteCharacter && a.favoriteCharacterImage) || null,
       topOrder: a?.topOrder ?? null,
       highlight: a?.highlight ?? false,
+      quote: a?.quote || null,
+      quoteBy: (a?.quote && a.quoteBy) || null,
     };
   });
 }
@@ -272,12 +277,20 @@ export function hotTakes(items: ViewItem[], n = 5, min = 5): HotTakes {
 
 // ── Best titles per genre ────────────────────────────────────────────────────
 
-/** My best-rated titles in each of the most common genres. Genres with nothing rated are left out. */
+/**
+ * My best-rated titles in each of the most common genres (most common among titles I have
+ * started). Genres with nothing rated are left out. `count` is every title in the genre, Plan
+ * to Watch included, so it matches the list the card links to.
+ */
 export function bestByGenre(items: ViewItem[], genres = 8, per = 3): { genre: string; count: number; items: ViewItem[] }[] {
   const ranked = rankRated(items);
   return genreCounts(items)
     .slice(0, genres)
-    .map((g) => ({ genre: g.name, count: g.count, items: ranked.filter((i) => i.genres.includes(g.name)).slice(0, per) }))
+    .map((g) => ({
+      genre: g.name,
+      count: items.filter((i) => i.genres.includes(g.name)).length,
+      items: ranked.filter((i) => i.genres.includes(g.name)).slice(0, per),
+    }))
     .filter((g) => g.items.length > 0);
 }
 

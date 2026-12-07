@@ -11,6 +11,9 @@ interface Row {
   top_order: number | null;
   /** The highlight flag. The column keeps its first name; any non-empty value means "highlighted". */
   distinction: string | null;
+  /** Missing (undefined) until migration 0007 has run. */
+  quote?: string | null;
+  quote_by?: string | null;
   /** JSON array of the title's other keys. */
   aliases: string | null;
   updated_at: string;
@@ -34,6 +37,8 @@ function fromRow(row: Row): Annotation {
     favoriteCharacterImage: row.favorite_character_image,
     topOrder: row.top_order,
     highlight: row.distinction !== null && row.distinction !== '',
+    quote: row.quote ?? null,
+    quoteBy: row.quote_by ?? null,
     aliases: parseList(row.aliases),
     updatedAt: row.updated_at,
   });
@@ -93,8 +98,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
   const updatedAt = new Date().toISOString();
   await db
     .prepare(
-      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, aliases, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, aliases, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
        ON CONFLICT (key) DO UPDATE SET
          refined_score = excluded.refined_score,
          review = excluded.review,
@@ -103,6 +108,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
          favorite_character_image = excluded.favorite_character_image,
          top_order = excluded.top_order,
          distinction = excluded.distinction,
+         quote = excluded.quote,
+         quote_by = excluded.quote_by,
          aliases = excluded.aliases,
          updated_at = excluded.updated_at`,
     )
@@ -115,6 +122,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
       a.favoriteCharacterImage,
       a.topOrder,
       a.highlight ? '1' : null,
+      a.quote,
+      a.quoteBy,
       a.aliases.length > 0 ? JSON.stringify(a.aliases) : null,
       updatedAt,
     )

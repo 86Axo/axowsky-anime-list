@@ -102,8 +102,12 @@ describe('best by genre', () => {
     expect(groups.map((g) => g.genre)).toEqual(['Action', 'Drama']);
     expect(groups[0]!.items.map((i) => i.title)).toEqual(['A1', 'A3', 'A2']);
     expect(groups[1]!.items.map((i) => i.title)).toEqual(['D1', 'A2']);
+    // The count is what the linked list will show: Plan to Watch titles included.
+    expect(groups.map((g) => g.count)).toEqual([5, 2]);
     const html = renderGenreBest(groups);
-    expect(html).toContain('<h3 class="gbest__name">Action<span class="gbest__count">4 titles</span></h3>');
+    // The genre name links to the list filtered by that genre.
+    expect(html).toContain('<a class="gbest__open" href="#list" data-genre-link="Action">Action<span class="vh">: show all 5 in the list</span></a>');
+    expect(html).toContain('<span class="gbest__count" aria-hidden="true">5 titles');
     expect(html).not.toContain('>P<');
   });
 });
@@ -172,10 +176,23 @@ describe('details panel', () => {
     expect(html).toContain('data-close aria-label="Close"');
   });
 
+  it('shows a favorite quote, with who says it when known', () => {
+    const [x] = annotate([item('X')], { 'oa:x': note({ quote: 'I want to live.', quoteBy: 'Kanade' }) });
+    expect(renderDetails(x!)).toContain(
+      '<figure class="details__quote"><blockquote><p>I want to live.</p></blockquote><figcaption>Kanade</figcaption></figure>',
+    );
+    const [y] = annotate([item('Y')], { 'oa:y': note({ quote: 'Just a scene.' }) });
+    expect(renderDetails(y!)).toContain('<blockquote><p>Just a scene.</p></blockquote></figure>');
+    const [z] = annotate([item('Z')], {});
+    expect(renderDetails(z!)).not.toContain('details__quote');
+  });
+
   it('escapes everything that comes from data', () => {
-    const [x] = annotate([item('<b>x</b>')], { 'oa:<b>x</b>': note({ review: '<img src=x onerror=alert(1)>' }) });
+    const [x] = annotate([item('<b>x</b>')], { 'oa:<b>x</b>': note({ review: '<img src=x onerror=alert(1)>', quote: '<script>q</script>', quoteBy: '<i>who</i>' }) });
     const html = renderDetails(x!);
     expect(html).not.toContain('<b>x</b>');
     expect(html).not.toContain('<img src=x');
+    expect(html).not.toContain('<script>q');
+    expect(html).not.toContain('<i>who');
   });
 });

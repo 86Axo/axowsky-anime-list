@@ -211,17 +211,34 @@ if ('IntersectionObserver' in window) {
     rootMargin: '0px 0px 600px 0px',
   }).observe(more);
 }
-document.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-  if (!link) return;
+/**
+ * Hold row loading until the page has really arrived at `target`. Waiting for the first
+ * `scrollend` is not enough: the tail of a wheel scroll that was still running when the link
+ * was clicked ends right away, and rows loaded after that push the target down. If the page
+ * never arrives (the user scrolled elsewhere), loading resumes after a few seconds anyway.
+ */
+let releaseHold = (): void => {};
+function holdLoadingUntilAt(target: HTMLElement): void {
+  releaseHold(); // a newer jump replaces an unfinished one
   jumping = true;
-  const done = () => {
+  const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const arrived = () =>
+    Math.abs(target.getBoundingClientRect().top - pad) < 4 ||
+    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  const release = () => {
     jumping = false;
-    window.removeEventListener('scrollend', done);
+    window.removeEventListener('scrollend', onEnd);
     clearTimeout(timer);
   };
-  const timer = setTimeout(done, 1500);
-  window.addEventListener('scrollend', done);
+  const onEnd = () => arrived() && release();
+  const timer = setTimeout(release, 4000);
+  window.addEventListener('scrollend', onEnd);
+  releaseHold = release;
+}
+document.addEventListener('click', (e) => {
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+  const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
+  if (target) holdLoadingUntilAt(target);
 });
 
 // "/" focuses the search box, unless the user is already typing somewhere.
@@ -241,6 +258,17 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   Object.assign(state, { ...DEFAULT_STATE, view: state.view, status: link.dataset.statusLink ?? 'all' });
   commit();
+  $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
+// A genre card in "Best by genre" shows the whole list filtered to that genre.
+document.addEventListener('click', (e) => {
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-genre-link]');
+  if (!link) return;
+  e.preventDefault();
+  Object.assign(state, { ...DEFAULT_STATE, view: state.view, genre: link.dataset.genreLink ?? '' });
+  commit();
+  holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 });
 

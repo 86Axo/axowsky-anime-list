@@ -276,3 +276,37 @@ test('the character gallery shows the first rows and expands to all of them', as
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(chars.nth(18)).toBeHidden();
 });
+
+test('a genre card shows the whole list filtered to that genre', async ({ page }) => {
+  await ready(page);
+  const card = page.locator('#genre-best .gbest').first();
+  const link = card.locator('.gbest__open');
+  const genre = (await link.getAttribute('data-genre-link'))!;
+  const count = Number((await card.locator('.gbest__count').innerText()).match(/\d+/)?.[0]);
+  // Click the card itself, at the far end of its header, not its name or one of the titles in it.
+  const box = (await card.boundingBox())!;
+  await card.click({ position: { x: box.width - 10, y: 10 } });
+  await expect(page.locator('#filter-genre')).toHaveValue(genre);
+  await expect(page).toHaveURL(new RegExp(`[?&]genre=${encodeURIComponent(genre).replace(/%20/g, '\\+')}`));
+  await expect(page.locator('#result-count')).toHaveText(new RegExp(`^${count} of \\d+ titles$`));
+  await expect(page.locator('#list')).toBeInViewport();
+  await expect(page.locator('#details')).toBeHidden();
+
+  // A title inside a card still opens its details instead.
+  await page.locator('#genre-best .gbest-item__title').first().click();
+  await expect(page.locator('#details')).toBeVisible();
+});
+
+test('the Charts link lands on the charts even while the page is still scrolling', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the section links are hidden on narrow screens');
+  await ready(page);
+  const rows = await titles(page).count();
+  // Start a long smooth scroll (like the tail of a mouse-wheel flick) and click mid-way.
+  await page.evaluate(() => window.scrollBy({ top: 1500, behavior: 'smooth' }));
+  await page.waitForTimeout(60);
+  await page.locator('.nav a[href="#charts"]').click();
+  await page.waitForTimeout(2500);
+  const top = await page.locator('#charts').evaluate((el) => el.getBoundingClientRect().top);
+  expect(Math.abs(top - 72)).toBeLessThan(10);
+  expect(await titles(page).count()).toBe(rows);
+});

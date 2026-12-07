@@ -166,6 +166,13 @@ import { STATUSES } from '../lib/types';
       </fieldset>
 
       <fieldset class="adm-block adm-block--wide">
+        <legend>Favorite quote or scene</legend>
+        <textarea class="input" name="quote" rows="2" maxlength="300" placeholder="A line or a moment that stayed with you" aria-label="Favorite quote or scene"></textarea>
+        <input class="input" name="quoteBy" type="text" maxlength="80" autocomplete="off" placeholder="Who says it (optional)" aria-label="Who says the quote" />
+        <p class="adm-hint">Shown as a quote in the title’s details panel on the public page.</p>
+      </fieldset>
+
+      <fieldset class="adm-block adm-block--wide">
         <legend>Review</legend>
         <textarea class="input" name="review" rows="4" maxlength="2000" placeholder="A few sentences shown on the public page" aria-label="Review"></textarea>
         <p class="adm-hint adm-hint--end" data-count></p>

@@ -93,6 +93,7 @@ Open `/admin` and sign in with GitHub. The panel has two tabs.
 **Notes and scores.** Search or filter the list, click a title and edit:
 
 - **My score** (1–100): type a number or drag the slider; the tier badge next to it updates as you go. Leave it empty to keep the OglądajAnime score × 10.
+- **Favorite quote or scene**: a line or a moment (up to 300 characters) and, optionally, who says it. The details panel shows it as a quote.
 - **Favorite character**: pick one from the cast shown under the field, or type a name (a first name or nickname is enough). The panel gets the cast from AniList in your browser and saves the picture of the character you chose. (It cannot be done on the server: AniList refuses requests from Cloudflare Workers.) The public page shows the picture and the name directly on the row.
 - **Honorable mention**: a checkbox that marks the title in gold (see "Changing the rating system").
 - **Tags**: type and press Enter; tags you have used before are offered as one-click suggestions.
@@ -168,12 +169,12 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 
 ## What else the page shows
 
-- **Best by genre.** My top three in each of the eight genres I watch most.
+- **Best by genre.** My top three in each of the eight genres I watch most. A click on a card (anywhere but on a title) shows the full list filtered to that genre; the count on the card is the number of titles that list will show. A click on a title opens its details.
 - **Hot takes.** The five titles I rate furthest above the community, and the five furthest below, with the gap in points. Plan to Watch entries are left out, and so is anything less than five points apart.
 - **Favorite characters.** Everyone picked as a favorite character in the admin panel, from my best-rated titles down. The first 18 are shown; "Show all" opens the rest. A character picked for several titles appears once, with "+1" for the others.
 - **Community column.** The list has a "Community" column with the community score and my gap to it (+17 green, −12 red). It can be sorted by. Narrow screens leave the column out; the details panel still has it.
 - **Tier list view.** The third view button (next to list and grid) lays every title that passes the filters out as covers in one row per tier, S+ at the top. Filters, search and sorting still apply; `?view=tiers` links straight to it.
-- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
+- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
 - **Motion.** Cards lift slightly under the pointer, the panel fades in, and the Top 10, genre cards, hot takes, characters and charts settle into place as they scroll in (movement only, never fading, so nothing is ever hidden). All of it is off when the system asks for reduced motion.
 
 ## Local development

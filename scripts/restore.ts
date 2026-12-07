@@ -25,7 +25,7 @@ const lines: string[] = [];
 const annotations = sanitizeAnnotationMap(JSON.parse(readFileSync(annotationsFile, 'utf8')));
 for (const [key, a] of Object.entries(annotations)) {
   lines.push(
-    'INSERT OR REPLACE INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, aliases, updated_at) VALUES (' +
+    'INSERT OR REPLACE INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, aliases, updated_at) VALUES (' +
       [
         q(key),
         q(a.refinedScore),
@@ -35,6 +35,8 @@ for (const [key, a] of Object.entries(annotations)) {
         q(a.favoriteCharacterImage),
         q(a.topOrder),
         q(a.highlight ? '1' : null),
+        q(a.quote),
+        q(a.quoteBy),
         q(a.aliases.length ? JSON.stringify(a.aliases) : null),
         q(now),
       ].join(', ') +

@@ -420,7 +420,9 @@ export function renderGenreBest(groups: { genre: string; count: number; items: V
     .map(
       (g) =>
         `<li class="gbest">` +
-        `<h3 class="gbest__name">${esc(g.genre)}<span class="gbest__count">${g.count} titles</span></h3>` +
+        // The genre name is a link whose hit area covers the card; the titles inside stay above it.
+        `<h3 class="gbest__name"><a class="gbest__open" href="#list" data-genre-link="${esc(g.genre)}">${esc(g.genre)}<span class="vh">: show all ${g.count} in the list</span></a>` +
+        `<span class="gbest__count" aria-hidden="true">${g.count} titles<span class="gbest__arrow">→</span></span></h3>` +
         `<ol class="gbest__list">` +
         g.items
           .map(
@@ -520,6 +522,11 @@ export function renderDetails(item: ViewItem): string {
     : '';
   const tags = item.tags.length ? `<ul class="chips" aria-label="Tags">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
   const review = item.review ? `<div class="details__review"><h3>Review</h3><p>${esc(item.review)}</p></div>` : '';
+  const quote = item.quote
+    ? `<figure class="details__quote"><blockquote><p>${esc(item.quote)}</p></blockquote>` +
+      (item.quoteBy ? `<figcaption>${esc(item.quoteBy)}</figcaption>` : '') +
+      `</figure>`
+    : '';
   return (
     `<div class="${marks(item, 'details')}"${item.tierId ? ` data-tier="${item.tierId}"` : ''}>` +
     `<button class="icon-btn details__close" type="button" data-close aria-label="Close">` +
@@ -533,6 +540,7 @@ export function renderDetails(item: ViewItem): string {
     community +
     `<dl class="details__facts">${facts}</dl>` +
     favorite +
+    quote +
     tags +
     review +
     `<p class="details__links">${malButton(item)}</p>` +
