@@ -107,7 +107,7 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
     </div>
   </header>
 
-  <main>
+  <main id="top-of-page">
     <section class="hero" aria-labelledby="profile-name">
       <div class="hero__covers" id="hero-covers" aria-hidden="true" set:html={renderHeroCovers(top)} />
       <div class="wrap hero__inner">
@@ -337,9 +337,18 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
     <div id="details-body"></div>
   </dialog>
 
+  <ThreadsDivider />
+
   <footer class="footer">
     <div class="wrap footer__inner">
-      <p>
+      <div class="footer__sign">
+        <img class="footer__avatar" src="/avatar.webp" width="44" height="44" alt="" loading="lazy" decoding="async" />
+        <div>
+          <p class="footer__name">{SITE.nickname}</p>
+          <p class="footer__tag">{items.length} titles and counting. Thanks for stopping by.</p>
+        </div>
+      </div>
+      <p class="footer__credits">
         Data updated {updated}. List from <a href={SITE.oa.listUrl} target="_blank" rel="noopener">OglądajAnime</a>, metadata and covers from{' '}
         <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> via <a href="https://jikan.moe" target="_blank" rel="noopener">Jikan</a>{
           usesAniList && (
@@ -349,9 +358,18 @@ const updated = new Date(`${syncMeta.lastChange}T00:00:00Z`).toLocaleDateString(
           )
         }.
       </p>
-      <p><a href={SITE.repoUrl} target="_blank" rel="noopener">Source</a></p>
+      <p class="footer__links">
+        <a href="#top-of-page">Back to top</a>
+        <a href={SITE.repoUrl} target="_blank" rel="noopener">Source</a>
+      </p>
     </div>
   </footer>
+
+  <a class="to-top" id="to-top" href="#top-of-page" aria-label="Back to top">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 19V5M6 11l6-6 6 6"></path>
+    </svg>
+  </a>
 
   <script src="../scripts/app.ts"></script>
 </Layout>

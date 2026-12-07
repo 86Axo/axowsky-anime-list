@@ -133,7 +133,9 @@ export function computeStats(items: ViewItem[]): Stats {
       timed++;
     }
   }
-  const genres = genreCounts(items);
+  // The most common genre among titles I have started, counted over every title in it (Plan to
+  // Watch included), so the number matches its card and the filtered list.
+  const top = genreCounts(items)[0];
   return {
     total: items.length,
     completed: items.filter((i) => i.status === 'Completed').length,
@@ -141,7 +143,7 @@ export function computeStats(items: ViewItem[]): Stats {
     hours: timed > 0 ? Math.round(minutes / 60) : null,
     meanScore: rated.length ? rated.reduce((sum, i) => sum + i.final!, 0) / rated.length : null,
     rated: rated.length,
-    topGenre: genres[0] ?? null,
+    topGenre: top ? { name: top.name, count: items.filter((i) => i.genres.includes(top.name)).length } : null,
   };
 }
 

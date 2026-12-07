@@ -176,6 +176,8 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 - **Tier list view.** The third view button (next to list and grid) lays every title that passes the filters out as covers in one row per tier, S+ at the top. Filters, search and sorting still apply; `?view=tiers` links straight to it.
 - **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
 - **Motion.** Cards lift slightly under the pointer, the panel fades in, and the Top 10, genre cards, hot takes, characters and charts settle into place as they scroll in (movement only, never fading, so nothing is ever hidden). All of it is off when the system asks for reduced motion.
+- **Look.** Page and section titles are set in Outfit (self-hosted, like Inter), each section title with a short violet bar. Statuses in the list are tinted pills. A character's portrait ring takes the main color of their title's cover, and hovering a character shows every title they were picked for in full. On phones the section links sit in a second row of pills that scrolls sideways. A round button in the corner goes back to the top once the header is out of sight, and the footer signs off with the avatar.
+- **Background glow.** A soft violet light behind the header and the Top 10, and a faint grain. It is one self-contained block at the end of `src/styles/global.css` (“Background glow”): delete that block to go back to the plain background.
 
 ## Local development
 
@@ -285,6 +287,6 @@ Three original, abstract SVG motifs, each drawn from simple geometry and themed 
 - **Woven threads** as section dividers, after *Maquia*.
 - **Spider lily** for empty states, after *86: Eighty Six*.
 
-The motifs use no character likenesses, logos or official artwork. Separately, the header has a faint backdrop of my Top 10 covers drifting slowly from left to right in a seamless loop (the same MAL / AniList cover images used in the list). It stands still when the system asks for reduced motion, and is left out on narrow screens.
+The motifs use no character likenesses, logos or official artwork. Separately, the header has a faint backdrop of my Top 10 covers drifting slowly from left to right in a seamless loop (the same MAL / AniList cover images used in the list). It stands still when the system asks for reduced motion; on narrow screens it runs as a strip across the top of the header instead.
 
 The round picture next to the name is my avatar, [`public/avatar.webp`](public/avatar.webp) (192 px, also used in the social preview image). The theme is black and violet in dark mode and white and violet in light mode; the colors are OKLCH tokens in `src/styles/tokens.css`.

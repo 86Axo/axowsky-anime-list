@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeAnnotation } from '../../src/lib/annotations';
 import { communityScore, type CommunityFile } from '../../src/lib/community';
-import { annotate, bestByGenre, communityOf, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
+import { annotate, bestByGenre, communityOf, computeStats, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
 import { parseState, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
-import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderTierList } from '../../src/lib/render';
+import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderTierList } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
@@ -127,6 +127,42 @@ describe('favorite characters', () => {
     const html = renderCharacters(chars);
     expect(html).toContain('data-open="oa:s2">Lena</button>');
     expect(html).toContain('<span class="char__from">S2 <span class="char__more">+1</span></span>');
+    // Every title in full for the hover card, hidden from screen readers (the line above says it).
+    expect(html).toContain('<span class="char__full" aria-hidden="true">S2<br>S1</span>');
+  });
+
+  it('rings the portrait in the cover color of the best-rated title, only when it is a real color', () => {
+    const view = annotate([item('A', { score: 9, coverColor: '#e4a15d' }), item('B', { score: 8, coverColor: 'red;}' })], {
+      'oa:a': note({ favoriteCharacter: 'Ann', favoriteCharacterImage: 'https://s4.anilist.co/a.png' }),
+      'oa:b': note({ favoriteCharacter: 'Bo', favoriteCharacterImage: 'https://s4.anilist.co/b.png' }),
+    });
+    const html = renderCharacters(favoriteCharacters(view));
+    expect(html).toContain('<li class="char" style="--cover-tint:#e4a15d">');
+    expect(html).toContain('<li class="char"><img');
+  });
+});
+
+describe('look', () => {
+  it('shows the status as a pill tinted by status', () => {
+    const html = renderItems(annotate([item('W', { status: 'Watching' }), item('P', { status: 'Plan to Watch' })], {}));
+    expect(html).toContain('<span class="item__status st st--watching">');
+    expect(html).toContain('<span class="item__status st st--plan-to-watch">');
+  });
+
+  it('counts every title of the top genre in the header, Plan to Watch included, like its card', () => {
+    const view = annotate(
+      [
+        item('A', { genres: ['Action'] }),
+        item('B', { genres: ['Action'] }),
+        item('C', { genres: ['Drama'] }),
+        item('P1', { status: 'Plan to Watch', genres: ['Action'] }),
+        item('P2', { status: 'Plan to Watch', genres: ['Drama'] }),
+        item('P3', { status: 'Plan to Watch', genres: ['Drama'] }),
+      ],
+      {},
+    );
+    // Action leads among titles I have started (2 vs 1), and counts 3 with the planned one.
+    expect(computeStats(view).topGenre).toEqual({ name: 'Action', count: 3 });
   });
 });
 

@@ -114,8 +114,9 @@
   --tier-zm-fg: light-dark(oklch(0.3 0.11 22), oklch(0.8 0.07 22));
   --tier-zm-solid: light-dark(oklch(0.36 0.14 22), oklch(0.53 0.14 22));
 
-  /* Type: one family, small steps */
+  /* Type: Inter for text, Outfit for the page and section titles, small steps */
   --font: 'Inter Variable', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Outfit Variable', 'Inter Variable', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-base: 0.9375rem;

@@ -224,6 +224,7 @@ function holdLoadingUntilAt(target: HTMLElement): void {
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const arrived = () =>
     Math.abs(target.getBoundingClientRect().top - pad) < 4 ||
+    window.scrollY <= 0 ||
     window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
   const release = () => {
     jumping = false;
@@ -240,6 +241,12 @@ document.addEventListener('click', (e) => {
   const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
   if (target) holdLoadingUntilAt(target);
 });
+
+// The round "back to top" button shows once the header is out of sight.
+const toTop = $('to-top');
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => toTop.classList.toggle('is-shown', !e!.isIntersecting)).observe(document.querySelector('.hero')!);
+}
 
 // "/" focuses the search box, unless the user is already typing somewhere.
 document.addEventListener('keydown', (e) => {

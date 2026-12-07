@@ -168,12 +168,40 @@ textarea {
     display: block;
   }
 }
+/* Phones: the section links move to a second row of pills that scrolls sideways, fading out at
+   the right edge to show there is more. */
 @media (max-width: 40rem) {
-  .nav {
-    display: none;
+  html {
+    scroll-padding-top: 6.5rem;
+  }
+  .topbar__inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+    block-size: auto;
+    padding-block-start: 0.5rem;
   }
   .topbar .theme-toggle {
     margin-inline-start: auto;
+  }
+  .nav {
+    order: 3;
+    flex-basis: calc(100% + 2 * var(--gutter));
+    gap: 0.375rem;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.5rem var(--gutter) 0.625rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav a {
+    flex: none;
+    padding: 0.3125rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    white-space: nowrap;
   }
 }
 
@@ -203,10 +231,11 @@ textarea {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
 }
 .profile__name {
+  font-family: var(--font-display);
   font-size: var(--fs-xl);
   font-weight: 650;
   line-height: 1.05;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
 }
 .profile__sub {
   margin-block-start: 0.375rem;
@@ -282,9 +311,22 @@ textarea {
   margin-block-end: 1.5rem;
 }
 .section__title {
-  font-size: var(--fs-lg);
+  font-family: var(--font-display);
+  font-size: calc(var(--fs-lg) * 1.15);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+/* A short violet bar in front of every section title. */
+.section__title::before {
+  content: '';
+  display: inline-block;
+  inline-size: 0.25rem;
+  block-size: 0.8em;
+  margin-inline-end: 0.625rem;
+  vertical-align: -0.04em;
+  border-radius: 999px;
+  background: linear-gradient(var(--tier-sp-solid), var(--accent));
 }
 .section__note {
   color: var(--text-3);
@@ -912,6 +954,24 @@ textarea {
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
+/* The status as a pill tinted with its own color; the text stays in the main ink for contrast. */
+.st {
+  --st: var(--st-plan-to-watch);
+  justify-self: start;
+  align-self: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
+  background: color-mix(in oklch, var(--st) 13%, transparent);
+  border: 1px solid color-mix(in oklch, var(--st) 38%, transparent);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.st--watching { --st: var(--st-watching); }
+.st--completed { --st: var(--st-completed); }
+.st--on-hold { --st: var(--st-on-hold); }
+.st--dropped { --st: var(--st-dropped); }
 .item__progress,
 .item__community {
   color: var(--text-2);
@@ -1023,6 +1083,7 @@ textarea {
 }
 .list[data-view='grid'] .item__status {
   order: 3;
+  align-self: flex-start;
   font-size: var(--fs-xs);
 }
 .list[data-view='grid'] .item__score {
@@ -1270,17 +1331,97 @@ textarea {
 
 /* ── Footer ───────────────────────────────────────────────────────────────── */
 .footer {
-  margin-block-start: var(--section);
-  padding-block: 2rem 3rem;
-  border-block-start: 1px solid var(--border);
+  padding-block: 2.5rem 3.5rem;
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
 .footer__inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem 2.5rem;
+}
+.footer__sign {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2rem;
-  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.footer__avatar {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
+}
+.footer__name {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.footer__tag {
+  font-size: var(--fs-xs);
+}
+.footer__credits {
+  max-inline-size: 38rem;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.footer__links {
+  display: flex;
+  gap: 1.25rem;
+  white-space: nowrap;
+}
+@media (max-width: 52rem) {
+  .footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Round "back to top" button, bottom right, shown once the header has scrolled away. */
+.to-top {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-end: 1.25rem;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  background: color-mix(in oklch, var(--surface) 85%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  box-shadow: 0 6px 20px oklch(0 0 0 / 0.25);
+  color: var(--text-2);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s, color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+.to-top.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.to-top:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.to-top:focus-visible {
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .to-top:hover svg {
+    transform: translateY(-2px);
+  }
+  .to-top svg {
+    transition: transform var(--fast) var(--ease);
+  }
 }
 .footer a {
   text-decoration: underline;
@@ -1482,10 +1623,33 @@ textarea {
     transform: translateX(0);
   }
 }
-/* Narrow screens have no room for a backdrop behind the title, so it is left out (and never downloaded). */
 @media (min-width: 52rem) {
   .hero__covers {
     display: flex;
+  }
+}
+/* Narrow screens have no room for a backdrop behind the title, so the covers run as a strip
+   across the top of the header instead, fading out before the title starts. */
+@media (max-width: 51.99rem) {
+  .hero {
+    padding-block-start: 8.5rem;
+  }
+  .hero__covers {
+    display: flex;
+    inset: 0 0 auto;
+    block-size: 8.5rem;
+    align-items: flex-start;
+    padding-block-start: 0.75rem;
+    opacity: 0.4;
+    mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
+      linear-gradient(to bottom, #000 30%, transparent 92%);
+  }
+  .hero__track {
+    animation-duration: 80s;
+  }
+  .hero__track img {
+    block-size: 7rem;
+    margin-inline-end: 0.5rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2085,7 +2249,53 @@ textarea {
   object-fit: cover;
   object-position: center top;
   background: var(--surface-2);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px color-mix(in oklch, var(--accent) 50%, transparent);
+  /* The ring takes the cover color of the character's title (violet when it is not known). */
+  --ring: var(--cover-tint, color-mix(in oklch, var(--accent) 50%, transparent));
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ring);
+  transition: transform 0.22s var(--ease), box-shadow 0.22s var(--ease);
+}
+.char__titles {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+}
+.char__full {
+  position: absolute;
+  inset-block-start: -0.375rem;
+  inset-inline: -0.5rem;
+  z-index: 3;
+  padding: 0.375rem 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px oklch(0 0 0 / 0.25);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease), visibility 0s linear var(--fast);
+}
+@media (hover: hover) {
+  /* Above its neighbors, so the full titles are not covered by the row below. */
+  .char:hover,
+  .char:has(:focus-visible) {
+    position: relative;
+    z-index: 2;
+  }
+  .char:hover .char__img,
+  .char:has(:focus-visible) .char__img {
+    transform: scale(1.07);
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--ring), 0 10px 28px color-mix(in oklch, var(--ring) 35%, transparent);
+  }
+  .char:hover .char__full,
+  .char:has(:focus-visible) .char__full {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
 }
 .char__name {
   font-size: var(--fs-sm);
@@ -2361,5 +2571,40 @@ textarea {
   }
   to {
     transform: none;
+  }
+}
+
+/* ── Background glow ──────────────────────────────────────────────────────────
+   A soft violet light behind the header and the Top 10, and a faint grain over the page,
+   so the background is not one flat color. Self-contained: delete this block to go back
+   to the plain background. Both layers sit behind the content and never take clicks. */
+body {
+  position: relative;
+}
+body::before,
+body::after {
+  content: '';
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: 115rem;
+  background:
+    radial-gradient(60rem 32rem at 12% -4rem, light-dark(oklch(0.86 0.07 300 / 0.55), oklch(0.45 0.15 300 / 0.26)), transparent 70%),
+    radial-gradient(46rem 30rem at 92% 10rem, light-dark(oklch(0.88 0.06 330 / 0.4), oklch(0.42 0.13 330 / 0.16)), transparent 70%),
+    radial-gradient(56rem 34rem at 50% 62rem, light-dark(oklch(0.88 0.05 290 / 0.4), oklch(0.42 0.12 290 / 0.15)), transparent 70%);
+}
+body::after {
+  position: fixed;
+  inset: 0;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (forced-colors: active) {
+  body::before,
+  body::after {
+    display: none;
   }
 }

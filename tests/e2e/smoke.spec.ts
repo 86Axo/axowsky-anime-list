@@ -74,8 +74,7 @@ test('follows the system theme when no choice was made', async ({ page }) => {
   expect(lightness).toBeLessThan(200);
 });
 
-test('the header backdrop drifts in a seamless loop, and stands still when motion is reduced', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'narrow screens have no backdrop');
+test('the header backdrop drifts in a seamless loop, and stands still when motion is reduced', async ({ page }) => {
   await ready(page);
   const track = page.locator('#hero-covers .hero__track');
   await expect(page.locator('#hero-covers')).toBeVisible();
@@ -158,8 +157,7 @@ test('every title has a MAL button that opens MyAnimeList in a new tab', async (
   }
 });
 
-test('the Charts link jumps straight to the charts without loading more of the list', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'the section links are hidden on narrow screens');
+test('the Charts link jumps straight to the charts without loading more of the list', async ({ page }) => {
   await ready(page);
   const before = await titles(page).count();
   await page.locator('.nav a[href="#charts"]').click();
@@ -297,8 +295,7 @@ test('a genre card shows the whole list filtered to that genre', async ({ page }
   await expect(page.locator('#details')).toBeVisible();
 });
 
-test('the Charts link lands on the charts even while the page is still scrolling', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'the section links are hidden on narrow screens');
+test('the Charts link lands on the charts even while the page is still scrolling', async ({ page }) => {
   await ready(page);
   const rows = await titles(page).count();
   // Start a long smooth scroll (like the tail of a mouse-wheel flick) and click mid-way.
@@ -307,6 +304,20 @@ test('the Charts link lands on the charts even while the page is still scrolling
   await page.locator('.nav a[href="#charts"]').click();
   await page.waitForTimeout(2500);
   const top = await page.locator('#charts').evaluate((el) => el.getBoundingClientRect().top);
-  expect(Math.abs(top - 72)).toBeLessThan(10);
+  // Just under the header: at the scroll padding (taller on phones, where the links take a second row).
+  const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+  expect(Math.abs(top - pad)).toBeLessThan(10);
   expect(await titles(page).count()).toBe(rows);
+});
+
+test('the back-to-top button shows once the header is gone and brings the page back up', async ({ page }) => {
+  await ready(page);
+  const button = page.locator('#to-top');
+  await expect(button).toBeHidden();
+  await page.locator('#list').scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.getElementById('list')!.scrollIntoView());
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(button).toBeHidden();
 });

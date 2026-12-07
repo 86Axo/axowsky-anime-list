@@ -256,7 +256,7 @@ export function renderItem(item: ViewItem): string {
     chips +
     note +
     `</div>` +
-    `<span class="item__status"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}</span>` +
+    `<span class="item__status st st--${statusSlug(item.status)}"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}</span>` +
     `<span class="item__progress"><span class="vh">Progress </span>${esc(progressText(item))}</span>` +
     `<span class="item__score">${tierBadge(item.final)}${mentionChip(item)}</span>` +
     communityCell(item) +
@@ -449,11 +449,16 @@ export function renderCharacters(chars: FavoriteCharacter[]): string {
     .map((c) => {
       const first = c.items[0]!;
       const more = c.items.length > 1 ? ` <span class="char__more">+${c.items.length - 1}</span>` : '';
+      // The ring around the portrait takes the main color of the cover of their best-rated title.
       return (
-        `<li class="char">` +
+        `<li class="char"${tintStyle(first)}>` +
         `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async">` +
         `<button class="char__name open-btn" type="button" data-open="${esc(first.key)}">${esc(c.name)}</button>` +
+        `<span class="char__titles">` +
         `<span class="char__from">${esc(first.title)}${more}</span>` +
+        // On hover, every title in full, over the cut-off line (sighted users only: the line above says it already).
+        `<span class="char__full" aria-hidden="true">${c.items.map((i) => esc(i.title)).join('<br>')}</span>` +
+        `</span>` +
         `</li>`
       );
     })
