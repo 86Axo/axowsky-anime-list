@@ -45,12 +45,17 @@ import {
   renderWatching,
 } from '../lib/render';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
+import { countUp, flipRows, reducedMotion, revealOnce, tabGlider } from './motion';
 import { initThemeToggle } from './theme';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-// The theme toggle must not wait for the data.
+// The theme toggle must not wait for the data, and neither does the motion of the header and podium.
 initThemeToggle();
+// The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
+let statsHtml = $('stats').innerHTML;
+countUp($('stats'));
+revealOnce($('top-list'));
 
 // The list data is a separate static file, so the HTML stays small and paints early.
 const data = (await (await fetch('/data.json')).json()) as { items: ListItem[]; annotations: AnnotationMap; entries?: unknown };
@@ -79,7 +84,7 @@ const sortDir = $<HTMLButtonElement>('sort-dir');
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('#status-tabs .tab')];
 const viewBtns = [...document.querySelectorAll<HTMLButtonElement>('.view-toggle [data-view]')];
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let glider: { place: () => void } | null = null;
 
 /** Run a DOM update inside a view transition where the browser supports it. */
 function transition(update: () => void): void {
@@ -108,6 +113,7 @@ function syncControls(): void {
   sortDir.setAttribute('aria-label', `Sort direction: ${state.dir === 'asc' ? 'ascending' : 'descending'}`);
   list.dataset.view = state.view;
   listWrap.dataset.view = state.view;
+  glider?.place();
 }
 
 function renderList(): void {
@@ -120,6 +126,8 @@ function renderList(): void {
     shown = results.length;
     list.innerHTML = '';
     tierList.innerHTML = renderTierList(results);
+    // Each row knows its place, so the rows can come in one after another.
+    tierList.querySelectorAll<HTMLElement>('.tl__row').forEach((row, i) => row.style.setProperty('--i', String(i)));
   } else {
     shown = Math.min(PAGE_SIZE, results.length);
     tierList.innerHTML = '';
@@ -165,10 +173,18 @@ for (const t of tabs) {
     commit({ animate: true });
   });
 }
+let tierEnterTimer = 0;
 for (const b of viewBtns) {
   b.addEventListener('click', () => {
     const view = b.dataset.view as ViewMode;
-    state.view = VIEW_MODES.includes(view) ? view : 'list';
+    const next = VIEW_MODES.includes(view) ? view : 'list';
+    // Switching to the tier list brings its rows in one after another, top tier first.
+    if (next === 'tiers' && state.view !== 'tiers' && !reducedMotion.matches) {
+      tierList.classList.add('tl--enter');
+      clearTimeout(tierEnterTimer);
+      tierEnterTimer = window.setTimeout(() => tierList.classList.remove('tl--enter'), 2000);
+    }
+    state.view = next;
     commit({ animate: true });
   });
 }
@@ -187,14 +203,20 @@ search.addEventListener('keydown', (e) => {
 selGenre.addEventListener('change', () => ((state.genre = selGenre.value), commit()));
 selType.addEventListener('change', () => ((state.type = selType.value), commit()));
 selTier.addEventListener('change', () => ((state.tier = selTier.value), commit()));
+/** A new order: the rows on screen glide to their new places. */
+function resort(): void {
+  const flip = state.view === 'tiers' ? null : flipRows(list);
+  commit();
+  flip?.play();
+}
 selSort.addEventListener('change', () => {
   state.sort = selSort.value as SortKey;
   state.dir = DEFAULT_DIR[state.sort];
-  commit();
+  resort();
 });
 sortDir.addEventListener('click', () => {
   state.dir = state.dir === 'asc' ? 'desc' : 'asc';
-  commit();
+  resort();
 });
 clearBtn.addEventListener('click', clearFilters);
 $('empty-clear').addEventListener('click', clearFilters);
@@ -318,21 +340,71 @@ activityBox.addEventListener('pointerleave', hideTip);
 // Every title on the page (rows, cards, covers, characters) carries a button with data-open.
 const dialog = $<HTMLDialogElement>('details');
 const dialogBody = $('details-body');
+// The cover of the title that was opened flies into the panel, and back when it closes. It is
+// matched by its view-transition name, set on one cover at a time.
+const FLY = 'details-cover';
+let flyFrom: HTMLElement | null = null;
+const canFly = () => Boolean(document.startViewTransition) && !reducedMotion.matches;
+/**
+ * The cover (with its frame and bookmark) next to the button that opened the panel. Character
+ * portraits are not covers, so a character opens the panel without the flight.
+ */
+function coverOf(btn: HTMLElement): HTMLElement | null {
+  const holder = btn.closest('.item, .top-item, .watch-card, .gbest-item, .take, .tl-item');
+  const box = holder?.querySelector('img.cover')?.parentElement;
+  // Only a cover that is on screen can fly.
+  if (!box) return null;
+  const r = box.getBoundingClientRect();
+  return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight ? box : null;
+}
+const dialogCover = () => dialogBody.querySelector<HTMLElement>('.details__cover:has(img.cover)');
+
 document.addEventListener('click', (e) => {
   const btn = (e.target as Element).closest<HTMLElement>('[data-open]');
   if (!btn) return;
   const item = items.find((i) => i.key === btn.dataset.open);
   if (!item) return;
-  dialogBody.innerHTML = renderDetails(item);
-  dialog.showModal();
-  dialog.querySelector<HTMLElement>('[data-close]')?.focus();
+  const open = () => {
+    if (flyFrom) flyFrom.style.viewTransitionName = '';
+    dialogBody.innerHTML = renderDetails(item);
+    const to = dialogCover();
+    if (to && flyFrom) to.style.viewTransitionName = FLY;
+    dialog.dataset.flying = flyFrom ? 'true' : 'false';
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-close]')?.focus();
+  };
+  flyFrom = canFly() ? coverOf(btn) : null;
+  if (flyFrom) {
+    flyFrom.style.viewTransitionName = FLY;
+    document.startViewTransition!(open);
+  } else open();
 });
+function closeDetails(): void {
+  const to = dialogCover();
+  const back = flyFrom?.isConnected && to && canFly() ? flyFrom : null;
+  if (!back) {
+    dialog.close();
+    return;
+  }
+  const transition = document.startViewTransition!(() => {
+    to!.style.viewTransitionName = '';
+    back.style.viewTransitionName = FLY;
+    dialog.close();
+  });
+  void transition.finished.finally(() => (back.style.viewTransitionName = ''));
+}
 dialog.addEventListener('click', (e) => {
   // A click on the backdrop lands on the dialog itself; one on the close button on [data-close].
-  if (e.target === dialog || (e.target as Element).closest('[data-close]')) dialog.close();
+  if (e.target === dialog || (e.target as Element).closest('[data-close]')) closeDetails();
+});
+dialog.addEventListener('cancel', (e) => {
+  // Escape: close the same way, so the cover flies back.
+  e.preventDefault();
+  closeDetails();
 });
 dialog.addEventListener('close', () => {
   dialogBody.innerHTML = '';
+  flyFrom = null;
 });
 
 // ── Favorite characters: the first rows, or all ──────────────────────────────
@@ -350,7 +422,8 @@ charsToggle.addEventListener('click', () => {
 // ── Fresh annotations and hand-added titles ──────────────────────────────────
 /** Re-render every section that depends on the list or on my notes. */
 function renderAll(): void {
-  $('stats').innerHTML = renderStats(computeStats(items));
+  const stats = renderStats(computeStats(items));
+  if (stats !== statsHtml) $('stats').innerHTML = statsHtml = stats;
   const watching = inProgress(items);
   $('watch-row').innerHTML = renderWatching(watching.shown, watching.totalWatching);
   const top = topRated(items);
@@ -428,6 +501,7 @@ async function refresh(): Promise<void> {
 }
 
 // ── Start ────────────────────────────────────────────────────────────────────
+glider = tabGlider($('status-tabs'));
 syncControls();
 const untouched =
   isDefaultFilter(state) && state.sort === DEFAULT_STATE.sort && state.dir === DEFAULT_STATE.dir && state.view !== 'tiers';

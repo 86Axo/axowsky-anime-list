@@ -321,3 +321,59 @@ test('the back-to-top button shows once the header is gone and brings the page b
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(button).toBeHidden();
 });
+
+test('the header numbers count up and end on the exact values', async ({ page }) => {
+  await page.goto('/');
+  const anime = page.locator('#stats .stat__value').first();
+  // Mid-count the number is below the total; at the end it is exactly the total from the list line.
+  await expect(page.locator('#list-total')).toContainText(/titles/);
+  const total = (await page.locator('#list-total').innerText()).replace(/\D/g, '');
+  await expect.poll(async () => (await anime.innerText()).trim().split('\n')[0]).toBe(Number(total).toLocaleString('en-US'));
+});
+
+test('the podium rises once it comes into view', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'narrow screens list the top three as rows, with no podium');
+  await ready(page);
+  const step = page.locator('#top-list .top-item--p1 .top-item__step');
+  // Before it is on screen the steps wait flat on the floor (checked without the class, so timing cannot race).
+  expect(await page.evaluate(() => document.documentElement.classList.contains('motion'))).toBe(true);
+  await page.locator('#top').scrollIntoViewIfNeeded();
+  await expect(page.locator('#top-list')).toHaveClass(/is-in/);
+  await expect.poll(() => step.evaluate((el) => getComputedStyle(el).scale)).toMatch(/^(none|1)$/);
+});
+
+test('the status highlight slides to the pressed tab', async ({ page }) => {
+  await ready(page);
+  const glider = page.locator('#status-tabs .tabs__glider');
+  const pressed = async () => {
+    const g = (await glider.boundingBox())!;
+    const t = (await page.locator('#status-tabs .tab[aria-pressed="true"]').boundingBox())!;
+    return Math.abs(g.x - t.x) < 1.5 && Math.abs(g.width - t.width) < 1.5;
+  };
+  await expect.poll(pressed).toBe(true);
+  await page.locator('.tab[data-status="dropped"]').click();
+  await expect.poll(pressed).toBe(true);
+});
+
+test('the cover flies into the details panel and back, leaving nothing behind', async ({ page }) => {
+  await ready(page);
+  const row = page.locator('#anime-list .item').first();
+  const box = (await row.boundingBox())!;
+  await row.click({ position: { x: box.width * 0.6, y: box.height - 6 } });
+  const dialog = page.locator('#details');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  // The transition names are set on one cover at a time and cleared afterwards.
+  await expect
+    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('*')].filter((e) => e.style.viewTransitionName).length))
+    .toBe(0);
+});
+
+test('nothing waits to animate when the system asks for reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ready(page);
+  expect(await page.evaluate(() => document.documentElement.classList.contains('motion'))).toBe(false);
+  const anime = (await page.locator('#stats .stat__value').first().innerText()).trim();
+  expect(anime).not.toBe('0');
+});

@@ -2608,3 +2608,125 @@ body::after {
     display: none;
   }
 }
+
+/* ── Smaller titles in the display face too ── */
+.gbest__open,
+.chart__title,
+.takes__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.gbest__open,
+.takes__title {
+  font-size: 1.125rem;
+}
+.chart__title {
+  font-size: var(--fs-md);
+}
+
+/* ── A thin violet scrollbar for the page and the details panel ── */
+:root,
+.details-dialog {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--accent) 60%, transparent) transparent;
+}
+
+/* ── Status tabs: one highlight that slides to the pressed tab (placed by script) ── */
+.tabs--glide {
+  position: relative;
+}
+.tabs__glider {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--text);
+  pointer-events: none;
+  transition: transform 0.32s var(--ease), inline-size 0.32s var(--ease);
+}
+.tabs--glide .tab {
+  position: relative;
+  z-index: 1;
+}
+.tabs--glide .tab[aria-pressed='true'] {
+  background: none;
+  transition: color 0.2s var(--ease) 0.06s;
+}
+.tabs--glide .tab[aria-pressed='true']:hover {
+  background: none;
+}
+@media (forced-colors: active) {
+  .tabs__glider {
+    display: none;
+  }
+  .tabs--glide .tab[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* ── Motion that plays once or on request (html.motion is set by script; off for reduced motion) ── */
+@media (prefers-reduced-motion: no-preference) {
+  /* The podium rises when it first comes into view: the steps grow from the floor, carrying
+     their covers up, third place first and first place last. */
+  @media (min-width: 52.01rem) {
+    .motion .top .top-item--p1 { --rise: 6.75rem; --delay: 0.36s; }
+    .motion .top .top-item--p2 { --rise: 4.75rem; --delay: 0.18s; }
+    .motion .top .top-item--p3 { --rise: 3.25rem; --delay: 0s; }
+    .motion .top .top-item--podium .top-item__step {
+      transform-origin: bottom;
+      transition: scale 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay);
+    }
+    .motion .top .top-item--podium :is(.top-item__cover, .top-item__body) {
+      transition: translate 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay), transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    }
+    .motion .top:not(.is-in) .top-item--podium .top-item__step {
+      scale: 1 0;
+    }
+    .motion .top:not(.is-in) .top-item--podium :is(.top-item__cover, .top-item__body) {
+      translate: 0 var(--rise);
+    }
+  }
+
+  /* Tier list: right after switching to it, the rows come in one after another, top tier first. */
+  .tl--enter .tl__row {
+    animation: tier-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(min(var(--i, 0), 16) * 55ms);
+  }
+
+  /* The gold bookmark of an honorable mention swings on its pin under the pointer. */
+  @media (hover: hover) {
+    .ribbon {
+      transform-origin: 50% 0;
+    }
+    :is(.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .details__cover):hover .ribbon {
+      animation: ribbon-sway 1.1s ease-out;
+    }
+  }
+
+  /* The cover that flies into the details panel. */
+  ::view-transition-group(details-cover) {
+    animation-duration: 0.38s;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* While a cover flies in, the panel does not slide in on its own as well. */
+  .details-dialog[data-flying='true'][open] {
+    animation: none;
+  }
+}
+@keyframes tier-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes ribbon-sway {
+  0% { rotate: 0deg; }
+  20% { rotate: 9deg; }
+  45% { rotate: -6deg; }
+  68% { rotate: 3deg; }
+  85% { rotate: -1.5deg; }
+  100% { rotate: 0deg; }
+}
