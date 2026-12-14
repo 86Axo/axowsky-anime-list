@@ -502,7 +502,16 @@ async function refresh(): Promise<void> {
     }
     if (!changed) return;
     items = annotate(mergeEntries(data.items, entries), annotations);
+    const rowsOf = () => [...document.querySelectorAll<HTMLElement>('#anime-list .item[data-key]')];
+    const before = new Map(rowsOf().map((el) => [el.dataset.key, el.outerHTML]));
     renderAll();
+    // Rows the newer data changed fade into their new values instead of jumping.
+    if (!reducedMotion.matches) {
+      for (const el of rowsOf()) {
+        const was = before.get(el.dataset.key);
+        if (was !== el.outerHTML) el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+      }
+    }
   } catch {
     /* API unreachable: the page keeps the data it was built with */
   }
