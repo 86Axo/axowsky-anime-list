@@ -177,7 +177,7 @@ export function renderStats(s: Stats): string {
     stat(
       'Mean score',
       s.meanScore === null ? '–' : s.meanScore.toFixed(1),
-      tier ? `${esc(tier.name)} · ${esc(tier.label)} · ${s.rated} rated` : '',
+      tier ? `${esc(tier.name)} · ${esc(tier.label)} · ${s.rated} rated · <a class="stat__link" href="#tier-scale">the scale</a>` : '',
     ),
     stat(
       'Top genre',
@@ -301,6 +301,8 @@ export interface BarRow {
   sub?: string;
   /** Tier id: the bar takes that tier's color. Without it the bar uses the single chart hue. */
   tier?: string;
+  /** Small text at the end of the label, e.g. the scores a tier covers ("95–100"). */
+  range?: string;
 }
 
 /**
@@ -314,8 +316,10 @@ export function barList(rows: BarRow[], total: number): string {
       const share = total > 0 ? Math.round((r.value / total) * 100) : 0;
       const tier = r.tier ? ` data-tier="${esc(r.tier)}"` : '';
       return (
-        `<li class="bars__row" title="${esc(`${r.label}: ${r.value} (${share}%)`)}">` +
-        `<span class="bars__label">${esc(r.label)}${r.sub ? `<span class="bars__sub"> ${esc(r.sub)}</span>` : ''}</span>` +
+        `<li class="bars__row" title="${esc(`${r.label}${r.range ? ` (${r.range})` : ''}: ${r.value} (${share}%)`)}">` +
+        `<span class="bars__label">${esc(r.label)}${r.sub ? `<span class="bars__sub"> ${esc(r.sub)}</span>` : ''}` +
+        (r.range ? `<span class="bars__range"><span class="vh">, scores </span>${esc(r.range)}</span>` : '') +
+        `</span>` +
         `<span class="bars__plot"><span class="bars__bar"${tier} style="--v:${(r.value / max).toFixed(4)}"></span>` +
         `<span class="bars__value">${fmt(r.value)}</span></span>` +
         `</li>`
@@ -341,10 +345,19 @@ export function renderGenreChart(items: ViewItem[]): string {
 export const renderOptions = (allLabel: string, values: string[]): string =>
   `<option value="">${esc(allLabel)}</option>` + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
 
+/** The scores a tier covers, e.g. "95–100" for S+ (the tiers run top to bottom without gaps). */
+export function tierRange(id: string): string | null {
+  const i = TIERS.findIndex((t) => t.id === id);
+  if (i < 0) return null;
+  const top = i === 0 ? 100 : TIERS[i - 1]!.min - 1;
+  const min = TIERS[i]!.min;
+  return min === top ? String(min) : `${min}–${top}`;
+}
+
 export function renderTierChart(counts: { id: string; name: string; label: string; count: number }[]): string {
   const total = counts.reduce((s, c) => s + c.count, 0);
   return barList(
-    counts.map((c) => ({ label: c.name, sub: tierById(c.id)?.label ?? c.label, value: c.count, tier: c.id })),
+    counts.map((c) => ({ label: c.name, sub: tierById(c.id)?.label ?? c.label, value: c.count, tier: c.id, range: tierRange(c.id) ?? undefined })),
     total,
   );
 }
@@ -474,7 +487,12 @@ export function renderCharacters(chars: FavoriteCharacter[]): string {
   return chars
     .map((c) => {
       const first = c.items[0]!;
-      const more = c.items.length > 1 ? ` <span class="char__more">+${c.items.length - 1}</span>` : '';
+      const others = c.items.length - 1;
+      const moreText = `and ${others} more title${others === 1 ? '' : 's'}`;
+      const more =
+        others > 0
+          ? ` <span class="char__more" title="${moreText}"><span aria-hidden="true">+${others}</span><span class="vh">${moreText}</span></span>`
+          : '';
       // The ring around the portrait takes the main color of the cover of their best-rated title.
       return (
         `<li class="char"${tintStyle(first)}>` +

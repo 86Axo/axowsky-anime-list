@@ -236,6 +236,22 @@ describe('list state', () => {
     expect(names({ q: 'nothing' })).toEqual([]);
   });
 
+  it('searches past dashes and other punctuation, in the title and in the search', () => {
+    const items = annotate(
+      [
+        { ...view[0]!, key: 'oa:86', altKey: null, title: '86: Eighty Six', titleEn: '86 EIGHTY-SIX' },
+        { ...view[0]!, key: 'oa:rz', altKey: null, title: 'Re:Zero kara Hajimeru Isekai Seikatsu', titleEn: null },
+      ],
+      {},
+    );
+    const names = (q: string) => applyState(items, { ...DEFAULT_STATE, q }).map((i) => i.title);
+    expect(names('Eighty-Six')).toEqual(['86: Eighty Six']);
+    expect(names('eighty six')).toEqual(['86: Eighty Six']);
+    expect(names('86:')).toEqual(['86: Eighty Six']);
+    expect(names('re zero')).toEqual(['Re:Zero kara Hajimeru Isekai Seikatsu']);
+    expect(names('rezero')).toEqual([]);
+  });
+
   it('sorts, always keeping entries without a value last', () => {
     const names = (s: Partial<typeof DEFAULT_STATE>) => applyState(view, { ...DEFAULT_STATE, ...s }).map((i) => i.title);
     expect(names({ sort: 'score', dir: 'desc' })).toEqual(['Alpha', 'Gamma', 'Beta']);

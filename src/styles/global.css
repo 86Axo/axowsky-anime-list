@@ -157,6 +157,9 @@ html[data-titles='en'] .t-en {
   display: inline;
 }
 .titles-toggle {
+  inline-size: auto;
+  padding-inline: 0.625rem;
+  white-space: nowrap;
   font-size: 0.6875rem;
   font-weight: 650;
   letter-spacing: 0.04em;
@@ -198,7 +201,7 @@ html[data-titles='en'] .t-en {
     block-size: auto;
     padding-block-start: 0.5rem;
   }
-  .topbar .theme-toggle {
+  .topbar .titles-toggle {
     margin-inline-start: auto;
   }
   .nav {
@@ -209,7 +212,15 @@ html[data-titles='en'] .t-en {
     padding: 0.5rem var(--gutter) 0.625rem;
     overflow-x: auto;
     scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent);
+  }
+  /* Scrolled to the end: nothing more to hint at. */
+  .nav[data-end] {
+    mask-image: none;
+  }
+  /* The list is what most visitors look for: its link comes first. */
+  .nav a[href='#list'] {
+    order: -1;
   }
   .nav::-webkit-scrollbar {
     display: none;
@@ -267,6 +278,31 @@ html[data-titles='en'] .t-en {
 }
 .profile__sub a:hover {
   text-decoration-color: currentColor;
+}
+/* The list is far down the page: a way straight to it, right under the name. */
+.hero__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.75rem;
+  padding: 0.4375rem 0.875rem;
+  background: var(--text);
+  border-radius: 999px;
+  color: var(--bg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.hero__jump:hover {
+  box-shadow: 0 4px 16px -4px color-mix(in oklch, var(--accent) 60%, transparent);
+}
+@media (hover: hover) {
+  .hero__jump:hover svg {
+    transform: translateY(2px);
+  }
+  .hero__jump svg {
+    transition: transform var(--fast) var(--ease);
+  }
 }
 .stats {
   display: grid;
@@ -1189,7 +1225,7 @@ html[data-titles='en'] .t-en {
   font-size: var(--fs-sm);
 }
 .bars--tiers .bars__row {
-  grid-template-columns: 8.5rem minmax(0, 1fr);
+  grid-template-columns: 12rem minmax(0, 1fr);
 }
 .bars__label {
   overflow: hidden;
@@ -1202,6 +1238,27 @@ html[data-titles='en'] .t-en {
 .bars__sub {
   color: var(--text-2);
   font-weight: 400;
+}
+.bars--tiers .bars__label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+.bars__range {
+  margin-inline-start: auto;
+  padding-inline-end: 0.25rem;
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.stat__link {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.2em;
+}
+.stat__link:hover {
+  text-decoration-color: currentColor;
 }
 .bars__plot {
   display: flex;

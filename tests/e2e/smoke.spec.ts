@@ -457,3 +457,38 @@ test('a link to a section lands on it, and a cover that fails turns into a tinte
   await expect(page.locator('#anime-list .item').first().locator('.cover--empty')).toBeVisible();
   await expect(page.locator('#anime-list .item').first().locator('img.cover')).toHaveCount(0);
 });
+
+test('Back closes the details panel and keeps the visitor on the page', async ({ page }) => {
+  await ready(page);
+  const row = page.locator('#anime-list .item').first();
+  await row.locator('.item__title').click();
+  await expect(page.locator('#details')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#details')).toBeHidden();
+  expect(new URL(page.url()).pathname).toBe('/');
+  expect(new URL(page.url()).searchParams.has('anime')).toBe(false);
+
+  // Opened from a link: Back closes it too, instead of leaving the site.
+  const key = (await row.getAttribute('data-key'))!;
+  await page.goto(`/?anime=${encodeURIComponent(key)}`);
+  await expect(page.locator('#details')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#details')).toBeHidden();
+  expect(new URL(page.url()).pathname).toBe('/');
+});
+
+test('search finds titles past dashes and the phone menu puts the list first', async ({ page, isMobile }) => {
+  await ready(page);
+  const data = await (await page.request.get('/data.json')).json();
+  const dashed = data.items.find((i: { title: string }) => /\w-\w/.test(i.title));
+  test.skip(!dashed, 'no title with a dash in this dataset');
+  await page.locator('#search').fill(dashed.title.replace(/-/g, ' '));
+  await expect(page.locator(`#anime-list .item[data-key="${dashed.key}"]`)).toBeVisible();
+  if (isMobile) {
+    const first = await page.evaluate(() => {
+      const links = [...document.querySelectorAll<HTMLElement>('.nav a:not([hidden])')];
+      return links.sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0]!.textContent;
+    });
+    expect(first).toBe('List');
+  }
+});

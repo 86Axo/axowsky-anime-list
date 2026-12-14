@@ -77,11 +77,16 @@ export function stateToQuery(state: ListState): string {
 export const isDefaultFilter = (s: ListState): boolean =>
   s.status === 'all' && !s.q.trim() && !s.genre && !s.type && !s.tier;
 
+/**
+ * Lower case, no accents, and punctuation as spaces, so "Eighty-Six", "eighty six" and
+ * "86: Eighty Six" find each other. Runs of spaces become one.
+ */
 const fold = (s: string): string =>
   s
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\n]+/gu, ' ');
 
 function matchesSearch(item: ViewItem, tokens: string[]): boolean {
   if (tokens.length === 0) return true;

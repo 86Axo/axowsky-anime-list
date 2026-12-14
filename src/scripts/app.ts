@@ -53,6 +53,15 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 // The theme toggle must not wait for the data, and neither does the motion of the header and podium.
 initThemeToggle();
 initTitlesToggle();
+
+// Phones: the section links scroll sideways and fade out at the right edge while there is more.
+const sectionNav = document.querySelector<HTMLElement>('.nav');
+if (sectionNav) {
+  const atEnd = () => sectionNav.toggleAttribute('data-end', sectionNav.scrollLeft + sectionNav.clientWidth >= sectionNav.scrollWidth - 4);
+  sectionNav.addEventListener('scroll', atEnd, { passive: true });
+  window.addEventListener('resize', atEnd);
+  atEnd();
+}
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
@@ -392,14 +401,23 @@ function coverOf(btn: HTMLElement): HTMLElement | null {
 }
 const dialogCover = () => dialogBody.querySelector<HTMLElement>('.details__cover:has(img.cover)');
 
-/** The open title in the address (…?anime=mal:41457), so the panel can be linked to. */
-function setAnimeParam(key: string | null): void {
+/** This page's address with the open title in it (…?anime=mal:41457), or without one. */
+function urlWithAnime(key: string | null): string {
   const params = new URLSearchParams(location.search);
   if (key) params.set('anime', key);
   else params.delete('anime');
   const query = params.toString();
-  history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + location.hash);
+  return location.pathname + (query ? `?${query}` : '') + location.hash;
 }
+const setAnimeParam = (key: string | null): void => history.replaceState(null, '', urlWithAnime(key));
+/**
+ * The open panel is its own step in the browser history, so Back (the gesture on a phone) closes
+ * it instead of leaving the page. The panel's step is marked with `details` in its state.
+ */
+const panelInHistory = (): boolean => Boolean((history.state as { details?: string } | null)?.details);
+window.addEventListener('popstate', () => {
+  if (dialog.open && !panelInHistory()) closeDetails();
+});
 const findItem = (key: string | null | undefined): ViewItem | undefined =>
   key ? items.find((i) => i.key === key || i.altKey === key) : undefined;
 
@@ -423,7 +441,8 @@ function showDetails(item: ViewItem, btn: HTMLElement | null): void {
     dialog.dataset.flying = flyFrom ? 'true' : 'false';
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-close]')?.focus();
-    setAnimeParam(item.key);
+    if (panelInHistory()) history.replaceState({ details: item.key }, '', urlWithAnime(item.key));
+    else history.pushState({ details: item.key }, '', urlWithAnime(item.key));
   };
   flyFrom = btn && canFly() ? coverOf(btn) : null;
   if (flyFrom) {
@@ -465,7 +484,8 @@ dialog.addEventListener('cancel', (e) => {
 });
 dialog.addEventListener('close', () => {
   dialogBody.innerHTML = '';
-  setAnimeParam(null);
+  // Closed with the button, Escape or a click outside: step back over the panel's own entry.
+  if (panelInHistory()) history.back();
   if (flyFrom) flyFrom.style.visibility = '';
   flyFrom = null;
 });
@@ -510,6 +530,7 @@ function renderAll(): void {
   // Counts and filter options were rendered at build time; a hand-added title can change them.
   const counts = statusCounts(items);
   $('list-total').textContent = `${items.length} titles`;
+  $('hero-count').textContent = String(items.length);
   for (const tab of tabs) {
     const count = tab.querySelector('.tab__count');
     const status = STATUSES.find((s) => s.toLowerCase().replace(/ /g, '-') === tab.dataset.status);
@@ -636,6 +657,8 @@ if (hashTarget) {
 // build is only known once the newest data is in.
 const wanted = new URLSearchParams(location.search).get('anime');
 const linked = findItem(wanted);
+// The page itself stays one step back, so Back closes the panel and leaves the visitor here.
+if (wanted !== null) setAnimeParam(null);
 if (linked) showDetails(linked, null);
 
 void refresh().then(() => {
@@ -643,5 +666,4 @@ void refresh().then(() => {
   if (wanted === null || linked) return;
   const late = findItem(wanted);
   if (late) showDetails(late, null);
-  else setAnimeParam(null); // unknown title: keep the address clean
 });

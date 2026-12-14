@@ -131,7 +131,7 @@ describe('favorite characters', () => {
     expect(chars[0]!.image).toBe('https://s4.anilist.co/b.png');
     const html = renderCharacters(chars);
     expect(html).toContain('data-open="oa:s2">Lena</button>');
-    expect(html).toContain('<span class="char__from">S2 <span class="char__more">+1</span></span>');
+    expect(html).toContain('<span class="char__from">S2 <span class="char__more" title="and 1 more title"><span aria-hidden="true">+1</span><span class="vh">and 1 more title</span></span></span>');
     // Every title in full for the hover card, hidden from screen readers (the line above says it).
     expect(html).toContain('<span class="char__full" aria-hidden="true">S2<br>S1</span>');
   });
