@@ -1836,6 +1836,26 @@ html[data-titles='en'] .t-en {
 :is(.item--top .item__title, .top-item--top .top-item__title) {
   font-weight: 600;
 }
+/*
+ * Masterpiece (S+ below 100): a soft, still glow round the badge and the cover. Perfect has a
+ * stronger one that breathes, so the two stay apart.
+ */
+.tier--top:not(.tier--perfect) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--tier-sp-solid) 60%, transparent),
+    0 1px 10px -3px color-mix(in oklch, var(--tier-sp-solid) 70%, transparent);
+}
+:is(
+    .item--top:not(.item--perfect) .item__cover,
+    .top-item--top:not(.top-item--perfect) .top-item__cover,
+    .watch-card--top:not(.watch-card--perfect) .watch-card__cover,
+    .details--top:not(.details--perfect) .details__cover
+  ) {
+  box-shadow: 0 0 14px 0 color-mix(in oklch, var(--tier-sp-solid) 36%, transparent);
+}
+.tl-item--top:not(.tl-item--perfect) .tl-item__open {
+  box-shadow: 0 0 10px 0 color-mix(in oklch, var(--tier-sp-solid) 30%, transparent);
+}
 
 /* ── Perfect 100: the whole badge in the gradient, a brighter glint, a breathing glow, a light running round the cover ── */
 .tier--perfect {

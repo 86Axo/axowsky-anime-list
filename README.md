@@ -162,7 +162,7 @@ The final score is the refined score when set, otherwise the OA score × 10 (OA 
 
 No badge carries icons or glyphs; the top of the scale stands out by finish instead.
 
-**S+** (95–100): the letter block is a violet-to-magenta gradient, the badge has a hairline edge, the cover gets a thin ring, and every nine seconds a faint glint crosses the badge.
+**S+** (95–100): the letter block is a violet-to-magenta gradient, the badge has a hairline edge, the cover gets a thin ring, badge and cover have a soft, still glow (smaller than the breathing one of a perfect 100), and every nine seconds a faint glint crosses the badge.
 
 **A perfect 100** outshines the rest of S+: the whole badge is filled with the gradient, a brighter glint crosses it every four seconds and its glow slowly breathes; the label reads "Perfect"; a bright point of light runs round a glowing frame on the cover; the row is tinted, and in the Top 10 its podium step glows. The glint passes under the text, so it never costs contrast. Nothing moves when the system asks for reduced motion. The score and label are in `PERFECT_SCORE` / `PERFECT_LABEL` in `src/config/rating.ts`.
 
