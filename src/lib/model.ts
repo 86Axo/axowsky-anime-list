@@ -253,10 +253,13 @@ export function activityByMonth(items: ViewItem[], bulkThreshold = 50): Activity
 export const communityOf = (i: Pick<ListItem, 'community' | 'malScore' | 'malId'>): Community | null =>
   i.community !== undefined ? i.community : communityScore(i.malId, i.malScore, null);
 
-/** How many points above (+) or below (−) the community I rate a title; null when either score is missing. */
+/**
+ * How many points above (+) or below (−) the community I rate a title; null when either score is
+ * missing. A Plan to Watch title I already gave a score has one too.
+ */
 export function scoreGap(i: ViewItem): number | null {
   const c = communityOf(i);
-  return isRated(i) && c ? i.final! - c.score : null;
+  return i.final !== null && c ? i.final - c.score : null;
 }
 
 export interface HotTakes {
@@ -268,7 +271,8 @@ export interface HotTakes {
 
 /** Where I disagree with the community most. Gaps under `min` points are not hot takes. */
 export function hotTakes(items: ViewItem[], n = 5, min = 5): HotTakes {
-  const gaps = items.flatMap((i) => {
+  // Only titles I have watched (some or all of): Plan to Watch stays out of the hot takes.
+  const gaps = items.filter(isRated).flatMap((i) => {
     const g = scoreGap(i);
     return g === null ? [] : [{ i, g }];
   });

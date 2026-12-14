@@ -38,7 +38,7 @@ describe('community score', () => {
     expect(communityScore(2, null, null)).toBeNull();
   });
 
-  it('measures my gap only for rated titles, never for plan-to-watch', () => {
+  it('measures my gap for every title I gave a score, Plan to Watch included', () => {
     const [a, b, c] = annotate(
       [
         item('A', { score: 9, community: { score: 70, source: 'anilist' } }),
@@ -48,7 +48,7 @@ describe('community score', () => {
       {},
     );
     expect(scoreGap(a!)).toBe(20);
-    expect(scoreGap(b!)).toBeNull();
+    expect(scoreGap(b!)).toBe(20);
     expect(scoreGap(c!)).toBeNull();
     // Items built before the community field existed fall back to their MAL score.
     expect(communityOf(item('D', { malScore: 7.1 }))).toEqual({ score: 71, source: 'mal' });
@@ -71,6 +71,11 @@ describe('hot takes', () => {
     const t = hotTakes(view);
     expect(t.higher.map((i) => i.title)).toEqual(['Loved', 'Liked']);
     expect(t.lower.map((i) => i.title)).toEqual(['Hated', 'Meh']);
+  });
+
+  it('leaves out Plan to Watch titles, even scored ones', () => {
+    const planned = annotate([item('Planned', { score: 10, status: 'Plan to Watch', community: { score: 50, source: 'anilist' } })], {});
+    expect(hotTakes([...view, ...planned]).higher.map((i) => i.title)).toEqual(['Loved', 'Liked']);
   });
 
   it('renders both columns with the gap', () => {
