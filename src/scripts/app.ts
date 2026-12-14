@@ -28,6 +28,7 @@ import {
   VIEW_MODES,
 } from '../lib/query';
 import {
+  largeCover,
   renderActivity,
   renderCharacters,
   renderDetails,
@@ -444,11 +445,66 @@ function showDetails(item: ViewItem, btn: HTMLElement | null): void {
     if (panelInHistory()) history.replaceState({ details: item.key }, '', urlWithAnime(item.key));
     else history.pushState({ details: item.key }, '', urlWithAnime(item.key));
   };
-  flyFrom = btn && canFly() ? coverOf(btn) : null;
-  if (flyFrom) {
+  const from = btn && canFly() ? coverOf(btn) : null;
+  if (!from) {
+    flyFrom = null;
+    open();
+    return;
+  }
+  // The panel shows the large cover. Waiting a moment for it (usually already there from the
+  // hover) means the flight shows one sharp picture, instead of a blurry thumbnail with the
+  // large one loading and popping in mid-flight.
+  const ticket = ++flightTicket;
+  void Promise.race([warmCover(item), new Promise((ok) => setTimeout(ok, 250))]).then(() => {
+    if (ticket !== flightTicket || dialog.open) return; // another title was clicked meanwhile
+    flyFrom = from;
     flyFrom.style.viewTransitionName = FLY;
-    document.startViewTransition!(open);
-  } else open();
+    fly('open', open);
+  });
+}
+let flightTicket = 0;
+
+/**
+ * Run a cover flight. The direction is put on the page for the CSS: opening shows only the
+ * panel's large picture growing, closing only that picture shrinking back.
+ */
+function fly(direction: 'open' | 'close', update: () => void): ViewTransition {
+  const root = document.documentElement;
+  root.dataset.fly = direction;
+  const transition = document.startViewTransition!(update);
+  void transition.finished.finally(() => {
+    if (root.dataset.fly === direction) delete root.dataset.fly;
+  });
+  return transition;
+}
+
+/** Large covers fetched and decoded ahead of a click, by URL. */
+const warmed = new Map<string, Promise<void>>();
+function warmCover(item: ViewItem): Promise<void> {
+  if (!item.image) return Promise.resolve();
+  const src = largeCover(item.image);
+  let ready = warmed.get(src);
+  if (!ready) {
+    const img = new Image();
+    img.src = src;
+    ready = img.decode().catch(() => undefined);
+    warmed.set(src, ready);
+  }
+  return ready;
+}
+// A pointer over a title (or a finger on it, or keyboard focus) is a good sign of a click to come.
+const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char';
+for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
+  document.addEventListener(
+    type,
+    (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      const btn = target?.closest<HTMLElement>('[data-open]') ?? target?.closest(OPENERS)?.querySelector<HTMLElement>('[data-open]');
+      const item = findItem(btn?.dataset.open);
+      if (item && canFly()) void warmCover(item);
+    },
+    { passive: true },
+  );
 }
 dialogBody.addEventListener('click', (e) => {
   if (!(e.target as Element).closest('[data-copy-link]')) return;
@@ -465,7 +521,7 @@ function closeDetails(): void {
     dialog.close();
     return;
   }
-  const transition = document.startViewTransition!(() => {
+  const transition = fly('close', () => {
     to!.style.viewTransitionName = '';
     back.style.viewTransitionName = FLY;
     back.style.visibility = '';

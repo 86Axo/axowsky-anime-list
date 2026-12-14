@@ -2419,9 +2419,10 @@ html[data-titles='en'] .t-en {
   color: var(--text);
   box-shadow: 0 30px 80px -24px rgb(0 0 0 / 0.55);
 }
+/* A plain dim, no blur: blurring the whole page behind the panel had to be redone in every
+   frame of the cover flight and made it stutter. */
 .details-dialog::backdrop {
-  background: rgb(12 8 22 / 0.55);
-  backdrop-filter: blur(3px);
+  background: rgb(12 8 22 / 0.62);
 }
 .details {
   position: relative;
@@ -2807,6 +2808,19 @@ body::after {
   ::view-transition-group(details-cover) {
     animation-duration: 0.38s;
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* One picture flies, not two cross-fading: the panel's large, sharp cover. It grows out of the
+     row on the way in and shrinks back into it on the way out. */
+  ::view-transition-old(details-cover),
+  ::view-transition-new(details-cover) {
+    animation: none;
+    mix-blend-mode: normal;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  html[data-fly='open']::view-transition-old(details-cover),
+  html[data-fly='close']::view-transition-new(details-cover) {
+    display: none;
   }
   /* While a cover flies in, the panel does not slide in on its own as well. */
   .details-dialog[data-flying='true'][open] {
