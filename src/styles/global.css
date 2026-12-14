@@ -1853,6 +1853,20 @@ html[data-titles='en'] .t-en {
   ) {
   box-shadow: 0 0 14px 0 color-mix(in oklch, var(--tier-sp-solid) 36%, transparent);
 }
+/* The row gets the same band of tint as a perfect one, fainter and shorter. */
+.list[data-view='list'] .item--top:not(.item--perfect)::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  border-radius: var(--radius);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--tier-sp-bg) 50%, transparent),
+    color-mix(in oklch, var(--tier-sp-bg) 15%, transparent) 50%,
+    transparent 75%
+  );
+}
 .tl-item--top:not(.tl-item--perfect) .tl-item__open {
   box-shadow: 0 0 10px 0 color-mix(in oklch, var(--tier-sp-solid) 30%, transparent);
 }
