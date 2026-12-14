@@ -55,6 +55,7 @@ const ogImage = new URL('/og.png', SITE.url).href;
       try {
         var t = localStorage.getItem('theme');
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        if (localStorage.getItem('titles') === 'en') document.documentElement.dataset.titles = 'en';
       } catch (e) {}
     </script>
   </head>

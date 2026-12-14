@@ -310,12 +310,17 @@ test('the Charts link lands on the charts even while the page is still scrolling
   expect(await titles(page).count()).toBe(rows);
 });
 
-test('the back-to-top button shows once the header is gone and brings the page back up', async ({ page }) => {
+test('the back-to-top button shows once the header is gone and brings the page back up', async ({ page, isMobile }) => {
   await ready(page);
   const button = page.locator('#to-top');
   await expect(button).toBeHidden();
-  await page.locator('#list').scrollIntoViewIfNeeded();
   await page.evaluate(() => document.getElementById('list')!.scrollIntoView());
+  if (isMobile) {
+    // On a phone it would cover the values at the right edge: it waits until the page is scrolled up.
+    await page.waitForTimeout(400);
+    await expect(button).toBeHidden();
+    await page.evaluate(() => window.scrollBy(0, -200));
+  }
   await expect(button).toBeVisible();
   await button.click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
@@ -391,4 +396,64 @@ test('while the details are open, the cover is gone from its row (it is in the p
   await page.keyboard.press('Escape');
   await expect(page.locator('#details')).toBeHidden();
   await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
+});
+
+test('a title has its own link: opening it puts it in the address, the link opens it again', async ({ page }) => {
+  await ready(page);
+  const row = page.locator('#anime-list .item').first();
+  const key = (await row.getAttribute('data-key'))!;
+  await row.locator('.item__title').click();
+  await expect(page.locator('#details')).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get('anime')).toBe(key);
+  await expect(page.locator('#details [data-copy-link]')).toBeVisible();
+  const link = page.url();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => new URL(page.url()).searchParams.has('anime')).toBe(false);
+
+  await page.goto(link);
+  await expect(page.locator('#details')).toBeVisible();
+  await expect(page.locator('#details-title')).toHaveText(await row.locator('.item__title').innerText(), { useInnerText: true });
+  // An unknown title just leaves the page as it is, with a clean address.
+  await page.goto('/?anime=mal%3A1');
+  await expect(page.locator('#result-count')).toContainText(/titles/);
+  await expect.poll(() => new URL(page.url()).searchParams.has('anime')).toBe(false);
+  await expect(page.locator('#details')).toBeHidden();
+});
+
+test('"Show all" puts every matching title on the page at once', async ({ page }) => {
+  await ready(page);
+  const total = Number((await page.locator('#list-total').innerText()).replace(/\D/g, ''));
+  await expect(page.locator('#show-all')).toHaveText(`Show all ${total}`);
+  await page.locator('#show-all').click();
+  await expect(page.locator('#anime-list .item')).toHaveCount(total);
+  await expect(page.locator('#list-more')).toBeHidden();
+});
+
+test('"EN" shows the English titles everywhere and is remembered', async ({ page }) => {
+  await ready(page);
+  const data = await (await page.request.get('/data.json')).json();
+  const withEn = data.items.find((i: { titleEn: string | null; title: string }) => i.titleEn && i.titleEn !== i.title);
+  await page.locator('#search').fill(withEn.title);
+  const title = page.locator(`#anime-list .item[data-key="${withEn.key}"] .item__title`);
+  await expect(title).toHaveText(withEn.title, { useInnerText: true });
+  await page.locator('#titles-toggle').click();
+  await expect(page.locator('#titles-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(title).toHaveText(withEn.titleEn, { useInnerText: true });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-titles', 'en');
+  await expect(page.locator(`#anime-list .item[data-key="${withEn.key}"] .item__title`)).toHaveText(withEn.titleEn, { useInnerText: true });
+  await page.locator('#titles-toggle').click();
+  await expect(page.locator(`#anime-list .item[data-key="${withEn.key}"] .item__title`)).toHaveText(withEn.title, { useInnerText: true });
+});
+
+test('a link to a section lands on it, and a cover that fails turns into a tinted block', async ({ page }) => {
+  await page.route(/\/(cover|anime)\/.*\.(jpg|png|webp)/, (route) => route.abort());
+  await page.goto('/?status=watching#list');
+  await expect(page.locator('#result-count')).toContainText(/titles/);
+  await page.waitForLoadState('networkidle');
+  const top = await page.evaluate(() => document.getElementById('list')!.getBoundingClientRect().top);
+  expect(Math.abs(top)).toBeLessThan(120);
+  // No broken-image box with the alt text: a block with the first letter instead.
+  await expect(page.locator('#anime-list .item').first().locator('.cover--empty')).toBeVisible();
+  await expect(page.locator('#anime-list .item').first().locator('img.cover')).toHaveCount(0);
 });

@@ -1,3 +1,27 @@
+/** "EN": titles in English where they have one, remembered like the theme. */
+export function initTitlesToggle(): void {
+  const btn = document.getElementById('titles-toggle');
+  if (!btn) return;
+  const root = document.documentElement;
+  const sync = () => {
+    const en = root.dataset.titles === 'en';
+    btn.setAttribute('aria-pressed', String(en));
+    btn.title = en ? 'Show titles in romaji' : 'Show titles in English';
+  };
+  btn.addEventListener('click', () => {
+    const en = root.dataset.titles !== 'en';
+    if (en) root.dataset.titles = 'en';
+    else delete root.dataset.titles;
+    try {
+      localStorage.setItem('titles', en ? 'en' : 'romaji');
+    } catch {
+      /* the choice lasts for this page view */
+    }
+    sync();
+  });
+  sync();
+}
+
 /** Theme toggle: follows the OS until a choice is made, then remembers it. */
 export function initThemeToggle(): void {
   const btn = document.getElementById('theme-toggle');

@@ -162,8 +162,8 @@ test('a manual position decides the Top 10 order between titles with the same sc
     expect((await request.put(urlOf(b.key), { data: { topOrder: 1 }, headers })).status()).toBe(200);
     expect((await request.put(urlOf(a.key), { data: { topOrder: 2 }, headers })).status()).toBe(200);
     await page.reload();
-    await expect(topTitles.nth(0)).toHaveText(second!);
-    await expect(topTitles.nth(1)).toHaveText(first!);
+    await expect(topTitles.nth(0)).toHaveText(second!, { useInnerText: true });
+    await expect(topTitles.nth(1)).toHaveText(first!, { useInnerText: true });
   } finally {
     await request.delete(urlOf(a.key), { headers });
     await request.delete(urlOf(b.key), { headers });
@@ -274,7 +274,7 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   // The public page follows the saved order.
   const publicPage = await context.newPage();
   await publicPage.goto('/');
-  await expect(publicPage.locator('#top-list .top-item__title').first()).toHaveText(two);
+  await expect(publicPage.locator('#top-list .top-item__title').first()).toHaveText(two, { useInnerText: true });
   await publicPage.close();
 
   await page.locator('#top-reset').click();

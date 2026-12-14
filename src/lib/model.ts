@@ -122,7 +122,8 @@ export interface Stats {
   hours: number | null;
   meanScore: number | null;
   rated: number;
-  topGenre: { name: string; count: number } | null;
+  /** `count` includes Plan to Watch; `started` does not (as in the genre chart). */
+  topGenre: { name: string; count: number; started: number } | null;
 }
 
 export function computeStats(items: ViewItem[]): Stats {
@@ -145,7 +146,13 @@ export function computeStats(items: ViewItem[]): Stats {
     hours: timed > 0 ? Math.round(minutes / 60) : null,
     meanScore: rated.length ? rated.reduce((sum, i) => sum + i.final!, 0) / rated.length : null,
     rated: rated.length,
-    topGenre: top ? { name: top.name, count: items.filter((i) => i.genres.includes(top.name)).length } : null,
+    topGenre: top
+      ? {
+          name: top.name,
+          count: items.filter((i) => i.genres.includes(top.name)).length,
+          started: items.filter((i) => i.genres.includes(top.name) && i.status !== 'Plan to Watch').length,
+        }
+      : null,
   };
 }
 

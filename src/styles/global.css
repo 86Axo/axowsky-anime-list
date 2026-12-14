@@ -148,6 +148,24 @@ textarea {
   background: var(--surface-2);
   color: var(--text);
 }
+/* Title naming: romaji unless the reader picked English (set before first paint). */
+.t-en,
+html[data-titles='en'] .t-ro {
+  display: none;
+}
+html[data-titles='en'] .t-en {
+  display: inline;
+}
+.titles-toggle {
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.titles-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in oklch, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
 .icon-btn[aria-pressed='true'] {
   background: var(--text);
   border-color: var(--text);
@@ -353,11 +371,18 @@ textarea {
 }
 .cover--empty {
   display: grid;
+  aspect-ratio: 225 / 318;
   place-items: center;
   border: 1px solid var(--border);
   color: var(--text-3);
   font-size: 1.25em;
   font-weight: 600;
+}
+/* A cover that failed to load, in its own main color: the letter goes light on it. */
+.cover--empty[style*='background'] {
+  border-color: transparent;
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
 }
 /*
  * Score badge: a tier letter in a small solid block, the score, then the label. The number has a
@@ -1095,7 +1120,9 @@ textarea {
 
 .list-more {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 0.5rem;
   padding-block-start: 1.5rem;
 }
 .btn {
@@ -2492,7 +2519,20 @@ textarea {
   content: '— ';
 }
 .details__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin-block-start: 1.25rem;
+}
+.copy-link {
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.copy-link__done {
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
 }
 @media (max-width: 40rem) {
   .details {

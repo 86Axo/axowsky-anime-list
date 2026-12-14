@@ -46,12 +46,13 @@ import {
 } from '../lib/render';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { countUp, flipRows, reducedMotion, revealOnce, tabGlider } from './motion';
-import { initThemeToggle } from './theme';
+import { initThemeToggle, initTitlesToggle } from './theme';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 // The theme toggle must not wait for the data, and neither does the motion of the header and podium.
 initThemeToggle();
+initTitlesToggle();
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
@@ -74,6 +75,7 @@ const list = $<HTMLUListElement>('anime-list');
 const tierList = $('tier-list');
 const listWrap = $('list-wrap');
 const more = $('list-more');
+const showAllBtn = $('show-all');
 const empty = $('empty');
 const resultCount = $('result-count');
 const clearBtn = $<HTMLButtonElement>('clear-filters');
@@ -154,6 +156,7 @@ function updateMeta(): void {
   clearBtn.hidden = !filtered;
   empty.hidden = results.length > 0;
   more.hidden = shown >= results.length;
+  showAllBtn.textContent = `Show all ${results.length}`;
 }
 
 function commit({ animate = false } = {}): void {
@@ -223,6 +226,13 @@ sortDir.addEventListener('click', () => {
 clearBtn.addEventListener('click', clearFilters);
 $('empty-clear').addEventListener('click', clearFilters);
 $('show-more').addEventListener('click', showMore);
+// Every remaining row at once (the list otherwise grows by a page as it is scrolled).
+showAllBtn.addEventListener('click', () => {
+  if (state.view === 'tiers' || shown >= results.length) return;
+  list.insertAdjacentHTML('beforeend', renderItems(results.slice(shown)));
+  shown = results.length;
+  updateMeta();
+});
 
 // Load the next rows shortly before the "Show more" button scrolls into view from below.
 // Two things keep jumps to a section below the list (such as Charts) exact:
@@ -266,11 +276,32 @@ document.addEventListener('click', (e) => {
   if (target) holdLoadingUntilAt(target);
 });
 
-// The round "back to top" button shows once the header is out of sight.
+// The round "back to top" button shows once the header is out of sight. On a phone it would sit
+// on the values at the right edge, so there it shows only while the page is scrolled up.
 const toTop = $('to-top');
+const narrow = window.matchMedia('(max-width: 52rem)');
+let headerGone = false;
+let goingUp = false;
+let lastY = window.scrollY;
+const updateToTop = () => toTop.classList.toggle('is-shown', headerGone && (!narrow.matches || goingUp));
 if ('IntersectionObserver' in window) {
-  new IntersectionObserver(([e]) => toTop.classList.toggle('is-shown', !e!.isIntersecting)).observe(document.querySelector('.hero')!);
+  new IntersectionObserver(([e]) => {
+    headerGone = !e!.isIntersecting;
+    updateToTop();
+  }).observe(document.querySelector('.hero')!);
 }
+window.addEventListener(
+  'scroll',
+  () => {
+    const y = window.scrollY;
+    if (Math.abs(y - lastY) < 12) return; // ignore jitter
+    goingUp = y < lastY;
+    lastY = y;
+    updateToTop();
+  },
+  { passive: true },
+);
+narrow.addEventListener('change', updateToTop);
 
 // "/" focuses the search box, unless the user is already typing somewhere.
 document.addEventListener('keydown', (e) => {
@@ -361,11 +392,25 @@ function coverOf(btn: HTMLElement): HTMLElement | null {
 }
 const dialogCover = () => dialogBody.querySelector<HTMLElement>('.details__cover:has(img.cover)');
 
+/** The open title in the address (…?anime=mal:41457), so the panel can be linked to. */
+function setAnimeParam(key: string | null): void {
+  const params = new URLSearchParams(location.search);
+  if (key) params.set('anime', key);
+  else params.delete('anime');
+  const query = params.toString();
+  history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + location.hash);
+}
+const findItem = (key: string | null | undefined): ViewItem | undefined =>
+  key ? items.find((i) => i.key === key || i.altKey === key) : undefined;
+
 document.addEventListener('click', (e) => {
   const btn = (e.target as Element).closest<HTMLElement>('[data-open]');
   if (!btn) return;
-  const item = items.find((i) => i.key === btn.dataset.open);
-  if (!item) return;
+  const item = findItem(btn.dataset.open);
+  if (item) showDetails(item, btn);
+});
+/** Open the panel for a title; its cover flies in from `btn`'s row when there is one on screen. */
+function showDetails(item: ViewItem, btn: HTMLElement | null): void {
   const open = () => {
     if (flyFrom) {
       // While the panel is open the cover is "in" it: its place in the page stays empty.
@@ -378,12 +423,21 @@ document.addEventListener('click', (e) => {
     dialog.dataset.flying = flyFrom ? 'true' : 'false';
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-close]')?.focus();
+    setAnimeParam(item.key);
   };
-  flyFrom = canFly() ? coverOf(btn) : null;
+  flyFrom = btn && canFly() ? coverOf(btn) : null;
   if (flyFrom) {
     flyFrom.style.viewTransitionName = FLY;
     document.startViewTransition!(open);
   } else open();
+}
+dialogBody.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('[data-copy-link]')) return;
+  const done = dialogBody.querySelector('.copy-link__done');
+  navigator.clipboard?.writeText(location.href).then(
+    () => done && (done.textContent = 'Link copied'),
+    () => done && (done.textContent = 'Copy the address from the address bar'),
+  );
 });
 function closeDetails(): void {
   const to = dialogCover();
@@ -411,6 +465,7 @@ dialog.addEventListener('cancel', (e) => {
 });
 dialog.addEventListener('close', () => {
   dialogBody.innerHTML = '';
+  setAnimeParam(null);
   if (flyFrom) flyFrom.style.visibility = '';
   flyFrom = null;
 });
@@ -517,6 +572,37 @@ async function refresh(): Promise<void> {
   }
 }
 
+// ── Covers that cannot be loaded ─────────────────────────────────────────────
+// Instead of the browser's broken-image box with the alt text spilling out, a cover that fails
+// becomes a calm block in its own main color with the title's first letter.
+const PORTRAITS = '.fav__avatar, .char__img, .details__fav-img';
+function replaceBrokenCover(img: HTMLImageElement): void {
+  const span = document.createElement('span');
+  span.className = 'cover cover--empty';
+  span.setAttribute('role', 'img');
+  span.setAttribute('aria-label', img.alt);
+  span.style.backgroundColor = img.style.backgroundColor;
+  span.textContent = img.alt.replace(/ cover$/, '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase();
+  img.replaceWith(span);
+}
+document.addEventListener(
+  'error',
+  (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    if (img.classList.contains('cover')) replaceBrokenCover(img);
+    // A character portrait that fails leaves its ring empty rather than a broken-image icon.
+    else if (img.matches(PORTRAITS)) img.style.visibility = 'hidden';
+  },
+  true, // error events do not bubble; capture them on the way down
+);
+// Covers that already failed before this script ran.
+document.querySelectorAll<HTMLImageElement>(`img.cover, ${PORTRAITS}`).forEach((img) => {
+  if (!img.complete || img.naturalWidth > 0 || !img.currentSrc) return;
+  if (img.classList.contains('cover')) replaceBrokenCover(img);
+  else img.style.visibility = 'hidden';
+});
+
 // ── Start ────────────────────────────────────────────────────────────────────
 glider = tabGlider($('status-tabs'));
 syncControls();
@@ -528,4 +614,34 @@ if (untouched) {
   shown = Math.min(PAGE_SIZE, results.length);
   updateMeta();
 } else renderList();
-void refresh();
+
+// A link straight to a section (…#list) lands there before everything above it has its final
+// height (fonts, the newest notes). Until the reader moves, the page is kept at that section.
+const hashTarget = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+let readerMoved = false;
+for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
+  window.addEventListener(type, () => (readerMoved = true), { once: true, passive: true });
+}
+function keepAtHash(): void {
+  if (hashTarget && !readerMoved && !dialog.open) hashTarget.scrollIntoView({ behavior: 'instant', block: 'start' });
+}
+if (hashTarget) {
+  holdLoadingUntilAt(hashTarget);
+  keepAtHash();
+  void document.fonts?.ready.then(keepAtHash);
+  window.addEventListener('load', keepAtHash, { once: true });
+}
+
+// A link to one title (…?anime=mal:41457) opens its panel. A title added by hand since the last
+// build is only known once the newest data is in.
+const wanted = new URLSearchParams(location.search).get('anime');
+const linked = findItem(wanted);
+if (linked) showDetails(linked, null);
+
+void refresh().then(() => {
+  keepAtHash();
+  if (wanted === null || linked) return;
+  const late = findItem(wanted);
+  if (late) showDetails(late, null);
+  else setAnimeParam(null); // unknown title: keep the address clean
+});

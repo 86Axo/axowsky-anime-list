@@ -116,11 +116,31 @@ export function cover(item: ViewItem, { large = false, eager = false, priority =
   if (large) srcset = ` srcset="${esc(item.image)} 225w, ${esc(largeCover(item.image))} 425w" sizes="${esc(sizes ?? '225px')}"`;
   // sizes="auto" lets the browser pick by the rendered width, which differs between list and grid view.
   else if (small && !eager) srcset = ` srcset="${esc(small)} 100w, ${esc(item.image)} 230w" sizes="auto"`;
+  // The cover's own main color stands in while it loads, and if it never does.
+  const tint = item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? ` style="background-color:${item.coverColor}"` : '';
   return (
-    `<img class="cover" src="${esc(item.image)}"${srcset} width="225" height="318" alt="${esc(item.title)} cover"` +
+    `<img class="cover" src="${esc(item.image)}"${srcset} width="225" height="318" alt="${esc(item.title)} cover"${tint}` +
     ` loading="${eager ? 'eager' : 'lazy'}" decoding="async"${priority ? ' fetchpriority="high"' : ''}>`
   );
 }
+
+const hasEn = (item: Pick<ViewItem, 'title' | 'titleEn'>): boolean => Boolean(item.titleEn && item.titleEn !== item.title);
+/**
+ * The title in both namings. The page shows one of them: romaji by default, English when the
+ * reader picked it (html[data-titles="en"]), so switching needs no re-render and never flashes.
+ */
+export function titleHtml(item: Pick<ViewItem, 'title' | 'titleEn'>): string {
+  if (!hasEn(item)) return esc(item.title);
+  return `<span class="t-ro">${esc(item.title)}</span><span class="t-en">${esc(item.titleEn!)}</span>`;
+}
+/** The other naming, for the line under the title; null when there is only one. */
+function altTitleHtml(item: Pick<ViewItem, 'title' | 'titleEn'>): string | null {
+  if (!hasEn(item)) return null;
+  return `<span class="t-ro">${esc(item.titleEn!)}</span><span class="t-en">${esc(item.title)}</span>`;
+}
+/** "English title · TV · 2021 · Studio", already escaped. */
+const metaLine = (item: ViewItem): string =>
+  [altTitleHtml(item), ...[item.type, item.year, item.studio].filter(Boolean).map((v) => esc(String(v)))].filter(Boolean).join(' · ');
 
 /** Small "MAL" button next to a title. It opens the title's MyAnimeList page in a new tab. */
 export const malButton = (item: ViewItem): string =>
@@ -128,7 +148,8 @@ export const malButton = (item: ViewItem): string =>
   `<svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
   `<path d="M4.5 2.5h5v5M9.5 2.5l-7 7"/></svg></a>`;
 
-const progressText = (item: ViewItem): string => `${item.watched} / ${item.total ?? '?'}`;
+// An unknown episode count is usually a season not announced in full yet.
+const progressText = (item: ViewItem): string => `${item.watched} / ${item.total ?? 'TBA'}`;
 
 function progressBar(item: ViewItem): string {
   const pct = item.total ? Math.min(100, Math.round((item.watched / item.total) * 100)) : 0;
@@ -158,7 +179,12 @@ export function renderStats(s: Stats): string {
       s.meanScore === null ? '–' : s.meanScore.toFixed(1),
       tier ? `${esc(tier.name)} · ${esc(tier.label)} · ${s.rated} rated` : '',
     ),
-    stat('Top genre', s.topGenre ? esc(s.topGenre.name) : '–', s.topGenre ? `${s.topGenre.count} titles` : ''),
+    stat(
+      'Top genre',
+      s.topGenre ? esc(s.topGenre.name) : '–',
+      // Counted with Plan to Watch; the genre chart counts only started titles, so both are named.
+      s.topGenre ? `${s.topGenre.count} titles${s.topGenre.started !== s.topGenre.count ? ` · ${s.topGenre.started} started` : ''}` : '',
+    ),
   ].join('');
 }
 
@@ -171,7 +197,7 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
     (item, idx) =>
       `<li class="${marks(item, 'watch-card')}">` +
       `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}</div>` +
-      `<button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>` +
+      `<button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
       progressBar(item) +
       `<span class="card-foot">${item.final === null ? '' : tierBadge(item.final, true)}${malButton(item)}</span>` +
       `</li>`,
@@ -201,10 +227,10 @@ export function renderTop(items: ViewItem[]): string {
     .map((item, idx) => {
       const rank = idx + 1;
       const podium = rank <= 3;
-      const meta = [item.titleEn, item.type, item.year, item.studio].filter(Boolean).map(esc).join(' · ');
+      const meta = metaLine(item);
       const body =
         `<div class="top-item__body">` +
-        `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>${malButton(item)}</p>` +
+        `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
         (meta && rank === 1 ? `<p class="top-item__meta">${meta}</p>` : '') +
         `<span class="badge-row">${tierBadge(item.final, !podium)}</span>` +
         `</div>`;
@@ -231,7 +257,7 @@ export function renderTop(items: ViewItem[]): string {
 // ── Full list ────────────────────────────────────────────────────────────────
 
 export function renderItem(item: ViewItem): string {
-  const meta = [item.titleEn, item.type, item.year, item.studio].filter(Boolean).map(esc).join(' · ');
+  const meta = metaLine(item);
   const chips = item.tags.length
     ? `<ul class="chips" aria-label="Tags">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
     : '';
@@ -250,7 +276,7 @@ export function renderItem(item: ViewItem): string {
     `<li class="${marks(item, 'item')}" data-key="${esc(item.key)}">` +
     `<div class="item__cover">${cover(item)}${ribbon(item, false)}</div>` +
     `<div class="item__body">` +
-    `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>${malButton(item)}</p>` +
+    `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
     favorite +
     chips +
@@ -395,7 +421,7 @@ export function renderHotTakes(takes: HotTakes): string {
       `<li class="${marks(item, 'take')}">` +
       `<div class="take__cover">${cover(item)}${ribbon(item)}</div>` +
       `<div class="take__body">` +
-      `<button class="take__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>` +
+      `<button class="take__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
       `<span class="take__scores">${tierBadge(item.final, true)}<span class="take__vs">vs ${esc(COMMUNITY_NAME[c.source])} ${c.score}</span></span>` +
       `</div>` +
       `<span class="take__gap">${gapChip(item)}</span>` +
@@ -430,7 +456,7 @@ export function renderGenreBest(groups: { genre: string; count: number; items: V
               `<li class="${marks(item, 'gbest-item')}">` +
               `<span class="gbest-item__rank" aria-hidden="true">${i + 1}</span>` +
               `<div class="gbest-item__cover">${cover(item)}${ribbon(item)}</div>` +
-              `<div class="gbest-item__body"><button class="gbest-item__title open-btn" type="button" data-open="${esc(item.key)}">${esc(item.title)}</button>` +
+              `<div class="gbest-item__body"><button class="gbest-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
               `${tierBadge(item.final, true)}</div>` +
               `</li>`,
           )
@@ -455,9 +481,9 @@ export function renderCharacters(chars: FavoriteCharacter[]): string {
         `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async">` +
         `<button class="char__name open-btn" type="button" data-open="${esc(first.key)}">${esc(c.name)}</button>` +
         `<span class="char__titles">` +
-        `<span class="char__from">${esc(first.title)}${more}</span>` +
+        `<span class="char__from">${titleHtml(first)}${more}</span>` +
         // On hover, every title in full, over the cut-off line (sighted users only: the line above says it already).
-        `<span class="char__full" aria-hidden="true">${c.items.map((i) => esc(i.title)).join('<br>')}</span>` +
+        `<span class="char__full" aria-hidden="true">${c.items.map((i) => titleHtml(i)).join('<br>')}</span>` +
         `</span>` +
         `</li>`
       );
@@ -539,8 +565,8 @@ export function renderDetails(item: ViewItem): string {
     `<div class="details__cover">${cover(item, { large: true, eager: true, sizes: '260px' })}${ribbon(item)}</div>` +
     `<div class="details__body">` +
     (meta ? `<p class="details__meta">${meta}</p>` : '') +
-    `<h2 class="details__title" id="details-title">${esc(item.title)}</h2>` +
-    (item.titleEn ? `<p class="details__alt">${esc(item.titleEn)}</p>` : '') +
+    `<h2 class="details__title" id="details-title">${titleHtml(item)}</h2>` +
+    (hasEn(item) ? `<p class="details__alt">${altTitleHtml(item)}</p>` : '') +
     `<div class="details__score">${tierBadge(item.final)}${mentionChip(item)}</div>` +
     community +
     `<dl class="details__facts">${facts}</dl>` +
@@ -548,7 +574,9 @@ export function renderDetails(item: ViewItem): string {
     quote +
     tags +
     review +
-    `<p class="details__links">${malButton(item)}</p>` +
+    `<p class="details__links">${malButton(item)}` +
+    `<button class="mal-link copy-link" type="button" data-copy-link>Copy link</button>` +
+    `<span class="copy-link__done" role="status"></span></p>` +
     `</div></div>`
   );
 }

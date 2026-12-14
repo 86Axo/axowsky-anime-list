@@ -3,7 +3,7 @@ import { sanitizeAnnotation } from '../../src/lib/annotations';
 import { communityScore, type CommunityFile } from '../../src/lib/community';
 import { annotate, bestByGenre, communityOf, computeStats, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
 import { parseState, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
-import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderTierList } from '../../src/lib/render';
+import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderStats, renderTierList } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
@@ -167,7 +167,9 @@ describe('look', () => {
       {},
     );
     // Action leads among titles I have started (2 vs 1), and counts 3 with the planned one.
-    expect(computeStats(view).topGenre).toEqual({ name: 'Action', count: 3 });
+    expect(computeStats(view).topGenre).toEqual({ name: 'Action', count: 3, started: 2 });
+    // The header names both numbers, so it agrees with the genre chart (started titles only).
+    expect(renderStats(computeStats(view))).toContain('3 titles · 2 started');
   });
 });
 
@@ -202,8 +204,9 @@ describe('details panel', () => {
     );
     const html = renderDetails(x!);
     expect(html).toContain('<div class="details details--top details--perfect details--highlight" data-tier="sp">');
-    expect(html).toContain('<h2 class="details__title" id="details-title">X</h2>');
-    expect(html).toContain('<p class="details__alt">Ex</p>');
+    // Both namings are in the page; CSS shows romaji, or English once the reader picks it.
+    expect(html).toContain('<h2 class="details__title" id="details-title"><span class="t-ro">X</span><span class="t-en">Ex</span></h2>');
+    expect(html).toContain('<p class="details__alt"><span class="t-ro">Ex</span><span class="t-en">X</span></p>');
     expect(html).toContain('tier--perfect');
     expect(html).toContain('<span class="mention">Honorable mention</span>');
     expect(html).toContain('<span>AniList community</span><strong>70</strong>');
