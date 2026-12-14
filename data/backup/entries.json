@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "added": "2026-12-14T15:38:33",
+    "color": null,
+    "community": null,
+    "duration": 24,
+    "genres": [
+      "Drama",
+      "Romance",
+      "Slice of Life",
+      "Supernatural"
+    ],
+    "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx4181-zUKE7BZC62OF.png",
+    "malId": 4181,
+    "status": "Plan to Watch",
+    "studio": "Kyoto Animation",
+    "title": "CLANNAD: After Story",
+    "titleEn": "Clannad: After Story",
+    "total": 24,
+    "type": "TV",
+    "watched": 0,
+    "year": 2008
+  }
+]
