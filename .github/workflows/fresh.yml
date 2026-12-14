@@ -1,0 +1,40 @@
+name: Keep the page current
+
+# The page has my notes and hand-added titles built in, and swaps in the newest ones from the
+# database after it loads. So that the swap is not seen, the site is rebuilt soon after a change
+# in the admin panel: every 15 minutes this compares the live page with the database (three
+# small GETs to my own site) and deploys only if they differ.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      stale: ${{ steps.check.outputs.stale }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Compare the live page with the database
+        id: check
+        run: npx tsx scripts/baked-check.ts
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.stale == 'true'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

@@ -55,6 +55,8 @@ npm run sync -- --offline  # no network at all
 npm run community          # community scores and cover colors (weekly; add -- --force to refresh now)
 ```
 
+Notes and hand-added titles are built into the page and the newest ones are loaded from the database after it paints (a row they change fades into its new values). So that this swap is rarely seen, the workflow "Keep the page current" compares the live page with the database every 15 minutes (`scripts/baked-check.ts`, three GETs to the site) and deploys only when they differ, so a change in the admin panel is built in within about 15–30 minutes.
+
 The daily workflow runs `npm run community` right after the sync. If AniList cannot be reached it keeps the previous file and the run still succeeds.
 
 The sync commits `data/anime.json` only when something changed, and then starts the deploy.
