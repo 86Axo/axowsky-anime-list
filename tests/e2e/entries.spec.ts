@@ -121,7 +121,8 @@ test('the admin panel adds a title found by search, then edits and removes it', 
                 seasonYear: 2009,
                 startDate: { year: 2009 },
                 title: { romaji: 'Fullmetal Alchemist: Brotherhood', english: null },
-                coverImage: { large: FMAB.image },
+                coverImage: { large: FMAB.image, color: '#e4a15d' },
+                averageScore: 90,
                 genres: ['Action', 'Adventure', 'Drama', 'Fantasy'],
                 studios: { nodes: [{ name: 'Bones' }] },
               },
@@ -183,7 +184,8 @@ test('the admin panel adds a title found by search, then edits and removes it', 
     await page.screenshot({ path: 'test-results/admin-add-list.png' });
 
     const stored = (await (await request.get('/api/entries')).json()).entries;
-    expect(stored).toEqual([expect.objectContaining({ malId: 5114, status: 'Watching', watched: 10, total: 64 })]);
+    // AniList's community score and cover color come along, so the Community column has them at once.
+    expect(stored).toEqual([expect.objectContaining({ malId: 5114, status: 'Watching', watched: 10, total: 64, community: 90, color: '#e4a15d' })]);
     expect((await (await request.get('/api/annotations')).json()).annotations['mal:5114'].refinedScore).toBe(83);
 
     // It is also in the Notes tab, marked as added by hand.
@@ -191,6 +193,19 @@ test('the admin panel adds a title found by search, then edits and removes it', 
     await page.locator('#adm-search').fill('brotherhood');
     await expect(page.locator('.adm-row:visible .adm-row__meta')).toContainText('added by hand');
     await expect(page.locator('.adm-row:visible .adm-row__marks .tier__num')).toHaveText('83');
+
+    // Status and episodes can be changed in the notes editor too; for a hand-added title that changes the title itself.
+    await page.locator('.adm-row:visible .adm-row__head').click();
+    const editor = page.locator('.adm-row:visible form');
+    await expect(editor.locator('[name="status"]')).toHaveValue('Watching');
+    await expect(editor.locator('[name="watched"]')).toHaveValue('10');
+    await editor.locator('[name="watched"]').fill('70');
+    await expect(editor.locator('[data-save]')).toBeDisabled();
+    await editor.locator('[name="watched"]').fill('11');
+    await editor.locator('[data-save]').click();
+    await expect(editor.locator('.adm-status')).toHaveText('Saved.');
+    expect((await (await request.get('/api/entries')).json()).entries[0]).toMatchObject({ watched: 11, community: 90 });
+    await page.locator('.adm-row:visible .adm-row__head').click();
 
     // Edit progress, then remove (two clicks).
     await page.locator('.adm-tabs [data-panel="add"]').click();
@@ -207,6 +222,43 @@ test('the admin panel adds a title found by search, then edits and removes it', 
   } finally {
     await request.delete('/api/entries/5114', { headers });
     await request.delete('/api/annotations/mal%3A5114', { headers });
+    await context.close();
+  }
+});
+
+test('the notes editor changes the status and episodes of a title on my list until the list moves on', async ({ browser, request }) => {
+  const headers = await adminHeaders();
+  const data = await (await request.get('/data.json')).json();
+  const target = data.items.find((i: { status: string; total: number | null; watched: number }) => i.status === 'Watching' && i.total !== null && i.watched < i.total);
+  const key = encodeURIComponent(target.key);
+  const context = await browser.newContext({ extraHTTPHeaders: { Cookie: headers.Cookie! }, viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto('/admin/');
+    await page.locator('#adm-search').fill(target.title);
+    const row = page.locator('.adm-row:visible').first();
+    await row.locator('.adm-row__head').click();
+    const editor = row.locator('form');
+    await expect(editor.locator('[name="status"]')).toHaveValue('Watching');
+    await expect(editor.locator('[data-progress-hint]')).toContainText('Your OglądajAnime list says Watching');
+    // Picking Completed fills in every episode.
+    await editor.locator('[name="status"]').selectOption('Completed');
+    await expect(editor.locator('[name="watched"]')).toHaveValue(String(target.total));
+    await editor.locator('[data-save]').click();
+    await expect(editor.locator('.adm-status')).toHaveText('Saved.');
+    await expect(row.locator('.adm-row__meta')).toContainText('Completed');
+    await expect(row.locator('.adm-row__marks')).toContainText('own progress');
+
+    const stored = (await (await request.get('/api/annotations')).json()).annotations[target.key];
+    expect(stored.progress).toEqual({ status: 'Completed', watched: target.total, baseStatus: 'Watching', baseWatched: target.watched });
+
+    // The public page shows it.
+    const pub = await context.newPage();
+    await pub.goto('/?status=completed&q=' + encodeURIComponent(target.title));
+    await expect(pub.locator(`#anime-list .item[data-key="${target.key}"] .item__status`)).toHaveText('Completed');
+    await pub.close();
+  } finally {
+    await request.delete(`/api/annotations/${key}`, { headers });
     await context.close();
   }
 });

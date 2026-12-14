@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { searchAnime, toCandidate } from '../../src/lib/anilist-search';
 import { sanitizeAnnotation } from '../../src/lib/annotations';
-import { entriesFingerprint, entryToItem, mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries } from '../../src/lib/entries';
+import {
+  entriesFingerprint,
+  entryToItem,
+  keepCommunity,
+  mergeEntries,
+  nowLocal,
+  sanitizeEntries,
+  sanitizeEntry,
+  supersededEntries,
+  withCommunity,
+} from '../../src/lib/entries';
 import { annotate, type ListItem } from '../../src/lib/model';
 
 const base = {
@@ -18,6 +28,8 @@ const base = {
   year: 2023,
   studio: 'Madhouse',
   duration: 24,
+  community: 91,
+  color: '#e4a15d',
 };
 
 const listRow = (malId: number | null, title: string): ListItem => ({
@@ -120,7 +132,8 @@ describe('AniList search for the Add anime tab', () => {
     seasonYear: 2023,
     startDate: { year: 2023 },
     title: { romaji: 'Sousou no Frieren', english: "Frieren: Beyond Journey's End" },
-    coverImage: { large: base.image },
+    coverImage: { large: base.image, color: '#E4A15D' },
+    averageScore: 91,
     genres: ['Adventure', 'Drama', 'Fantasy'],
     studios: { nodes: [{ name: 'Madhouse' }] },
   };
@@ -137,6 +150,8 @@ describe('AniList search for the Add anime tab', () => {
       year: 2023,
       studio: 'Madhouse',
       duration: 24,
+      community: 91,
+      color: '#e4a15d',
       airing: 'FINISHED',
     });
   });
@@ -162,5 +177,31 @@ describe('AniList search for the Add anime tab', () => {
     expect(calls).toEqual([{ q: 'frieren' }]);
     const slow = (async () => new Response('', { status: 429 })) as typeof fetch;
     await expect(searchAnime('frieren', slow)).rejects.toThrow(/slow down/);
+  });
+});
+
+describe('community score of hand-added titles', () => {
+  const file = { updated: '2026-12-14', source: 'anilist' as const, scores: { '52991': 93 }, colors: { '52991': '#aabbcc' }, checked: { '52991': true as const } };
+
+  it('shows the score stored when the title was added', () => {
+    const item = entryToItem(sanitizeEntry(base)!);
+    expect(item.community).toEqual({ score: 91, source: 'anilist' });
+    expect(item.coverColor).toBe('#e4a15d');
+    expect(entryToItem(sanitizeEntry({ ...base, community: null, color: null })!).community).toBeNull();
+  });
+
+  it('takes the newer weekly score when the refresh has one, and keeps the stored one otherwise', () => {
+    const [fresh] = withCommunity([sanitizeEntry({ ...base, community: null, color: null })!], file);
+    expect(fresh!.community).toBe(93);
+    expect(fresh!.color).toBe('#aabbcc');
+    const [other] = withCommunity([sanitizeEntry({ ...base, malId: 1 })!], file);
+    expect(other!.community).toBe(91);
+  });
+
+  it('keeps the baked score when the same titles arrive fresh from the database', () => {
+    const baked = withCommunity([sanitizeEntry({ ...base, community: null })!], file);
+    const [fresh] = keepCommunity([sanitizeEntry({ ...base, community: null, watched: 12 })!], baked);
+    expect(fresh!.community).toBe(93);
+    expect(fresh!.watched).toBe(12);
   });
 });

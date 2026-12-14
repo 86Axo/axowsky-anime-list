@@ -3,6 +3,7 @@ import community from '../../data/community.json';
 import dataset from '../../data/anime.json';
 import type { CommunityFile } from '../lib/community';
 import { loadBakedAnnotations, loadBakedEntries } from '../lib/baked-annotations';
+import { withCommunity } from '../lib/entries';
 import { toListItems } from '../lib/model';
 import type { AnimeEntry } from '../lib/types';
 
@@ -15,7 +16,7 @@ export const GET: APIRoute = async () =>
     JSON.stringify({
       items: toListItems(dataset.entries as AnimeEntry[], community as CommunityFile),
       annotations: await loadBakedAnnotations(),
-      entries: await loadBakedEntries(),
+      entries: withCommunity(await loadBakedEntries(), community as CommunityFile),
     }),
     { headers: { 'Content-Type': 'application/json; charset=utf-8' } },
   );

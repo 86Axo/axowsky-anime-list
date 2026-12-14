@@ -1,6 +1,6 @@
-import type { Annotation, AnnotationMap } from './types';
+import { STATUSES, type Annotation, type AnnotationMap, type Progress, type Status } from './types';
 
-export const LIMITS = { review: 2000, tag: 32, tags: 12, favoriteCharacter: 80, quote: 300, quoteBy: 80, key: 200, topOrder: 999, aliases: 6 } as const;
+export const LIMITS = { episodes: 5000, review: 2000, tag: 32, tags: 12, favoriteCharacter: 80, quote: 300, quoteBy: 80, key: 200, topOrder: 999, aliases: 6 } as const;
 
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -54,15 +54,52 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
     highlight: r.highlight === true,
     quote,
     quoteBy: quote ? text(r.quoteBy, LIMITS.quoteBy) : null,
+    progress: sanitizeProgress(r.progress),
     aliases,
   };
   if (typeof r.updatedAt === 'string') out.updatedAt = r.updatedAt;
   return out;
 }
 
+const isStatus = (v: unknown): v is Status => (STATUSES as readonly unknown[]).includes(v);
+const episodes = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= LIMITS.episodes ? v : null;
+
+/** A valid progress change, or null. A "change" that matches its base changes nothing and is dropped. */
+export function sanitizeProgress(raw: unknown): Progress | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const watched = episodes(r.watched);
+  const baseWatched = episodes(r.baseWatched);
+  if (!isStatus(r.status) || !isStatus(r.baseStatus) || watched === null || baseWatched === null) return null;
+  if (r.status === r.baseStatus && watched === baseWatched) return null;
+  return { status: r.status, watched, baseStatus: r.baseStatus, baseWatched };
+}
+
+/**
+ * The status and episodes to show: my change from the admin panel while my OglądajAnime list
+ * still says what it said when I made it, else the list's own values.
+ */
+export function applyProgress(
+  item: { status: Status; watched: number; total: number | null },
+  progress: Progress | null | undefined,
+): { status: Status; watched: number } {
+  if (!progress || progress.baseStatus !== item.status || progress.baseWatched !== item.watched) {
+    return { status: item.status, watched: item.watched };
+  }
+  return { status: progress.status, watched: item.total !== null ? Math.min(progress.watched, item.total) : progress.watched };
+}
+
 /** Nothing worth keeping. Aliases alone are bookkeeping, not content. */
 export const isEmptyAnnotation = (a: Annotation): boolean =>
-  a.refinedScore === null && a.review === null && a.tags.length === 0 && a.favoriteCharacter === null && a.topOrder === null && !a.highlight && a.quote === null;
+  a.refinedScore === null &&
+  a.review === null &&
+  a.tags.length === 0 &&
+  a.favoriteCharacter === null &&
+  a.topOrder === null &&
+  !a.highlight &&
+  a.quote === null &&
+  a.progress === null;
 
 export function sanitizeAnnotationMap(raw: unknown): AnnotationMap {
   const out: AnnotationMap = {};
@@ -82,7 +119,7 @@ export function annotationsFingerprint(map: AnnotationMap): string {
       .sort()
       .map((k) => {
         const a = map[k]!;
-        return [k, a.refinedScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.quote, a.quoteBy, a.aliases];
+        return [k, a.refinedScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
       }),
   );
 }

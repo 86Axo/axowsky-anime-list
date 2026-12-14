@@ -1,5 +1,5 @@
 import { annotationsFingerprint, sanitizeAnnotationMap } from '../lib/annotations';
-import { entriesFingerprint, mergeEntries, sanitizeEntries, type ManualEntry } from '../lib/entries';
+import { entriesFingerprint, keepCommunity, mergeEntries, sanitizeEntries, type ManualEntry } from '../lib/entries';
 import {
   activityByMonth,
   annotate,
@@ -62,6 +62,8 @@ const data = (await (await fetch('/data.json')).json()) as { items: ListItem[]; 
 let annotations = data.annotations;
 // Titles I added by hand in the admin panel join my OglądajAnime list here.
 let entries: ManualEntry[] = sanitizeEntries(data.entries);
+// The baked copy carries the weekly community scores; fresh entries from the database keep them.
+const bakedEntries = entries;
 let items: ViewItem[] = annotate(mergeEntries(data.items, entries), annotations);
 
 const state: ListState = parseState(new URLSearchParams(location.search));
@@ -365,7 +367,11 @@ document.addEventListener('click', (e) => {
   const item = items.find((i) => i.key === btn.dataset.open);
   if (!item) return;
   const open = () => {
-    if (flyFrom) flyFrom.style.viewTransitionName = '';
+    if (flyFrom) {
+      // While the panel is open the cover is "in" it: its place in the page stays empty.
+      flyFrom.style.viewTransitionName = '';
+      flyFrom.style.visibility = 'hidden';
+    }
     dialogBody.innerHTML = renderDetails(item);
     const to = dialogCover();
     if (to && flyFrom) to.style.viewTransitionName = FLY;
@@ -389,6 +395,7 @@ function closeDetails(): void {
   const transition = document.startViewTransition!(() => {
     to!.style.viewTransitionName = '';
     back.style.viewTransitionName = FLY;
+    back.style.visibility = '';
     dialog.close();
   });
   void transition.finished.finally(() => (back.style.viewTransitionName = ''));
@@ -404,6 +411,7 @@ dialog.addEventListener('cancel', (e) => {
 });
 dialog.addEventListener('close', () => {
   dialogBody.innerHTML = '';
+  if (flyFrom) flyFrom.style.visibility = '';
   flyFrom = null;
 });
 
@@ -486,7 +494,7 @@ async function refresh(): Promise<void> {
       }
     }
     if (freshEntries !== undefined) {
-      const next = sanitizeEntries(freshEntries);
+      const next = keepCommunity(sanitizeEntries(freshEntries), bakedEntries);
       if (entriesFingerprint(next) !== entriesFingerprint(entries)) {
         entries = next;
         changed = true;

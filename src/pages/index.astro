@@ -9,7 +9,7 @@ import { SITE } from '../config/site';
 import Layout from '../layouts/Layout.astro';
 import { loadBakedAnnotations, loadBakedEntries } from '../lib/baked-annotations';
 import { COMMUNITY_NAME, type CommunityFile } from '../lib/community';
-import { mergeEntries } from '../lib/entries';
+import { mergeEntries, withCommunity } from '../lib/entries';
 import {
   activityByMonth,
   annotate,
@@ -42,7 +42,10 @@ import {
 import { ANIME_TYPES, STATUSES, type AnimeEntry } from '../lib/types';
 
 // My OglądajAnime list, plus the titles I added by hand in the admin panel.
-const listItems = mergeEntries(toListItems(dataset.entries as AnimeEntry[], community as CommunityFile), await loadBakedEntries());
+const listItems = mergeEntries(
+  toListItems(dataset.entries as AnimeEntry[], community as CommunityFile),
+  withCommunity(await loadBakedEntries(), community as CommunityFile),
+);
 const annotations = await loadBakedAnnotations();
 const items = annotate(listItems, annotations);
 

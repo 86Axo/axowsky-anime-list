@@ -1,11 +1,20 @@
 import { finalScore } from '../config/rating';
-import { aliasesFor, findAnnotation, isEmptyAnnotation, LIMITS, sanitizeAnnotation, sanitizeAnnotationMap } from '../lib/annotations';
+import {
+  aliasesFor,
+  applyProgress,
+  findAnnotation,
+  isEmptyAnnotation,
+  LIMITS,
+  sanitizeAnnotation,
+  sanitizeAnnotationMap,
+  sanitizeProgress,
+} from '../lib/annotations';
 import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
 import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries, type ManualEntry } from '../lib/entries';
 import { annotate, rankRated, type ListItem, type ViewItem } from '../lib/model';
 import { mentionChip, tierBadge } from '../lib/render';
-import { STATUSES, type Annotation, type AnnotationMap } from '../lib/types';
+import { STATUSES, type Annotation, type AnnotationMap, type Status } from '../lib/types';
 import { initThemeToggle } from './theme';
 
 initThemeToggle();
@@ -69,6 +78,17 @@ const canSave = me?.authenticated === true;
 /** The key a title's notes are stored under now (main key, OA key, or an older MAL key via alias). */
 const storedKey = (item: ListItem): string | null => findAnnotation(item, annotations)?.key ?? null;
 const current = (item: ListItem): Annotation => findAnnotation(item, annotations)?.annotation ?? EMPTY;
+/**
+ * The status and episodes the page shows: a hand-added title's own, or for a title on my
+ * OglądajAnime list, my change from this panel while the list has not moved on since.
+ */
+const shownProgress = (item: ListItem): { status: Status; watched: number } =>
+  item.manual ? { status: item.status, watched: item.watched } : applyProgress(item, current(item).progress);
+/** A change from this panel that is in effect (not overtaken by a newer list). */
+const progressInEffect = (item: ListItem): boolean => {
+  const p = shownProgress(item);
+  return !item.manual && (p.status !== item.status || p.watched !== item.watched);
+};
 
 /** Save one annotation. Returns what the server stored, or throws with a readable message. */
 async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotation> {
@@ -134,9 +154,20 @@ const template = $<HTMLTemplateElement>('adm-editor');
 
 /** Notes worth showing on a row: everything except a bare Top 10 position. */
 const hasNotes = (a: Annotation): boolean =>
-  a.refinedScore !== null || a.review !== null || a.tags.length > 0 || a.favoriteCharacter !== null || a.highlight || a.quote !== null;
+  a.refinedScore !== null ||
+  a.review !== null ||
+  a.tags.length > 0 ||
+  a.favoriteCharacter !== null ||
+  a.highlight ||
+  a.quote !== null ||
+  a.progress !== null;
 
 const rows = new Map<string, HTMLLIElement>();
+/** The list item each row (and its editor) was built for; hand-added ones are updated in place. */
+const rowItems = new Map<string, ListItem>();
+
+const metaLine = (item: ListItem): string =>
+  [shownProgress(item).status, item.type, item.year, item.manual ? 'added by hand' : null].filter(Boolean).join(' · ');
 
 function updateHead(item: ListItem): void {
   const row = rows.get(item.key)!;
@@ -153,6 +184,8 @@ function updateHead(item: ListItem): void {
   if (a.tags.length) add(`${a.tags.length} tag${a.tags.length > 1 ? 's' : ''}`);
   if (a.quote) add('quote');
   if (a.review) add('review');
+  if (progressInEffect(item)) add('own progress');
+  row.querySelector('.adm-row__meta')!.textContent = metaLine(item);
 }
 
 /** Every tag in use, most used first: offered as one-click suggestions. */
@@ -179,6 +212,13 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const quote = q<HTMLTextAreaElement>('[name="quote"]');
   const quoteBy = q<HTMLInputElement>('[name="quoteBy"]');
   const counter = q<HTMLElement>('[data-count]');
+  const statusSelect = q<HTMLSelectElement>('[name="status"]');
+  const watchedInput = q<HTMLInputElement>('[name="watched"]');
+  const progressHint = q<HTMLElement>('[data-progress-hint]');
+  for (const s of STATUSES) statusSelect.append(new Option(s, s));
+  const total = item.total;
+  q<HTMLElement>('[data-of]').textContent = total ? `of ${total} episodes` : 'episodes (total not known yet)';
+  if (total) watchedInput.max = String(total);
   const saveBtn = q<HTMLButtonElement>('[data-save]');
   const discardBtn = q<HTMLButtonElement>('[data-discard]');
   const clearBtn = q<HTMLButtonElement>('[data-clear]');
@@ -218,14 +258,31 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       quote: quote.value,
       quoteBy: quoteBy.value,
       topOrder: current(item).topOrder,
+      // A title on my OglądajAnime list keeps my change as a note, next to what the list said.
+      progress: item.manual
+        ? null
+        : sanitizeProgress({ ...readProgress(), baseStatus: item.status, baseWatched: item.watched }),
     });
   };
   const scoreInvalid = (): boolean => score.value.trim() !== '' && read().refinedScore === null;
+  /** Status and episodes as typed; null when the number is not valid. */
+  const readProgress = (): { status: Status; watched: number } | null => {
+    const n = Number(watchedInput.value);
+    if (watchedInput.value.trim() === '' || !Number.isInteger(n) || n < 0 || (total !== null && n > total)) return null;
+    return { status: statusSelect.value as Status, watched: n };
+  };
+  const progressInvalid = (): boolean => readProgress() === null;
+  const progressDirty = (): boolean => {
+    const p = readProgress();
+    const shown = shownProgress(item);
+    return p === null || p.status !== shown.status || p.watched !== shown.watched;
+  };
   const dirty = (): boolean => {
     const a = current(item);
     const n = read();
     return (
       scoreInvalid() ||
+      progressDirty() ||
       n.refinedScore !== a.refinedScore ||
       n.review !== a.review ||
       n.favoriteCharacter !== a.favoriteCharacter ||
@@ -323,10 +380,18 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     renderCast();
 
     const isDirty = dirty();
-    saveBtn.disabled = !canSave || !isDirty;
+    saveBtn.disabled = !canSave || !isDirty || progressInvalid();
     discardBtn.disabled = !isDirty;
     clearBtn.disabled = !canSave || storedKey(item) === null;
+    progressHint.textContent = item.manual
+      ? 'Added by hand, so this changes the title itself.'
+      : `Your OglądajAnime list says ${item.status}, ${item.watched}${total ? ` of ${total}` : ''} episodes. ` +
+        (progressInEffect(item)
+          ? 'The page shows your change until your list there says something new for this title.'
+          : 'A change here shows on the page until your list there says something new for this title.');
     if (scoreInvalid()) setStatus(status, 'The score must be a whole number from 1 to 100.', 'error');
+    else if (progressInvalid())
+      setStatus(status, total ? `Episodes watched must be a whole number from 0 to ${total}.` : 'Episodes watched must be 0 or more.', 'error');
     else if (isDirty) setStatus(status, 'Unsaved changes', 'dirty');
     else if (status.dataset.kind !== 'ok') setStatus(status, '');
     row.toggleAttribute('data-dirty', isDirty);
@@ -334,6 +399,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
 
   function fill(): void {
     const a = current(item);
+    const shown = shownProgress(item);
+    statusSelect.value = shown.status;
+    watchedInput.value = String(shown.watched);
     score.value = a.refinedScore !== null ? String(a.refinedScore) : '';
     score.placeholder = base !== null ? String(base) : '–';
     character.value = a.favoriteCharacter ?? '';
@@ -348,10 +416,16 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     refresh();
   }
 
-  async function save(next: Annotation, done: string): Promise<void> {
+  async function save(next: Annotation, done: string, progress = readProgress()): Promise<void> {
     setStatus(status, 'Saving…');
     saveBtn.disabled = true;
     try {
+      // A hand-added title stores its status and episodes in the title itself.
+      const entry = item.manual ? entries.find((x) => x.malId === item.malId) : undefined;
+      if (entry && progress && (progress.status !== entry.status || progress.watched !== entry.watched)) {
+        const savedEntry = await putEntry({ ...entry, ...progress });
+        setEntries(entries.map((x) => (x.malId === savedEntry.malId ? savedEntry : x)));
+      }
       const saved = await putAnnotation(item, next);
       fill();
       updateHead(item);
@@ -377,6 +451,17 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     refresh();
   });
   highlightBox.addEventListener('change', () => {
+    delete status.dataset.kind;
+    refresh();
+  });
+  statusSelect.addEventListener('change', () => {
+    // Sensible progress for the status just picked; it can still be changed by hand.
+    if (statusSelect.value === 'Completed' && total) watchedInput.value = String(total);
+    if (statusSelect.value === 'Plan to Watch') watchedInput.value = '0';
+    delete status.dataset.kind;
+    refresh();
+  });
+  watchedInput.addEventListener('input', () => {
     delete status.dataset.kind;
     refresh();
   });
@@ -407,7 +492,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (scoreInvalid()) return refresh();
+    if (scoreInvalid() || progressInvalid()) return refresh();
     commitTagInput();
     void save(read(), 'Saved.');
   });
@@ -428,7 +513,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     armed = undefined;
     clearBtn.textContent = 'Remove all notes';
     // The Top 10 position is not a note; it stays.
-    void save(sanitizeAnnotation({ topOrder: current(item).topOrder }), 'Removed.');
+    void save(sanitizeAnnotation({ topOrder: current(item).topOrder }), 'Removed.', null);
   });
 
   fill();
@@ -469,7 +554,7 @@ function buildRow(item: ListItem): HTMLLIElement {
 
   const text = el('span');
   text.append(el('span', 'adm-row__title', item.title));
-  text.append(el('span', 'adm-row__meta', [item.status, item.type, item.year, item.manual ? 'added by hand' : null].filter(Boolean).join(' · ')));
+  text.append(el('span', 'adm-row__meta', metaLine(item)));
   head.append(thumb, text, el('span', 'adm-row__marks'), el('span', 'adm-row__chevron'));
   li.append(head);
 
@@ -505,7 +590,9 @@ function applyFilter(): void {
     // A row with unsaved changes stays visible whatever the filters say.
     const show =
       row.hasAttribute('data-dirty') ||
-      (tokens.every((t) => hay.includes(t)) && (!status || item.status === status) && (!onlyAnnotated.checked || hasNotes(current(item))));
+      (tokens.every((t) => hay.includes(t)) &&
+        (!status || shownProgress(item).status === status) &&
+        (!onlyAnnotated.checked || hasNotes(current(item))));
     row.hidden = !show;
     if (show) visible++;
     list.append(row); // re-appending moves the row into the sorted position
@@ -519,6 +606,7 @@ function applyFilter(): void {
 for (const item of items) {
   const row = buildRow(item);
   rows.set(item.key, row);
+  rowItems.set(item.key, item);
   updateHead(item);
 }
 search.addEventListener('input', applyFilter);
@@ -942,19 +1030,24 @@ function renderAddList(): void {
 /** Take a new set of hand-added titles: rebuild the merged list and every view that shows it. */
 function setEntries(next: ManualEntry[]): void {
   entries = next;
-  items = mergeEntries(baseItems, entries);
+  // A row that is already there keeps its item object (its open editor holds it): the new
+  // status and progress are copied into it.
+  items = mergeEntries(baseItems, entries).map((i) => {
+    const kept = rowItems.get(i.key);
+    return kept ? Object.assign(kept, i) : i;
+  });
   byKey = new Map(items.map((i) => [i.key, i]));
   for (const [key, row] of rows) {
-    const item = byKey.get(key);
-    // Hand-added rows are rebuilt so they show the new status and progress.
-    if (!item || item.manual) {
-      row.remove();
-      rows.delete(key);
-    }
+    if (byKey.has(key)) continue;
+    row.remove();
+    rows.delete(key);
+    rowItems.delete(key);
   }
   for (const item of items) {
-    if (rows.has(item.key)) continue;
-    rows.set(item.key, buildRow(item));
+    if (!rows.has(item.key)) {
+      rows.set(item.key, buildRow(item));
+      rowItems.set(item.key, item);
+    }
     updateHead(item);
   }
   applyFilter();

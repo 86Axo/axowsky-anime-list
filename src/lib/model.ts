@@ -1,5 +1,5 @@
 import { finalScore, tierFor, TIERS } from '../config/rating';
-import { findAnnotation, indexAnnotations } from './annotations';
+import { applyProgress, findAnnotation, indexAnnotations } from './annotations';
 import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
 
@@ -93,6 +93,8 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
     const final = finalScore(item.score, a?.refinedScore);
     return {
       ...item,
+      // Status and episodes changed in the admin panel, while my list has not moved on since.
+      ...(item.manual ? {} : applyProgress(item, a?.progress)),
       final,
       tierId: tierFor(final)?.id ?? null,
       tags: a?.tags ?? [],

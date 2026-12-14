@@ -3,11 +3,13 @@ import { newSessionPayload, readCookie, signSession, verifySession } from '../..
 import { lookupCharacterImage, pickCharacter, type CharacterInfo } from '../../src/lib/characters';
 import {
   annotationsFingerprint,
+  applyProgress,
   isEmptyAnnotation,
   isValidKey,
   LIMITS,
   sanitizeAnnotation,
   sanitizeAnnotationMap,
+  sanitizeProgress,
 } from '../../src/lib/annotations';
 import { activityByMonth, annotate, computeStats, inProgress, tierCounts, topRated, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE, parseState, stateToQuery } from '../../src/lib/query';
@@ -45,7 +47,7 @@ describe('sanitizeAnnotation', () => {
       topOrder: null,
       highlight: false,
       quote: null,
-      quoteBy: null,
+      quoteBy: null, progress: null,
       aliases: [],
     });
   });
@@ -125,7 +127,7 @@ describe('model', () => {
   ];
 
   it('applies refined scores by key and by the OA fallback key', () => {
-    const view = annotate(items, { 'oa:a': { refinedScore: 96, review: null, tags: ['x'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] }, 'oa:f': { refinedScore: 55, review: 'ok', tags: [], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] } });
+    const view = annotate(items, { 'oa:a': { refinedScore: 96, review: null, tags: ['x'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] }, 'oa:f': { refinedScore: 55, review: 'ok', tags: [], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] } });
     expect(view.find((i) => i.title === 'A')).toMatchObject({ final: 96, tierId: 'sp', tags: ['x'] });
     expect(view.find((i) => i.title === 'B')).toMatchObject({ final: 100, tierId: 'sp' });
     expect(view.find((i) => i.title === 'F')).toMatchObject({ final: 55, tierId: 'dp', review: 'ok' });
@@ -147,7 +149,7 @@ describe('model', () => {
       topOrder,
       highlight: false,
       quote: null,
-      quoteBy: null,
+      quoteBy: null, progress: null,
       aliases: [],
     });
     // A and B both score 100; by date B comes first. Placing A first by hand flips them.
@@ -247,7 +249,7 @@ describe('list state', () => {
 describe('render', () => {
   it('escapes data in HTML', () => {
     expect(esc(`<img src=x onerror="alert('x')">&`)).toBe('&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;&amp;');
-    const html = renderItem(annotate([item('<b>Evil</b>')], { 'oa:<b>evil</b>': { refinedScore: null, review: '<script>x</script>', tags: ['<i>'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] } })[0]!);
+    const html = renderItem(annotate([item('<b>Evil</b>')], { 'oa:<b>evil</b>': { refinedScore: null, review: '<script>x</script>', tags: ['<i>'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] } })[0]!);
     expect(html).not.toContain('<b>Evil</b>');
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;b&gt;Evil&lt;/b&gt;');
@@ -370,8 +372,8 @@ describe('favorite character picture', () => {
 
   it('only accepts https pictures from the allowed image hosts, and only next to a name', () => {
     const img = 'https://s4.anilist.co/file/anilistcdn/character/medium/lena.png';
-    expect(sanitizeAnnotation({ favoriteCharacter: 'Lena', favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] }).favoriteCharacterImage).toBe(img);
-    expect(sanitizeAnnotation({ favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] }).favoriteCharacterImage).toBeNull();
+    expect(sanitizeAnnotation({ favoriteCharacter: 'Lena', favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] }).favoriteCharacterImage).toBe(img);
+    expect(sanitizeAnnotation({ favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] }).favoriteCharacterImage).toBeNull();
     for (const bad of ['http://s4.anilist.co/x.png', 'https://evil.example/x.png', 'javascript:alert(1)', 'not a url', 42]) {
       expect(sanitizeAnnotation({ favoriteCharacter: 'Lena', favoriteCharacterImage: bad }).favoriteCharacterImage).toBeNull();
     }
@@ -380,7 +382,7 @@ describe('favorite character picture', () => {
   it('shows the favorite character with its picture without any click, and keeps the review expandable', () => {
     const img = 'https://s4.anilist.co/file/anilistcdn/character/medium/lena.png';
     const withPicture = annotate([item('X')], {
-      'oa:x': { refinedScore: null, review: 'Long thoughts.', tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] },
+      'oa:x': { refinedScore: null, review: 'Long thoughts.', tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
     })[0]!;
     const html = renderItem(withPicture);
     expect(html).toContain(`<img class="fav__avatar" src="${img}" width="28" height="28" alt="" loading="lazy"`);
@@ -390,7 +392,7 @@ describe('favorite character picture', () => {
     expect(details).toContain('Long thoughts.');
     expect(details).not.toContain('Lena');
     const withoutPicture = annotate([item('X')], {
-      'oa:x': { refinedScore: null, review: null, tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, aliases: [] },
+      'oa:x': { refinedScore: null, review: null, tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
     })[0]!;
     expect(renderItem(withoutPicture)).not.toContain('fav__avatar');
     expect(renderItem(withoutPicture)).not.toContain('<details');
@@ -416,5 +418,40 @@ describe('favorite quote', () => {
   it('a quote alone is worth keeping', () => {
     expect(isEmptyAnnotation(sanitizeAnnotation({ quote: 'A line' }))).toBe(false);
     expect(isEmptyAnnotation(sanitizeAnnotation({ quote: '   ' }))).toBe(true);
+  });
+});
+
+describe('status and progress set in the admin panel', () => {
+  const p = { status: 'Completed', watched: 12, baseStatus: 'Watching', baseWatched: 5 };
+  const row = { status: 'Watching' as const, watched: 5, total: 12 };
+
+  it('keeps a valid change and drops one that changes nothing or is malformed', () => {
+    expect(sanitizeProgress(p)).toEqual(p);
+    expect(sanitizeProgress({ ...p, status: 'Watching', watched: 5 })).toBeNull();
+    expect(sanitizeProgress({ ...p, status: 'Finished' })).toBeNull();
+    expect(sanitizeProgress({ ...p, watched: -1 })).toBeNull();
+    expect(sanitizeProgress({ ...p, watched: 2.5 })).toBeNull();
+    expect(sanitizeProgress('Completed')).toBeNull();
+    expect(sanitizeAnnotation({ progress: p }).progress).toEqual(p);
+    // A change of progress alone is worth keeping.
+    expect(isEmptyAnnotation(sanitizeAnnotation({ progress: p }))).toBe(false);
+  });
+
+  it('applies while the list still says what it said, and gives way once the list moves on', () => {
+    expect(applyProgress(row, sanitizeProgress(p))).toEqual({ status: 'Completed', watched: 12 });
+    expect(applyProgress({ ...row, watched: 7 }, sanitizeProgress(p))).toEqual({ status: 'Watching', watched: 7 });
+    expect(applyProgress({ ...row, status: 'On Hold' }, sanitizeProgress(p))).toEqual({ status: 'On Hold', watched: 5 });
+    expect(applyProgress(row, null)).toEqual({ status: 'Watching', watched: 5 });
+    // Never more episodes than the title has.
+    expect(applyProgress({ ...row, total: 10 }, sanitizeProgress(p))).toEqual({ status: 'Completed', watched: 10 });
+  });
+
+  it('changes what the page shows for the title', () => {
+    const [view] = annotate(
+      [{ key: 'mal:1', altKey: 'oa:x', title: 'X', titleEn: null, malId: 1, image: null, status: 'Watching', score: 8, watched: 5, total: 12, type: 'TV', added: null, genres: [], year: null, malScore: null, studio: null, duration: 24 }],
+      { 'mal:1': sanitizeAnnotation({ progress: p }) },
+    );
+    expect(view!.status).toBe('Completed');
+    expect(view!.watched).toBe(12);
   });
 });

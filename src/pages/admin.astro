@@ -141,6 +141,16 @@ import { STATUSES } from '../lib/types';
       </fieldset>
 
       <fieldset class="adm-block">
+        <legend>Status and progress</legend>
+        <div class="adm-progress">
+          <select class="select" name="status" aria-label="Status"></select>
+          <input class="input adm-progress__num" name="watched" type="number" min="0" step="1" inputmode="numeric" aria-label="Episodes watched" />
+          <span class="adm-progress__of" data-of></span>
+        </div>
+        <p class="adm-hint" data-progress-hint></p>
+      </fieldset>
+
+      <fieldset class="adm-block">
         <legend>Favorite character</legend>
         <div class="adm-char">
           <img class="fav__avatar adm-char__avatar" data-avatar width="40" height="40" alt="" hidden />
@@ -347,6 +357,22 @@ import { STATUSES } from '../lib/types';
   }
   .adm-hint--end {
     text-align: end;
+  }
+  .adm-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .adm-progress .select {
+    min-inline-size: 10rem;
+  }
+  .adm-progress__num {
+    inline-size: 5.5rem;
+  }
+  .adm-progress__of {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
   }
   .adm-score {
     display: grid;

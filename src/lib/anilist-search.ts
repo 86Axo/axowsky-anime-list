@@ -13,7 +13,8 @@ const QUERY = `query ($q: String) {
       idMal format episodes duration status seasonYear
       startDate { year }
       title { romaji english }
-      coverImage { large }
+      coverImage { large color }
+      averageScore
       genres
       studios(isMain: true) { nodes { name } }
     }
@@ -29,7 +30,8 @@ interface Media {
   seasonYear: number | null;
   startDate: { year: number | null } | null;
   title: { romaji: string | null; english: string | null };
-  coverImage: { large: string | null } | null;
+  coverImage: { large: string | null; color: string | null } | null;
+  averageScore: number | null;
   genres: string[] | null;
   studios: { nodes: { name: string }[] } | null;
 }
@@ -62,6 +64,8 @@ export function toCandidate(m: Media): Candidate | null {
     year: m.seasonYear ?? m.startDate?.year ?? null,
     studio: m.studios?.nodes[0]?.name ?? null,
     duration: m.duration,
+    community: m.averageScore,
+    color: m.coverImage?.color ?? null,
   });
   if (!entry) return null; // no MAL id or no title: cannot be linked or keyed
   const { status: _s, watched: _w, added: _a, ...rest } = entry;

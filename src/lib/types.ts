@@ -80,6 +80,8 @@ export interface Annotation {
   quote: string | null;
   /** Who says the quote (optional; only kept next to a quote). */
   quoteBy: string | null;
+  /** Status and episodes changed in the admin panel, for a title on my OglądajAnime list. */
+  progress: Progress | null;
   /**
    * The title's other keys (its `oa:<slug>`). They let the notes find their title again
    * if a later sync matches it to a different MAL entry.
@@ -88,3 +90,15 @@ export interface Annotation {
   updatedAt?: string;
 }
 export type AnnotationMap = Record<string, Annotation>;
+
+/**
+ * My own status and progress for a title, set in the admin panel. `baseStatus` / `baseWatched`
+ * are what my OglądajAnime list said at that moment: once the list says something else (I
+ * updated it there), the list is newer and wins again.
+ */
+export interface Progress {
+  status: Status;
+  watched: number;
+  baseStatus: Status;
+  baseWatched: number;
+}

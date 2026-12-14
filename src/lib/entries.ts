@@ -7,6 +7,7 @@
  * because both are keyed by the same MAL id.
  */
 import { imageUrl } from './annotations';
+import { coverColor, type CommunityFile } from './community';
 import type { ListItem } from './model';
 import { ANIME_TYPES, STATUSES, type AnimeType, type Status } from './types';
 
@@ -28,6 +29,10 @@ export interface ManualEntry {
   studio: string | null;
   /** Minutes per episode. */
   duration: number | null;
+  /** AniList's community score (1–100), from when it was added or the weekly refresh. */
+  community: number | null;
+  /** Main color of the cover (#rrggbb), from AniList. */
+  color: string | null;
 }
 
 export const ENTRY_LIMITS = { title: 200, studio: 80, genre: 32, genres: 12, episodes: 5000, duration: 600 } as const;
@@ -71,7 +76,38 @@ export function sanitizeEntry(raw: unknown): ManualEntry | null {
     year: int(r.year, 1900, 2100),
     studio: text(r.studio, ENTRY_LIMITS.studio),
     duration,
+    community: int(r.community, 1, 100),
+    color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color.toLowerCase() : null,
   };
+}
+
+/**
+ * Community score and cover color from the weekly AniList refresh (`data/community.json`),
+ * which is newer than what was stored when the title was added. Kept as stored where the file
+ * has nothing.
+ */
+export function withCommunity(entries: ManualEntry[], file: CommunityFile | null | undefined): ManualEntry[] {
+  if (!file) return entries;
+  return entries.map((e) => {
+    const s = file.scores[String(e.malId)];
+    return {
+      ...e,
+      community: typeof s === 'number' && s > 0 ? Math.round(s) : e.community,
+      color: coverColor(e.malId, file) ?? e.color,
+    };
+  });
+}
+
+/**
+ * Fill in what fresh entries (straight from the database) lack from the same titles in an
+ * earlier, enriched copy (the one baked into the page).
+ */
+export function keepCommunity(fresh: ManualEntry[], known: ManualEntry[]): ManualEntry[] {
+  const byId = new Map(known.map((e) => [e.malId, e]));
+  return fresh.map((e) => {
+    const k = byId.get(e.malId);
+    return k ? { ...e, community: k.community ?? e.community, color: k.color ?? e.color } : e;
+  });
 }
 
 /** A list of entries from untrusted input: invalid ones dropped, one per MAL id. */
@@ -110,6 +146,8 @@ export function entryToItem(e: ManualEntry): ListItem {
     studio: e.studio,
     duration: e.duration,
     manual: true,
+    community: e.community !== null ? { score: e.community, source: 'anilist' } : null,
+    coverColor: e.color,
   };
 }
 

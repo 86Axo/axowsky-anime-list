@@ -377,3 +377,18 @@ test('nothing waits to animate when the system asks for reduced motion', async (
   const anime = (await page.locator('#stats .stat__value').first().innerText()).trim();
   expect(anime).not.toBe('0');
 });
+
+test('while the details are open, the cover is gone from its row (it is in the panel), and back after', async ({ page }) => {
+  await ready(page);
+  const row = page.locator('#anime-list .item').first();
+  const cover = row.locator('.item__cover');
+  const box = (await row.boundingBox())!;
+  await row.click({ position: { x: box.width * 0.6, y: box.height - 6 } });
+  await expect(page.locator('#details')).toBeVisible();
+  // Only where the flight runs (view transitions, motion allowed) is the row's cover hidden.
+  const flies = await page.evaluate(() => Boolean(document.startViewTransition) && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (flies) expect(await cover.evaluate((el) => getComputedStyle(el).visibility)).toBe('hidden');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#details')).toBeHidden();
+  await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
+});
