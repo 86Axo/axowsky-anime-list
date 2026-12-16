@@ -156,17 +156,34 @@ html[data-titles='en'] .t-ro {
 html[data-titles='en'] .t-en {
   display: inline;
 }
+/* Titles: JP | EN, two halves of one pill; the one in use is filled. */
 .titles-toggle {
-  inline-size: auto;
-  padding-inline: 0.625rem;
-  white-space: nowrap;
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.titles-toggle__opt {
+  min-inline-size: 2rem;
+  block-size: calc(2.25rem - 6px);
+  padding-inline: 0.5rem;
+  background: none;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  color: var(--text-2);
+  font: inherit;
   font-size: 0.6875rem;
   font-weight: 650;
   letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
-.titles-toggle[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: color-mix(in oklch, var(--accent) 14%, transparent);
+.titles-toggle__opt:hover {
+  color: var(--text);
+}
+.titles-toggle__opt[aria-pressed='true'] {
+  background: color-mix(in oklch, var(--accent) 16%, transparent);
   color: var(--accent);
 }
 .icon-btn[aria-pressed='true'] {
@@ -357,6 +374,8 @@ html[data-titles='en'] .t-en {
 /* ── Sections ─────────────────────────────────────────────────────────────── */
 .section {
   padding-block-start: var(--section);
+  /* A jump from the menu lands on the section's title, just under the header, not on the space above it. */
+  scroll-margin-top: calc(-1 * var(--section));
 }
 .section__head {
   display: flex;
@@ -413,6 +432,25 @@ html[data-titles='en'] .t-en {
   color: var(--text-3);
   font-size: 1.25em;
   font-weight: 600;
+}
+/* A character picture that failed to load: the first letter on the title's cover color. */
+:is(.char__img, .fav__avatar, .details__fav-img).portrait--empty {
+  display: inline-grid;
+  place-items: center;
+  background: var(--cover-tint, color-mix(in oklch, var(--accent) 55%, var(--surface-2)));
+  color: #fff;
+  font-weight: 650;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+.char__img.portrait--empty {
+  font-size: 2rem;
+}
+.fav__avatar.portrait--empty {
+  font-size: 0.75rem;
+}
+.details__fav-img.portrait--empty {
+  font-size: 1.375rem;
 }
 /* A cover that failed to load, in its own main color: the letter goes light on it. */
 .cover--empty[style*='background'] {
@@ -733,6 +771,12 @@ html[data-titles='en'] .t-en {
 .top-item:not(.top-item--podium):nth-child(-n + 6) {
   margin-block-start: 1.5rem;
 }
+/* Place 10, alone on the last line, sits in the middle under place 1. */
+@media (min-width: 52.01rem) {
+  .top > .top-item:nth-child(10):last-child {
+    grid-column: 2;
+  }
+}
 
 @media (max-width: 52rem) {
   /* No room for a podium side by side: the three become large rows, largest first. */
@@ -816,6 +860,10 @@ html[data-titles='en'] .t-en {
   padding: 0.25rem;
   margin: -0.25rem;
   scrollbar-width: none;
+}
+/* More tabs hidden to the right: the row fades out there, so it reads as one to scroll. */
+.tabs[data-more] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
 }
 .tab {
   display: inline-flex;
@@ -1098,8 +1146,8 @@ html[data-titles='en'] .t-en {
     border-block-start: 1px solid var(--border-strong);
   }
   .list[data-view='list'] .item {
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
-    grid-template-areas: 'cover body body' 'cover score progress';
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto auto;
+    grid-template-areas: 'cover body body body' 'cover score status progress';
     gap: 0.375rem 0.75rem;
     align-items: start;
   }
@@ -1107,8 +1155,26 @@ html[data-titles='en'] .t-en {
   .list[data-view='list'] .item__body { grid-area: body; }
   .list[data-view='list'] .item__score { grid-area: score; }
   .list[data-view='list'] .item__progress { grid-area: progress; align-self: center; }
+  /* The status shrinks to its colored dot beside the episode count; the name stays for screen readers. */
   .list[data-view='list'] .item__status {
-    display: none;
+    grid-area: status;
+    align-self: center;
+    margin-inline-end: -0.375rem;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .list[data-view='list'] .item__status .dot {
+    inline-size: 0.5625rem;
+    block-size: 0.5625rem;
+  }
+  .list[data-view='list'] .item__status .st__label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .list[data-view='list'] .item__meta {
     white-space: normal;
@@ -2170,9 +2236,20 @@ html[data-titles='en'] .t-en {
 /* ── Best by genre ── */
 .genres-best {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  /* Four, two or one to a row: the eight cards always fill their rows. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
   list-style: none;
+}
+@media (max-width: 70rem) {
+  .genres-best {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 36rem) {
+  .genres-best {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .gbest {
   padding: 1rem 1.125rem 0.5rem;
@@ -2349,7 +2426,9 @@ html[data-titles='en'] .t-en {
   gap: 1.75rem 1rem;
   list-style: none;
 }
-.chars:not([data-expanded='true']) > .char:nth-child(n + 19) {
+/* Before the script fits them to whole rows (data-fit), the first 18. */
+.chars:not([data-expanded='true']):not([data-fit]) > .char:nth-child(n + 19),
+.chars:not([data-expanded='true']) > .char[data-cut] {
   display: none;
 }
 .char {

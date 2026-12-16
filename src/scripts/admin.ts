@@ -150,6 +150,7 @@ const search = $<HTMLInputElement>('adm-search');
 const statusFilter = $<HTMLSelectElement>('adm-status');
 const sortSelect = $<HTMLSelectElement>('adm-sort');
 const onlyAnnotated = $<HTMLInputElement>('adm-only');
+const onlyToCheck = $<HTMLInputElement>('adm-tocheck');
 const template = $<HTMLTemplateElement>('adm-editor');
 
 /** Notes worth showing on a row: everything except a bare Top 10 position. */
@@ -165,6 +166,22 @@ const hasNotes = (a: Annotation): boolean =>
 const rows = new Map<string, HTMLLIElement>();
 /** The list item each row (and its editor) was built for; hand-added ones are updated in place. */
 const rowItems = new Map<string, ListItem>();
+
+/**
+ * What does not fit together in a title's status, episodes and score, in words; empty when
+ * nothing. The page shows the list as it is, so these are left for me to fix by hand.
+ */
+function toCheck(item: ListItem): string[] {
+  const { status, watched } = shownProgress(item);
+  const total = item.total;
+  const scored = finalScore(item.score, current(item).refinedScore) !== null;
+  const out: string[] = [];
+  if (status === 'Watching' && total && watched >= total) out.push('all episodes, still Watching');
+  if (status === 'Completed' && total && watched < total) out.push(`Completed at ${watched} of ${total}`);
+  if (status === 'Plan to Watch' && watched > 0) out.push('episodes watched, Plan to Watch');
+  if (status === 'Plan to Watch' && scored) out.push('scored, Plan to Watch');
+  return out;
+}
 
 const metaLine = (item: ListItem): string =>
   [shownProgress(item).status, item.type, item.year, item.manual ? 'added by hand' : null].filter(Boolean).join(' · ');
@@ -185,6 +202,7 @@ function updateHead(item: ListItem): void {
   if (a.quote) add('quote');
   if (a.review) add('review');
   if (progressInEffect(item)) add('own progress');
+  for (const why of toCheck(item)) marks.append(el('span', 'adm-mark adm-mark--check', `⚠ ${why}`));
   row.querySelector('.adm-row__meta')!.textContent = metaLine(item);
 }
 
@@ -592,7 +610,8 @@ function applyFilter(): void {
       row.hasAttribute('data-dirty') ||
       (tokens.every((t) => hay.includes(t)) &&
         (!status || shownProgress(item).status === status) &&
-        (!onlyAnnotated.checked || hasNotes(current(item))));
+        (!onlyAnnotated.checked || hasNotes(current(item))) &&
+        (!onlyToCheck.checked || toCheck(item).length > 0));
     row.hidden = !show;
     if (show) visible++;
     list.append(row); // re-appending moves the row into the sorted position
@@ -601,6 +620,7 @@ function applyFilter(): void {
   $('adm-count').textContent = `${visible} of ${items.length} shown`;
   const noted = items.filter((i) => hasNotes(current(i))).length;
   $('adm-summary').textContent = `${items.length} titles · ${noted} with notes`;
+  $('adm-tocheck-count').textContent = `(${items.filter((i) => toCheck(i).length > 0).length})`;
 }
 
 for (const item of items) {
@@ -613,6 +633,7 @@ search.addEventListener('input', applyFilter);
 statusFilter.addEventListener('change', applyFilter);
 sortSelect.addEventListener('change', applyFilter);
 onlyAnnotated.addEventListener('change', applyFilter);
+onlyToCheck.addEventListener('change', applyFilter);
 applyFilter();
 
 // ── Top 10 order ─────────────────────────────────────────────────────────────

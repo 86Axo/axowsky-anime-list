@@ -303,24 +303,22 @@ test('the Charts link lands on the charts even while the page is still scrolling
   await page.waitForTimeout(60);
   await page.locator('.nav a[href="#charts"]').click();
   await page.waitForTimeout(2500);
-  const top = await page.locator('#charts').evaluate((el) => el.getBoundingClientRect().top);
-  // Just under the header: at the scroll padding (taller on phones, where the links take a second row).
+  const top = await page.locator('#charts-title').evaluate((el) => el.getBoundingClientRect().top);
+  // Its title just under the header: at the scroll padding (taller on phones, where the links take a second row).
   const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
   expect(Math.abs(top - pad)).toBeLessThan(10);
   expect(await titles(page).count()).toBe(rows);
 });
 
-test('the back-to-top button shows once the header is gone and brings the page back up', async ({ page, isMobile }) => {
+test('the back-to-top button shows once the header is gone and the page is scrolled up', async ({ page }) => {
   await ready(page);
   const button = page.locator('#to-top');
   await expect(button).toBeHidden();
   await page.evaluate(() => document.getElementById('list')!.scrollIntoView());
-  if (isMobile) {
-    // On a phone it would cover the values at the right edge: it waits until the page is scrolled up.
-    await page.waitForTimeout(400);
-    await expect(button).toBeHidden();
-    await page.evaluate(() => window.scrollBy(0, -200));
-  }
+  // Scrolling down it would only cover what is at the right edge: it waits until the page goes up.
+  await page.waitForTimeout(400);
+  await expect(button).toBeHidden();
+  await page.evaluate(() => window.scrollBy(0, -200));
   await expect(button).toBeVisible();
   await button.click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
@@ -429,20 +427,25 @@ test('"Show all" puts every matching title on the page at once', async ({ page }
   await expect(page.locator('#list-more')).toBeHidden();
 });
 
-test('"EN" shows the English titles everywhere and is remembered', async ({ page }) => {
+test('JP | EN switches the titles to English everywhere and is remembered', async ({ page }) => {
   await ready(page);
   const data = await (await page.request.get('/data.json')).json();
   const withEn = data.items.find((i: { titleEn: string | null; title: string }) => i.titleEn && i.titleEn !== i.title);
   await page.locator('#search').fill(withEn.title);
   const title = page.locator(`#anime-list .item[data-key="${withEn.key}"] .item__title`);
   await expect(title).toHaveText(withEn.title, { useInnerText: true });
-  await page.locator('#titles-toggle').click();
-  await expect(page.locator('#titles-toggle')).toHaveAttribute('aria-pressed', 'true');
+  const jp = page.getByRole('button', { name: 'JP', exact: true });
+  const en = page.getByRole('button', { name: 'EN', exact: true });
+  await expect(jp).toHaveAttribute('aria-pressed', 'true');
+  await en.click();
+  await expect(en).toHaveAttribute('aria-pressed', 'true');
+  await expect(jp).toHaveAttribute('aria-pressed', 'false');
   await expect(title).toHaveText(withEn.titleEn, { useInnerText: true });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-titles', 'en');
   await expect(page.locator(`#anime-list .item[data-key="${withEn.key}"] .item__title`)).toHaveText(withEn.titleEn, { useInnerText: true });
-  await page.locator('#titles-toggle').click();
+  await expect(en).toHaveAttribute('aria-pressed', 'true');
+  await jp.click();
   await expect(page.locator(`#anime-list .item[data-key="${withEn.key}"] .item__title`)).toHaveText(withEn.title, { useInnerText: true });
 });
 
@@ -491,4 +494,38 @@ test('search finds titles past dashes and the phone menu puts the list first', a
     });
     expect(first).toBe('List');
   }
+});
+
+test('closing a panel leaves the page where it was, even after a jump to an earlier section', async ({ page }) => {
+  await ready(page);
+  await page.locator('.nav a[href="#genres"]').click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#genres');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => document.getElementById('list')!.scrollIntoView({ behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() => Math.round(window.scrollY));
+  await page.locator('#anime-list .item__title').first().click();
+  await expect(page.locator('#details')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#details')).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(5);
+  // And with Back.
+  await page.locator('#anime-list .item__title').first().click();
+  await expect(page.locator('#details')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#details')).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(5);
+});
+
+test('the status tabs count what the other filters leave', async ({ page }) => {
+  await ready(page);
+  const watching = page.locator('#status-tabs .tab[data-status="watching"] .tab__count');
+  const before = Number(await watching.innerText());
+  await page.locator('#search').fill('eighty six');
+  await expect(page.locator('#status-tabs .tab[data-status="all"] .tab__count')).toHaveText(String(await titles(page).count()));
+  expect(Number(await watching.innerText())).toBeLessThan(before);
+  await page.locator('#search').fill('');
+  await expect(watching).toHaveText(String(before));
 });

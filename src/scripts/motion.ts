@@ -10,7 +10,8 @@ const easeOut = (t: number): number => 1 - (1 - t) ** 3;
 /**
  * The numbers in the header count up from zero once, when the page opens. Only plain numbers
  * ("6,361", "68.0") count; anything else ("Action", "–") is left alone. The last frame writes
- * back the exact text that was there.
+ * back the exact text that was there. While a number counts, screen readers are given the final
+ * value instead of the passing ones.
  */
 export function countUp(container: HTMLElement, duration = 900): void {
   if (reducedMotion.matches) return;
@@ -23,7 +24,19 @@ export function countUp(container: HTMLElement, duration = 900): void {
     const decimals = m[2] ? m[2].length - 1 : 0;
     const target = Number.parseFloat(text.replace(/,/g, ''));
     const format = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    return [{ node, text, target, format }];
+    const shown = document.createElement('span');
+    shown.setAttribute('aria-hidden', 'true');
+    const spoken = document.createElement('span');
+    spoken.className = 'vh';
+    spoken.textContent = text;
+    node.replaceWith(shown, spoken);
+    shown.append(node);
+    // Puts the plain text back once the count is over.
+    const settle = () => {
+      if (shown.isConnected) shown.replaceWith(node);
+      spoken.remove();
+    };
+    return [{ node, text, target, format, settle }];
   });
   if (counters.length === 0) return;
   const start = performance.now();
@@ -33,6 +46,7 @@ export function countUp(container: HTMLElement, duration = 900): void {
       // A re-render may have replaced the numbers meanwhile; then this one is no longer shown.
       if (!c.node.isConnected) continue;
       c.node.data = t < 1 ? c.format(c.target * easeOut(t)) : c.text;
+      if (t >= 1) c.settle();
     }
     if (t < 1) requestAnimationFrame(frame);
   };

@@ -150,8 +150,10 @@ describe('favorite characters', () => {
 describe('look', () => {
   it('shows the status as a pill tinted by status', () => {
     const html = renderItems(annotate([item('W', { status: 'Watching' }), item('P', { status: 'Plan to Watch' })], {}));
-    expect(html).toContain('<span class="item__status st st--watching">');
-    expect(html).toContain('<span class="item__status st st--plan-to-watch">');
+    expect(html).toContain('<span class="item__status st st--watching" title="Watching">');
+    expect(html).toContain('<span class="item__status st st--plan-to-watch" title="Plan to Watch">');
+    // The name is its own element, so a phone can shrink the pill to its dot and keep the name for screen readers.
+    expect(html).toContain('<span class="st__label">Watching</span>');
   });
 
   it('counts every title of the top genre in the header, Plan to Watch included, like its card', () => {
@@ -169,7 +171,7 @@ describe('look', () => {
     // Action leads among titles I have started (2 vs 1), and counts 3 with the planned one.
     expect(computeStats(view).topGenre).toEqual({ name: 'Action', count: 3, started: 2 });
     // The header names both numbers, so it agrees with the genre chart (started titles only).
-    expect(renderStats(computeStats(view))).toContain('3 titles · 2 started');
+    expect(renderStats(computeStats(view))).toContain('3 titles (1 planned)');
   });
 });
 

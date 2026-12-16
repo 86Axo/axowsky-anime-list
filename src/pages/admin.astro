@@ -59,6 +59,7 @@ import { STATUSES } from '../lib/types';
           </select>
         </div>
         <label class="adm-check"><input type="checkbox" id="adm-only" /> With notes only</label>
+        <label class="adm-check" title="Status, episodes and score that do not fit together"><input type="checkbox" id="adm-tocheck" /> To check <span id="adm-tocheck-count"></span></label>
         <span class="adm-count" id="adm-count" role="status"></span>
       </div>
       <ul class="adm-list" id="adm-list"></ul>
@@ -315,6 +316,11 @@ import { STATUSES } from '../lib/types';
     font-size: var(--fs-xs);
     line-height: 1.6;
     white-space: nowrap;
+  }
+  .adm-mark--check {
+    border-color: color-mix(in oklch, var(--st-on-hold) 60%, transparent);
+    background: color-mix(in oklch, var(--st-on-hold) 14%, transparent);
+    color: var(--text);
   }
   .adm-row__chevron {
     inline-size: 0.5rem;

@@ -58,9 +58,10 @@ test('a hand-added title shows on the public page with my score, and goes away w
     await expect(row.locator('.item__title')).toHaveText('Fullmetal Alchemist: Brotherhood');
     await expect(row.locator('.tier__num')).toHaveText('83');
     await expect(row.locator('.mal-link')).toHaveAttribute('href', 'https://myanimelist.net/anime/5114');
-    // Counts rendered at build time follow the new title too.
-    const all = Number(await page.locator('#status-tabs .tab[data-status="all"] .tab__count').innerText());
-    expect(await page.locator('#list-total').innerText()).toBe(`${all} titles`);
+    // Counts rendered at build time follow the new title too; the status tabs count the search's matches.
+    const data = await (await request.get('/data.json')).json();
+    await expect(page.locator('#list-total')).toHaveText(`${data.items.length + 1} titles`);
+    await expect(page.locator('#status-tabs .tab[data-status="all"] .tab__count')).toHaveText('1');
 
     expect((await request.delete('/api/entries/5114', { headers })).status()).toBe(200);
     await page.reload();

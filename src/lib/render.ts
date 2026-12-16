@@ -46,6 +46,9 @@ export function tierBadge(score: number | null, compact = false): string {
  * Extra class names for a card. S+ gets a ring round its cover, a perfect 100 a stronger look;
  * a title with an honorable mention gets a gold bookmark and a gold edge.
  */
+/** First letter of a name, shown in place of a picture that cannot be loaded. */
+const initialOf = (name: string | null): string => (name ?? '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase();
+
 const marks = (item: ViewItem, base: string): string =>
   base +
   (item.tierId === TOP_TIER_ID ? ` ${base}--top` : '') +
@@ -182,8 +185,8 @@ export function renderStats(s: Stats): string {
     stat(
       'Top genre',
       s.topGenre ? esc(s.topGenre.name) : '–',
-      // Counted with Plan to Watch; the genre chart counts only started titles, so both are named.
-      s.topGenre ? `${s.topGenre.count} titles${s.topGenre.started !== s.topGenre.count ? ` · ${s.topGenre.started} started` : ''}` : '',
+      // Counted with Plan to Watch; the genre chart counts only started titles, so the planned ones are named.
+      s.topGenre ? `${s.topGenre.count} titles${s.topGenre.started !== s.topGenre.count ? ` (${s.topGenre.count - s.topGenre.started} planned)` : ''}` : '',
     ),
   ].join('');
 }
@@ -265,7 +268,7 @@ export function renderItem(item: ViewItem): string {
   const favorite = item.favoriteCharacter
     ? `<p class="fav">` +
       (item.favoriteCharacterImage
-        ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="28" height="28" alt="" loading="lazy" decoding="async">`
+        ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="28" height="28" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
         : '') +
       `<span class="fav__label">Favorite character</span><span class="fav__name">${esc(item.favoriteCharacter)}</span></p>`
     : '';
@@ -282,7 +285,7 @@ export function renderItem(item: ViewItem): string {
     chips +
     note +
     `</div>` +
-    `<span class="item__status st st--${statusSlug(item.status)}"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}</span>` +
+    `<span class="item__status st st--${statusSlug(item.status)}" title="${esc(item.status)}"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span><span class="st__label">${esc(item.status)}</span></span>` +
     `<span class="item__progress"><span class="vh">Progress </span>${esc(progressText(item))}</span>` +
     `<span class="item__score">${tierBadge(item.final)}${mentionChip(item)}</span>` +
     communityCell(item) +
@@ -496,7 +499,7 @@ export function renderCharacters(chars: FavoriteCharacter[]): string {
       // The ring around the portrait takes the main color of the cover of their best-rated title.
       return (
         `<li class="char"${tintStyle(first)}>` +
-        `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async">` +
+        `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">` +
         `<button class="char__name open-btn" type="button" data-open="${esc(first.key)}">${esc(c.name)}</button>` +
         `<span class="char__titles">` +
         `<span class="char__from">${titleHtml(first)}${more}</span>` +
@@ -565,7 +568,7 @@ export function renderDetails(item: ViewItem): string {
   const favorite = item.favoriteCharacter
     ? `<div class="details__fav">` +
       (item.favoriteCharacterImage
-        ? `<img class="details__fav-img" src="${esc(item.favoriteCharacterImage)}" width="56" height="56" alt="" loading="lazy" decoding="async">`
+        ? `<img class="details__fav-img" src="${esc(item.favoriteCharacterImage)}" width="56" height="56" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
         : '') +
       `<p><span class="fav__label">Favorite character</span><span class="details__fav-name">${esc(item.favoriteCharacter)}</span></p></div>`
     : '';

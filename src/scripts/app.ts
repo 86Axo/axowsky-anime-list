@@ -63,6 +63,16 @@ if (sectionNav) {
   window.addEventListener('resize', atEnd);
   atEnd();
 }
+// The status tabs fade out at the right edge only while more of them are hidden there.
+{
+  const statusTabs = $('status-tabs');
+  const hasMore = () =>
+    statusTabs.toggleAttribute('data-more', statusTabs.scrollLeft + statusTabs.clientWidth < statusTabs.scrollWidth - 4);
+  statusTabs.addEventListener('scroll', hasMore, { passive: true });
+  window.addEventListener('resize', hasMore);
+  if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(statusTabs);
+  hasMore();
+}
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
@@ -130,8 +140,23 @@ function syncControls(): void {
   glider?.place();
 }
 
+/**
+ * Each status tab counts the titles it would show with the other filters (search, genre, type,
+ * tier) as they are, so "Watching 3" means three matches, not three on the whole list.
+ */
+function updateStatusCounts(): void {
+  const counts = statusCounts(applyState(items, { ...state, status: 'all' }));
+  const all = STATUSES.reduce((sum, s) => sum + counts[s], 0);
+  for (const tab of tabs) {
+    const count = tab.querySelector('.tab__count');
+    const status = STATUSES.find((s) => s.toLowerCase().replace(/ /g, '-') === tab.dataset.status);
+    if (count) count.textContent = String(status ? counts[status] : all);
+  }
+}
+
 function renderList(): void {
   results = applyState(items, state);
+  updateStatusCounts();
   const tiers = state.view === 'tiers';
   list.hidden = tiers;
   tierList.hidden = !tiers;
@@ -286,14 +311,13 @@ document.addEventListener('click', (e) => {
   if (target) holdLoadingUntilAt(target);
 });
 
-// The round "back to top" button shows once the header is out of sight. On a phone it would sit
-// on the values at the right edge, so there it shows only while the page is scrolled up.
+// The round "back to top" button shows once the header is out of sight, and only while the page
+// is being scrolled up: the rest of the time it would sit on whatever is at the right edge.
 const toTop = $('to-top');
-const narrow = window.matchMedia('(max-width: 52rem)');
 let headerGone = false;
 let goingUp = false;
 let lastY = window.scrollY;
-const updateToTop = () => toTop.classList.toggle('is-shown', headerGone && (!narrow.matches || goingUp));
+const updateToTop = () => toTop.classList.toggle('is-shown', headerGone && goingUp);
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(([e]) => {
     headerGone = !e!.isIntersecting;
@@ -311,7 +335,6 @@ window.addEventListener(
   },
   { passive: true },
 );
-narrow.addEventListener('change', updateToTop);
 
 // "/" focuses the search box, unless the user is already typing somewhere.
 document.addEventListener('keydown', (e) => {
@@ -416,8 +439,25 @@ const setAnimeParam = (key: string | null): void => history.replaceState(null, '
  * it instead of leaving the page. The panel's step is marked with `details` in its state.
  */
 const panelInHistory = (): boolean => Boolean((history.state as { details?: string } | null)?.details);
+/**
+ * Where the page was when the panel opened. Stepping back over the panel's history entry lets the
+ * browser restore an older scroll position (or scroll to an old #section in the address), so the
+ * page is put back here instead.
+ */
+let scrollBeforePanel: number | null = null;
 window.addEventListener('popstate', () => {
-  if (dialog.open && !panelInHistory()) closeDetails();
+  if (panelInHistory()) return;
+  if (scrollBeforePanel !== null) {
+    const top = scrollBeforePanel;
+    scrollBeforePanel = null;
+    window.scrollTo({ top, behavior: 'instant' });
+    // The browser may restore its own idea of the position right after this event.
+    requestAnimationFrame(() => {
+      window.scrollTo({ top, behavior: 'instant' });
+      history.scrollRestoration = 'auto';
+    });
+  }
+  if (dialog.open) closeDetails();
 });
 const findItem = (key: string | null | undefined): ViewItem | undefined =>
   key ? items.find((i) => i.key === key || i.altKey === key) : undefined;
@@ -443,7 +483,12 @@ function showDetails(item: ViewItem, btn: HTMLElement | null): void {
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-close]')?.focus();
     if (panelInHistory()) history.replaceState({ details: item.key }, '', urlWithAnime(item.key));
-    else history.pushState({ details: item.key }, '', urlWithAnime(item.key));
+    else {
+      scrollBeforePanel = window.scrollY;
+      // While the panel's entry exists, the page decides where Back lands (see popstate).
+      history.scrollRestoration = 'manual';
+      history.pushState({ details: item.key }, '', urlWithAnime(item.key));
+    }
   };
   const from = btn && canFly() ? coverOf(btn) : null;
   if (!from) {
@@ -549,6 +594,21 @@ dialog.addEventListener('close', () => {
 // ── Favorite characters: the first rows, or all ──────────────────────────────
 const CHARS_SHOWN = Number($('chars').dataset.shown) || 18;
 const charsToggle = $('chars-toggle');
+/**
+ * About CHARS_SHOWN characters are shown, rounded up to whole rows of the grid as it is laid out
+ * now (7 columns: 21, 6 columns: 18), so the last row is never half empty.
+ */
+function fitChars(): void {
+  const chars = $('chars');
+  const cols = getComputedStyle(chars).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+  const fit = Math.ceil(CHARS_SHOWN / cols) * cols;
+  const all = chars.children.length;
+  [...chars.children].forEach((c, i) => c.toggleAttribute('data-cut', i >= fit));
+  chars.dataset.fit = String(fit);
+  $('chars-more').hidden = all <= fit;
+}
+if ('ResizeObserver' in window) new ResizeObserver(fitChars).observe($('chars'));
+fitChars();
 charsToggle.addEventListener('click', () => {
   const chars = $('chars');
   const open = chars.dataset.expanded !== 'true';
@@ -580,18 +640,12 @@ function renderAll(): void {
   $('characters').hidden = characters.length === 0;
   $('nav-characters').hidden = characters.length === 0;
   $('characters-note').textContent = `${characters.length} characters, from my best-rated titles down`;
-  $('chars-more').hidden = characters.length <= CHARS_SHOWN;
+  fitChars();
   if ($('chars').dataset.expanded !== 'true') $('chars-toggle').textContent = `Show all ${characters.length}`;
 
   // Counts and filter options were rendered at build time; a hand-added title can change them.
-  const counts = statusCounts(items);
   $('list-total').textContent = `${items.length} titles`;
   $('hero-count').textContent = String(items.length);
-  for (const tab of tabs) {
-    const count = tab.querySelector('.tab__count');
-    const status = STATUSES.find((s) => s.toLowerCase().replace(/ /g, '-') === tab.dataset.status);
-    if (count) count.textContent = String(status ? counts[status] : items.length);
-  }
   const genres = [...new Set(items.flatMap((i) => i.genres))].sort();
   if (genres.join('|') !== [...selGenre.options].slice(1).map((o) => o.value).join('|')) {
     selGenre.innerHTML = renderOptions('All genres', genres);
@@ -653,31 +707,41 @@ async function refresh(): Promise<void> {
 // Instead of the browser's broken-image box with the alt text spilling out, a cover that fails
 // becomes a calm block in its own main color with the title's first letter.
 const PORTRAITS = '.fav__avatar, .char__img, .details__fav-img';
+const HERO_COVERS = '.hero__covers img';
 function replaceBrokenCover(img: HTMLImageElement): void {
   const span = document.createElement('span');
   span.className = 'cover cover--empty';
   span.setAttribute('role', 'img');
   span.setAttribute('aria-label', img.alt);
-  span.style.backgroundColor = img.style.backgroundColor;
+  // Its own main color, or a soft violet when AniList gives none.
+  span.style.backgroundColor = img.style.backgroundColor || 'color-mix(in oklch, var(--accent) 55%, var(--surface-2))';
   span.textContent = img.alt.replace(/ cover$/, '').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase();
   img.replaceWith(span);
+}
+/** A character picture that fails: a circle in the title's cover color with the first letter. */
+function replaceBrokenPortrait(img: HTMLImageElement): void {
+  const span = document.createElement('span');
+  span.className = `${img.className} portrait--empty`;
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = img.dataset.initial ?? '';
+  img.replaceWith(span);
+}
+function handleBrokenImage(img: HTMLImageElement): void {
+  if (img.classList.contains('cover')) replaceBrokenCover(img);
+  else if (img.matches(PORTRAITS)) replaceBrokenPortrait(img);
+  // The faint covers behind the header: a gap is better than a broken-image icon.
+  else if (img.matches(HERO_COVERS)) img.style.visibility = 'hidden';
 }
 document.addEventListener(
   'error',
   (e) => {
-    const img = e.target;
-    if (!(img instanceof HTMLImageElement)) return;
-    if (img.classList.contains('cover')) replaceBrokenCover(img);
-    // A character portrait that fails leaves its ring empty rather than a broken-image icon.
-    else if (img.matches(PORTRAITS)) img.style.visibility = 'hidden';
+    if (e.target instanceof HTMLImageElement) handleBrokenImage(e.target);
   },
   true, // error events do not bubble; capture them on the way down
 );
-// Covers that already failed before this script ran.
-document.querySelectorAll<HTMLImageElement>(`img.cover, ${PORTRAITS}`).forEach((img) => {
-  if (!img.complete || img.naturalWidth > 0 || !img.currentSrc) return;
-  if (img.classList.contains('cover')) replaceBrokenCover(img);
-  else img.style.visibility = 'hidden';
+// Pictures that already failed before this script ran.
+document.querySelectorAll<HTMLImageElement>(`img.cover, ${PORTRAITS}, ${HERO_COVERS}`).forEach((img) => {
+  if (img.complete && img.naturalWidth === 0 && img.currentSrc) handleBrokenImage(img);
 });
 
 // ── Start ────────────────────────────────────────────────────────────────────

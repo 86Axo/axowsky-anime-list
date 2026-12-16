@@ -1,15 +1,17 @@
-/** "EN": titles in English where they have one, remembered like the theme. */
+/** JP | EN: titles in romaji or in English where they have one, remembered like the theme. */
 export function initTitlesToggle(): void {
-  const btn = document.getElementById('titles-toggle');
-  if (!btn) return;
+  const group = document.getElementById('titles-toggle');
+  if (!group) return;
+  const opts = [...group.querySelectorAll<HTMLButtonElement>('button[data-titles]')];
   const root = document.documentElement;
   const sync = () => {
-    const en = root.dataset.titles === 'en';
-    btn.setAttribute('aria-pressed', String(en));
-    btn.title = en ? 'Show titles in romaji' : 'Show titles in English';
+    const current = root.dataset.titles === 'en' ? 'en' : 'romaji';
+    for (const o of opts) o.setAttribute('aria-pressed', String(o.dataset.titles === current));
   };
-  btn.addEventListener('click', () => {
-    const en = root.dataset.titles !== 'en';
+  group.addEventListener('click', (e) => {
+    const opt = (e.target as Element).closest<HTMLButtonElement>('button[data-titles]');
+    if (!opt) return;
+    const en = opt.dataset.titles === 'en';
     if (en) root.dataset.titles = 'en';
     else delete root.dataset.titles;
     try {
