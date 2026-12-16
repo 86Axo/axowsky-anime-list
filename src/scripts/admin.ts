@@ -14,11 +14,18 @@ import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
 import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries, type ManualEntry } from '../lib/entries';
 import { annotate, rankRated, shownScore, type ListItem, type ViewItem } from '../lib/model';
-import { mentionChip, tierBadge } from '../lib/render';
+import { mentionChip, tierBadge, titleHtml } from '../lib/render';
 import { STATUSES, type Annotation, type AnnotationMap, type Status } from '../lib/types';
-import { initThemeToggle } from './theme';
+import { initThemeToggle, initTitlesToggle } from './theme';
 
 initThemeToggle();
+initTitlesToggle();
+/** A title in romaji and in English; the JP | EN switch decides which one shows. */
+const titleEl = (className: string, t: { title: string; titleEn: string | null }): HTMLSpanElement => {
+  const span = el('span', className);
+  span.innerHTML = titleHtml(t);
+  return span;
+};
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -599,7 +606,7 @@ function buildRow(item: ListItem): HTMLLIElement {
   const thumb = thumbFor(item);
 
   const text = el('span');
-  text.append(el('span', 'adm-row__title', item.title));
+  text.append(titleEl('adm-row__title', item));
   text.append(el('span', 'adm-row__meta', metaLine(item)));
   head.append(thumb, text, el('span', 'adm-row__marks'), el('span', 'adm-row__chevron'));
   li.append(head);
@@ -739,7 +746,7 @@ function renderTopPanel(focus?: { key: string; up: boolean }): void {
         });
         moves.append(b);
       }
-      li.append(el('span', 'top-row__rank', String(rank)), thumb, el('span', 'top-row__title', item.title), moves);
+      li.append(el('span', 'top-row__rank', String(rank)), thumb, titleEl('top-row__title', item), moves);
       ol.append(li);
       if (rank === 10 && idx < group.keys.length - 1) {
         const note = el('li', 'top-cutnote', 'The Top 10 ends here');
@@ -842,7 +849,7 @@ function renderResults(): void {
       b.disabled = on !== null || !canSave;
       b.setAttribute('aria-pressed', String(picked?.malId === c.malId));
       const text = el('span');
-      text.append(el('span', 'add-result__title', c.title), el('span', 'add-result__meta', describe(c)));
+      text.append(titleEl('add-result__title', c), el('span', 'add-result__meta', describe(c)));
       if (on) text.append(el('span', 'add-result__note', on === 'list' ? 'Already on your OglądajAnime list' : 'Already added by hand'));
       b.append(thumbFor(c), text);
       b.addEventListener('click', () => pick(c));
@@ -907,7 +914,7 @@ function pick(c: Candidate): void {
   picked = c;
   renderResults();
   const text = el('div');
-  text.append(el('span', 'add-result__title', c.title), el('span', 'add-result__meta', describe(c)));
+  text.append(titleEl('add-result__title', c), el('span', 'add-result__meta', describe(c)));
   addPick.replaceChildren(thumbFor(c), text);
   addStatus.value = 'Completed';
   addOf.textContent = c.total ? `(of ${c.total})` : '(total not known yet)';
@@ -988,7 +995,7 @@ function entryRow(e: ManualEntry, superseded: boolean): HTMLLIElement {
   li.dataset.malId = String(e.malId);
   const text = el('span');
   text.append(
-    el('span', 'adm-row__title', e.title),
+    titleEl('adm-row__title', e),
     el('span', 'adm-row__meta', [e.type, e.year, `added ${e.added.slice(0, 10)}`].filter(Boolean).join(' · ')),
   );
   if (superseded) text.append(el('span', 'add-row__note', 'Now on your OglądajAnime list, so this copy is hidden. You can remove it.'));

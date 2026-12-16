@@ -88,10 +88,57 @@ const fold = (s: string): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\n]+/gu, ' ');
 
+const searchText = (item: ViewItem): string => fold([item.title, item.titleEn ?? '', item.studio ?? '', ...item.tags].join(' \n '));
+
 function matchesSearch(item: ViewItem, tokens: string[]): boolean {
   if (tokens.length === 0) return true;
-  const hay = fold([item.title, item.titleEn ?? '', item.studio ?? '', ...item.tags].join(' \n '));
+  const hay = searchText(item);
   return tokens.every((t) => hay.includes(t));
+}
+
+/**
+ * Edit distance between two words, counting a swap of two neighbouring letters as one edit
+ * ("atack" → "attack" is 1, "titna" → "titan" is 1). Gives up early once it is past `max`.
+ */
+export function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let d = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2]! + 1);
+      row.push(d);
+      best = Math.min(best, d);
+    }
+    if (best > max) return max + 1;
+    prev2 = prev;
+    prev = row;
+  }
+  return prev[b.length]!;
+}
+
+/** Typos allowed in a search word: none up to 3 letters, one up to 7, two from 8. */
+const typosAllowed = (word: string): number => (word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0);
+
+/**
+ * Each search word is in the title, or a word of it is within a typo or two ("atack on titan"
+ * finds "Attack on Titan"); a word still being typed is compared with the start of the longer one.
+ */
+function matchesClosely(item: ViewItem, tokens: string[]): boolean {
+  const hay = searchText(item);
+  const words = hay.split(/\s+/).filter(Boolean);
+  return tokens.every((t) => {
+    if (hay.includes(t)) return true;
+    const max = typosAllowed(t);
+    if (max === 0) return false;
+    return words.some(
+      (w) => editDistance(t, w, max) <= max || (w.length > t.length + max && editDistance(t, w.slice(0, t.length), max) <= max),
+    );
+  });
 }
 
 /** Items without a value always sort last, whichever direction is chosen. */
@@ -104,8 +151,19 @@ function compareNullable(a: number | string | null, b: number | string | null, d
 }
 
 export function applyState(items: ViewItem[], state: ListState): ViewItem[] {
+  return searchList(items, state).items;
+}
+
+/**
+ * The titles to show, filtered and sorted. When no title on the whole list matches the search
+ * exactly, close matches are shown instead (`close: true`), so a typo still finds its title.
+ */
+export function searchList(items: ViewItem[], state: ListState): { items: ViewItem[]; close: boolean } {
   const status = STATUS_BY_SLUG[state.status];
   const tokens = fold(state.q).split(/\s+/).filter(Boolean);
+  // Decided over the whole list, so every status tab agrees on exact or close.
+  const close = tokens.length > 0 && !items.some((i) => matchesSearch(i, tokens));
+  const search = close ? matchesClosely : matchesSearch;
   const filtered = items.filter(
     (i) =>
       (!status || i.status === status) &&
@@ -113,7 +171,7 @@ export function applyState(items: ViewItem[], state: ListState): ViewItem[] {
       (!state.type || i.type === state.type) &&
       (!state.tier ||
         (state.tier === 'none' ? i.tierId === null : state.tier === 'highlighted' ? i.highlight : i.tierId === state.tier)) &&
-      matchesSearch(i, tokens),
+      search(i, tokens),
   );
   const byTitle = (a: ViewItem, b: ViewItem) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
   const cmp: Record<SortKey, (a: ViewItem, b: ViewItem) => number> = {
@@ -122,5 +180,5 @@ export function applyState(items: ViewItem[], state: ListState): ViewItem[] {
     added: (a, b) => compareNullable(a.added, b.added, state.dir),
     community: (a, b) => compareNullable(communityOf(a)?.score ?? null, communityOf(b)?.score ?? null, state.dir),
   };
-  return filtered.sort((a, b) => cmp[state.sort](a, b) || byTitle(a, b));
+  return { items: filtered.sort((a, b) => cmp[state.sort](a, b) || byTitle(a, b)), close };
 }

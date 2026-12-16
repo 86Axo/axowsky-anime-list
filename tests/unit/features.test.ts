@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sanitizeAnnotation } from '../../src/lib/annotations';
 import { communityScore, type CommunityFile } from '../../src/lib/community';
 import { annotate, bestByGenre, communityOf, computeStats, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
-import { parseState, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
+import { editDistance, parseState, searchList, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
 import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderStats, renderTierList } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
@@ -298,5 +298,39 @@ describe('every episode watched', () => {
     expect([planned!.status, planned!.final]).toEqual(['Completed', 80]);
     expect([changed!.status, changed!.watched]).toEqual(['Completed', 12]);
     expect(computeStats([done!, airing!]).completed).toBe(1);
+  });
+});
+
+describe('search with typos', () => {
+  const list = annotate(
+    [
+      item('Shingeki no Kyojin', { titleEn: 'Attack on Titan' }),
+      item('Sousou no Frieren', { titleEn: "Frieren: Beyond Journey's End" }),
+      item('Akatsuki no Yona', { titleEn: 'Yona of the Dawn' }),
+    ],
+    {},
+  );
+  const find = (q: string) => {
+    const r = searchList(list, { ...DEFAULT_STATE, q });
+    return { titles: r.items.map((i) => i.title), close: r.close };
+  };
+
+  it('finds a title despite a typo, and says the matches are close ones', () => {
+    expect(find('atack on titan')).toEqual({ titles: ['Shingeki no Kyojin'], close: true });
+    expect(find('shingeky')).toEqual({ titles: ['Shingeki no Kyojin'], close: true });
+    expect(find('freiren')).toEqual({ titles: ['Sousou no Frieren'], close: true });
+  });
+
+  it('keeps exact matches exact, and short words need no typo', () => {
+    expect(find('titan')).toEqual({ titles: ['Shingeki no Kyojin'], close: false });
+    expect(find('yonx').titles).toEqual(['Akatsuki no Yona']);
+    expect(find('xyz')).toEqual({ titles: [], close: true });
+    expect(find('completely different words').titles).toEqual([]);
+  });
+
+  it('counts a swap of two letters as one typo', () => {
+    expect(editDistance('titna', 'titan', 1)).toBe(1);
+    expect(editDistance('atack', 'attack', 1)).toBe(1);
+    expect(editDistance('naruto', 'bleach', 2)).toBe(3);
   });
 });

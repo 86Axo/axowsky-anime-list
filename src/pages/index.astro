@@ -1,4 +1,5 @@
 ---
+import TitlesToggle from '../components/TitlesToggle.astro';
 import community from '../../data/community.json';
 import dataset from '../../data/anime.json';
 import syncMeta from '../../data/sync-meta.json';
@@ -100,10 +101,7 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
         <a href="#list">List</a>
         <a href="#charts">Charts</a>
       </nav>
-      <div class="titles-toggle" id="titles-toggle" role="group" aria-label="Titles">
-        <button class="titles-toggle__opt" type="button" data-titles="romaji" aria-pressed="true" title="Titles in romaji (as on MyAnimeList)">JP</button>
-        <button class="titles-toggle__opt" type="button" data-titles="en" aria-pressed="false" title="Titles in English, where they have one">EN</button>
-      </div>
+      <TitlesToggle />
       <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">
         <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4"></circle>

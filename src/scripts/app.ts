@@ -16,6 +16,7 @@ import {
 } from '../lib/model';
 import {
   applyState,
+  searchList,
   DEFAULT_DIR,
   DEFAULT_STATE,
   isDefaultFilter,
@@ -154,8 +155,11 @@ function updateStatusCounts(): void {
   }
 }
 
+/** True while the list shows close matches for a search that matched nothing exactly. */
+let closeMatches = false;
+
 function renderList(): void {
-  results = applyState(items, state);
+  ({ items: results, close: closeMatches } = searchList(items, state));
   updateStatusCounts();
   const tiers = state.view === 'tiers';
   list.hidden = tiers;
@@ -185,9 +189,11 @@ function showMore(): void {
 
 function updateMeta(): void {
   const filtered = !isDefaultFilter(state);
-  resultCount.textContent = filtered
-    ? `${results.length} of ${items.length} titles`
-    : `Showing all ${items.length} titles`;
+  resultCount.textContent = closeMatches
+    ? `No exact match for “${state.q.trim()}”: ${results.length} close ${results.length === 1 ? 'match' : 'matches'}`
+    : filtered
+      ? `${results.length} of ${items.length} titles`
+      : `Showing all ${items.length} titles`;
   clearBtn.hidden = !filtered;
   empty.hidden = results.length > 0;
   more.hidden = shown >= results.length;

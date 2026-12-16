@@ -529,3 +529,15 @@ test('the status tabs count what the other filters leave', async ({ page }) => {
   await page.locator('#search').fill('');
   await expect(watching).toHaveText(String(before));
 });
+
+test('a search with a typo still finds the title, and says so', async ({ page, request }) => {
+  await ready(page);
+  const data = await (await request.get('/data.json')).json();
+  // A long one-word title: drop its second letter to make the typo.
+  const target = data.items.find((i: { title: string }) => /^[A-Za-z]{8,}$/.test(i.title.split(' ')[0]!));
+  const word = target.title.split(' ')[0] as string;
+  const typo = word[0] + word.slice(2);
+  await page.locator('#search').fill(typo);
+  await expect(page.locator('#result-count')).toContainText(`No exact match for “${typo}”`);
+  await expect(page.locator(`#anime-list .item[data-key="${target.key}"]`)).toBeVisible();
+});
