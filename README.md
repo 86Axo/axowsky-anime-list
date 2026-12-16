@@ -94,9 +94,9 @@ Open `/admin` and sign in with GitHub. The panel has two tabs.
 
 **Notes and scores.** Search or filter the list, click a title and edit:
 
-- **My score** (1–100): type a number or drag the slider; the tier badge next to it updates as you go. Leave it empty to keep the OglądajAnime score × 10.
+- **My score** (1–100): type a number or drag the slider; the tier badge next to it updates as you go. Leave it empty to keep the OglądajAnime score × 10. **No score** under it shows the title with no score at all (the row is marked "no score"); the number is kept for when you untick it. A Plan to Watch title shows no score either way.
 - **Status and progress**: the status and the episodes watched. Picking Completed fills in every episode, Plan to Watch sets 0. For a title on your OglądajAnime list the change is kept with your notes, next to what the list said at the time; the page shows your change until the list says something new for that title, and from then on the list wins again (the row is marked "own progress" while your change is in effect). For a title added by hand it changes the title itself.
-- **To check**: this filter (with how many) leaves the titles whose status, episodes and score do not fit together, each marked with why: Watching with every episode, Completed with episodes missing, Plan to Watch with episodes watched or with a score. The page shows the list as it is; these are for you to fix here.
+- **To check**: this filter (with how many) leaves the titles whose status, episodes and score do not fit together, each marked with why: Watching with every episode, Completed with episodes missing, Plan to Watch with episodes watched. The page shows the list as it is; these are for you to fix here.
 - **Favorite quote or scene**: a line or a moment (up to 300 characters) and, optionally, who says it. The details panel shows it as a quote.
 - **Favorite character**: pick one from the cast shown under the field, or type a name (a first name or nickname is enough). The panel gets the cast from AniList in your browser and saves the picture of the character you chose. (It cannot be done on the server: AniList refuses requests from Cloudflare Workers.) The public page shows the picture and the name directly on the row.
 - **Honorable mention**: a checkbox that marks the title in gold (see "Changing the rating system").
@@ -159,7 +159,7 @@ I rate strictly: 50 already means "OK" and most titles land between 50 and 85. S
 | 10–19 | Z | Garbage |
 | 1–9 | Z− | Unwatchable |
 
-The final score is the refined score when set, otherwise the OA score × 10 (OA 1 → Z, 5 → D, 9 → S, 10 → S+). The "+" tiers in between are reached with a refined score (65 → C+). A score on a Plan to Watch entry is shown in the list but left out of the Top 10, the mean score and the tier chart. In the list every badge has the same width, so letters, numbers and labels line up from row to row.
+The final score is the refined score when set, otherwise the OA score × 10 (OA 1 → Z, 5 → D, 9 → S, 10 → S+). The "+" tiers in between are reached with a refined score (65 → C+). A Plan to Watch title shows no score at all, and neither does one marked "No score" in the admin panel; a refined score on either is kept and shows again once the title is started or the mark is taken off. In the list every badge has the same width, so letters, numbers and labels line up from row to row.
 
 No badge carries icons or glyphs; the top of the scale stands out by finish instead.
 
@@ -176,7 +176,7 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 - **Best by genre.** My top three in each of the eight genres I watch most. A click on a card (anywhere but on a title) shows the full list filtered to that genre; the count on the card is the number of titles that list will show. A click on a title opens its details.
 - **Hot takes.** The five titles I rate furthest above the community, and the five furthest below, with the gap in points. Plan to Watch entries are left out, and so is anything less than five points apart.
 - **Favorite characters.** Everyone picked as a favorite character in the admin panel, from my best-rated titles down. About 18 are shown, rounded up to whole rows of the grid (21 with seven to a row); "Show all" opens the rest. A character picked for several titles appears once, with "+1" for the others.
-- **Community column.** The list has a "Community" column with the community score and my gap to it (+17 green, −12 red), for every title I gave a score (Plan to Watch included). It can be sorted by. Narrow screens leave the column out; the details panel still has it.
+- **Community column.** The list has a "Community" column with the community score and my gap to it (+17 green, −12 red), for every title that shows a score. It can be sorted by. Narrow screens leave the column out; the details panel still has it.
 - **Tier list view.** The third view button (next to list and grid) lays every title that passes the filters out as covers in one row per tier, S+ at the top. Filters, search and sorting still apply; `?view=tiers` links straight to it.
 - **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
 - **A link to one title.** While the panel is open the address says which title it is (`?anime=mal:41457`), so it can be copied, or "Copy link" in the panel used. Opening such a link opens the panel. The open panel is its own step in the browser history, so Back (the gesture on a phone) closes it instead of leaving the page.

@@ -42,6 +42,7 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
   const quote = text(r.quote, LIMITS.quote);
   const out: Annotation = {
     refinedScore: score !== null && score >= 1 && score <= 100 ? score : null,
+    noScore: r.noScore === true,
     review: text(r.review, LIMITS.review),
     tags,
     favoriteCharacter,
@@ -93,6 +94,7 @@ export function applyProgress(
 /** Nothing worth keeping. Aliases alone are bookkeeping, not content. */
 export const isEmptyAnnotation = (a: Annotation): boolean =>
   a.refinedScore === null &&
+  !a.noScore &&
   a.review === null &&
   a.tags.length === 0 &&
   a.favoriteCharacter === null &&
@@ -119,7 +121,7 @@ export function annotationsFingerprint(map: AnnotationMap): string {
       .sort()
       .map((k) => {
         const a = map[k]!;
-        return [k, a.refinedScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
+        return [k, a.refinedScore, a.noScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
       }),
   );
 }

@@ -86,15 +86,30 @@ export function annotationFor(item: Pick<ListItem, 'key' | 'altKey'>, annotation
   return findAnnotation(item, annotations)?.annotation;
 }
 
+/**
+ * The score a title shows: none while it is Plan to Watch (a score on something not started is a
+ * hope, not a rating) or when I marked it "no score"; else my refined score or my list's. A
+ * refined score is kept either way and comes back once the title is started or the mark is off.
+ */
+export function shownScore(
+  oaScore: number | null,
+  a: Pick<Annotation, 'refinedScore' | 'noScore'> | null | undefined,
+  status: Status,
+): number | null {
+  if (status === 'Plan to Watch' || a?.noScore) return null;
+  return finalScore(oaScore, a?.refinedScore);
+}
+
 export function annotate(items: ListItem[], annotations: AnnotationMap): ViewItem[] {
   const index = indexAnnotations(annotations);
   return items.map((item) => {
     const a = findAnnotation(item, annotations, index)?.annotation;
-    const final = finalScore(item.score, a?.refinedScore);
+    // Status and episodes changed in the admin panel, while my list has not moved on since.
+    const progress = item.manual ? { status: item.status, watched: item.watched } : applyProgress(item, a?.progress);
+    const final = shownScore(item.score, a, progress.status);
     return {
       ...item,
-      // Status and episodes changed in the admin panel, while my list has not moved on since.
-      ...(item.manual ? {} : applyProgress(item, a?.progress)),
+      ...progress,
       final,
       tierId: tierFor(final)?.id ?? null,
       tags: a?.tags ?? [],
@@ -109,10 +124,7 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
   });
 }
 
-/**
- * A score on something I have not started is a hope, not a rating: it is shown in
- * the list but left out of the Top 10, the mean score and the tier chart.
- */
+/** A title with a score that counts: in the Top 10, the mean score and the tier chart. */
 export const isRated = (i: ViewItem): boolean => i.final !== null && i.status !== 'Plan to Watch';
 
 export interface Stats {

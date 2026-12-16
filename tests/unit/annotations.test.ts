@@ -38,8 +38,9 @@ const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
 
 describe('sanitizeAnnotation', () => {
   it('keeps valid fields and trims text', () => {
-    expect(sanitizeAnnotation({ refinedScore: 92, review: '  great  ', tags: [' a ', 'b', 'a', ''], favoriteCharacter: ' Yona ' })).toEqual({
+    expect(sanitizeAnnotation({ refinedScore: 92, noScore: true, review: '  great  ', tags: [' a ', 'b', 'a', ''], favoriteCharacter: ' Yona ' })).toEqual({
       refinedScore: 92,
+      noScore: true,
       review: 'great',
       tags: ['a', 'b'],
       favoriteCharacter: 'Yona',
@@ -56,7 +57,7 @@ describe('sanitizeAnnotation', () => {
     expect(sanitizeAnnotation({ refinedScore: 0 }).refinedScore).toBeNull();
     expect(sanitizeAnnotation({ refinedScore: 101 }).refinedScore).toBeNull();
     expect(sanitizeAnnotation({ refinedScore: '90' }).refinedScore).toBeNull();
-    expect(sanitizeAnnotation({ tags: 'nope', review: 5 })).toMatchObject({ tags: [], review: null });
+    expect(sanitizeAnnotation({ tags: 'nope', noScore: false, review: 5 })).toMatchObject({ tags: [], review: null });
     expect(isEmptyAnnotation(sanitizeAnnotation(null))).toBe(true);
   });
 
@@ -127,7 +128,7 @@ describe('model', () => {
   ];
 
   it('applies refined scores by key and by the OA fallback key', () => {
-    const view = annotate(items, { 'oa:a': { refinedScore: 96, review: null, tags: ['x'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] }, 'oa:f': { refinedScore: 55, review: 'ok', tags: [], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] } });
+    const view = annotate(items, { 'oa:a': { refinedScore: 96, noScore: false, review: null, tags: ['x'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] }, 'oa:f': { refinedScore: 55, noScore: false, review: 'ok', tags: [], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] } });
     expect(view.find((i) => i.title === 'A')).toMatchObject({ final: 96, tierId: 'sp', tags: ['x'] });
     expect(view.find((i) => i.title === 'B')).toMatchObject({ final: 100, tierId: 'sp' });
     expect(view.find((i) => i.title === 'F')).toMatchObject({ final: 55, tierId: 'dp', review: 'ok' });
@@ -142,6 +143,7 @@ describe('model', () => {
   it('lets a manual order decide between titles with the same score, and never across scores', () => {
     const note = (topOrder: number | null) => ({
       refinedScore: null,
+      noScore: false,
       review: null,
       tags: [],
       favoriteCharacter: null,
@@ -265,7 +267,7 @@ describe('list state', () => {
 describe('render', () => {
   it('escapes data in HTML', () => {
     expect(esc(`<img src=x onerror="alert('x')">&`)).toBe('&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;&amp;');
-    const html = renderItem(annotate([item('<b>Evil</b>')], { 'oa:<b>evil</b>': { refinedScore: null, review: '<script>x</script>', tags: ['<i>'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] } })[0]!);
+    const html = renderItem(annotate([item('<b>Evil</b>')], { 'oa:<b>evil</b>': { refinedScore: null, noScore: false, review: '<script>x</script>', tags: ['<i>'], favoriteCharacter: null, favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] } })[0]!);
     expect(html).not.toContain('<b>Evil</b>');
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;b&gt;Evil&lt;/b&gt;');
@@ -398,7 +400,7 @@ describe('favorite character picture', () => {
   it('shows the favorite character with its picture without any click, and keeps the review expandable', () => {
     const img = 'https://s4.anilist.co/file/anilistcdn/character/medium/lena.png';
     const withPicture = annotate([item('X')], {
-      'oa:x': { refinedScore: null, review: 'Long thoughts.', tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
+      'oa:x': { refinedScore: null, noScore: false, review: 'Long thoughts.', tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: img, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
     })[0]!;
     const html = renderItem(withPicture);
     expect(html).toContain(`<img class="fav__avatar" src="${img}" width="28" height="28" alt="" loading="lazy"`);
@@ -408,7 +410,7 @@ describe('favorite character picture', () => {
     expect(details).toContain('Long thoughts.');
     expect(details).not.toContain('Lena');
     const withoutPicture = annotate([item('X')], {
-      'oa:x': { refinedScore: null, review: null, tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
+      'oa:x': { refinedScore: null, noScore: false, review: null, tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
     })[0]!;
     expect(renderItem(withoutPicture)).not.toContain('fav__avatar');
     expect(renderItem(withoutPicture)).not.toContain('<details');

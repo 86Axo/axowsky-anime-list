@@ -67,6 +67,8 @@ export interface Dataset {
 /** Personal annotation stored in D1, keyed by AnimeEntry.key. */
 export interface Annotation {
   refinedScore: number | null;
+  /** Shown with no score at all, whatever my list or `refinedScore` says (which is kept). */
+  noScore: boolean;
   review: string | null;
   tags: string[];
   favoriteCharacter: string | null;

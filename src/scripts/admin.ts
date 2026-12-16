@@ -12,7 +12,7 @@ import {
 import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
 import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries, type ManualEntry } from '../lib/entries';
-import { annotate, rankRated, type ListItem, type ViewItem } from '../lib/model';
+import { annotate, rankRated, shownScore, type ListItem, type ViewItem } from '../lib/model';
 import { mentionChip, tierBadge } from '../lib/render';
 import { STATUSES, type Annotation, type AnnotationMap, type Status } from '../lib/types';
 import { initThemeToggle } from './theme';
@@ -174,12 +174,10 @@ const rowItems = new Map<string, ListItem>();
 function toCheck(item: ListItem): string[] {
   const { status, watched } = shownProgress(item);
   const total = item.total;
-  const scored = finalScore(item.score, current(item).refinedScore) !== null;
   const out: string[] = [];
   if (status === 'Watching' && total && watched >= total) out.push('all episodes, still Watching');
   if (status === 'Completed' && total && watched < total) out.push(`Completed at ${watched} of ${total}`);
   if (status === 'Plan to Watch' && watched > 0) out.push('episodes watched, Plan to Watch');
-  if (status === 'Plan to Watch' && scored) out.push('scored, Plan to Watch');
   return out;
 }
 
@@ -192,9 +190,10 @@ function updateHead(item: ListItem): void {
   const marks = row.querySelector<HTMLElement>('.adm-row__marks')!;
   marks.replaceChildren();
   const badge = el('span');
-  badge.innerHTML = tierBadge(finalScore(item.score, a.refinedScore));
+  badge.innerHTML = tierBadge(shownScore(item.score, a, shownProgress(item).status));
   marks.append(badge);
   const add = (text: string) => marks.append(el('span', 'adm-mark', text));
+  if (a.noScore) add('no score');
   if (a.highlight) add('✧ honorable mention');
   if (a.refinedScore !== null) add('own score');
   if (a.favoriteCharacter) add(a.favoriteCharacter);
@@ -223,6 +222,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const avatar = q<HTMLImageElement>('[data-avatar]');
   const castBox = q<HTMLElement>('[data-cast]');
   const highlightBox = q<HTMLInputElement>('[data-highlight]');
+  const noScoreBox = q<HTMLInputElement>('[data-noscore]');
+  const scoreHint = q<HTMLElement>('[data-score-hint]');
   const tagList = q<HTMLUListElement>('[data-tags]');
   const tagInput = q<HTMLInputElement>('[name="tags"]');
   const suggestBox = q<HTMLElement>('[data-suggest]');
@@ -243,7 +244,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const status = q<HTMLElement>('.adm-status');
 
   const base = finalScore(item.score, null);
-  q<HTMLElement>('[data-score-hint]').textContent =
+  const baseHint =
     item.score !== null
       ? `Your OglądajAnime score is ${item.score}/10, shown as ${base}. Leave the box empty to keep that.`
       : 'Not rated on OglądajAnime. Leave the box empty to keep it unrated.';
@@ -268,6 +269,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     const raw = score.value.trim();
     return sanitizeAnnotation({
       refinedScore: raw === '' ? null : Number(raw),
+      noScore: noScoreBox.checked,
       tags: [...tags, ...parseTags(tagInput.value)],
       favoriteCharacter: character.value,
       favoriteCharacterImage: pictureFor(character.value),
@@ -302,6 +304,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       scoreInvalid() ||
       progressDirty() ||
       n.refinedScore !== a.refinedScore ||
+      n.noScore !== a.noScore ||
       n.review !== a.review ||
       n.favoriteCharacter !== a.favoriteCharacter ||
       // A picture that became available for an unchanged name is worth saving too.
@@ -387,8 +390,16 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   /** Re-derive everything that depends on the current field values. */
   function refresh(): void {
     const n = read();
-    preview.innerHTML = tierBadge(finalScore(item.score, n.refinedScore)) + mentionChip({ highlight: n.highlight });
+    // What the page will show with the status as picked below: nothing while it is Plan to Watch.
+    const planned = statusSelect.value === 'Plan to Watch';
+    preview.innerHTML = tierBadge(shownScore(item.score, n, statusSelect.value as Status)) + mentionChip({ highlight: n.highlight });
     range.value = String(n.refinedScore ?? base ?? 50);
+    score.disabled = range.disabled = n.noScore;
+    scoreHint.textContent = n.noScore
+      ? 'The page shows no score for this title. Your score above is kept, for when you untick this.'
+      : planned
+        ? 'Plan to Watch titles show no score on the page. Your score is kept and shows once you start it.'
+        : baseHint;
     counter.textContent = `${review.value.length} / ${LIMITS.review}`;
 
     const picture = n.favoriteCharacterImage;
@@ -427,6 +438,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     quote.value = a.quote ?? '';
     quoteBy.value = a.quoteBy ?? '';
     highlightBox.checked = a.highlight;
+    noScoreBox.checked = a.noScore;
     tagInput.value = '';
     tags = [...a.tags];
     renderTags();
@@ -460,6 +472,10 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   }
 
   score.addEventListener('input', () => {
+    delete status.dataset.kind;
+    refresh();
+  });
+  noScoreBox.addEventListener('change', () => {
     delete status.dataset.kind;
     refresh();
   });

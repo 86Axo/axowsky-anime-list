@@ -38,18 +38,21 @@ describe('community score', () => {
     expect(communityScore(2, null, null)).toBeNull();
   });
 
-  it('measures my gap for every title I gave a score, Plan to Watch included', () => {
-    const [a, b, c] = annotate(
+  it('measures my gap for every title that shows a score', () => {
+    const [a, b, c, d] = annotate(
       [
         item('A', { score: 9, community: { score: 70, source: 'anilist' } }),
         item('B', { score: 9, status: 'Plan to Watch', community: { score: 70, source: 'anilist' } }),
         item('C', { score: null, community: { score: 70, source: 'anilist' } }),
+        item('E', { score: 9, community: { score: 70, source: 'anilist' } }),
       ],
-      {},
+      { 'oa:e': sanitizeAnnotation({ noScore: true, refinedScore: 95 }) },
     );
     expect(scoreGap(a!)).toBe(20);
-    expect(scoreGap(b!)).toBe(20);
+    // Plan to Watch and "no score" show no score, so no gap either.
+    expect(scoreGap(b!)).toBeNull();
     expect(scoreGap(c!)).toBeNull();
+    expect(scoreGap(d!)).toBeNull();
     // Items built before the community field existed fall back to their MAL score.
     expect(communityOf(item('D', { malScore: 7.1 }))).toEqual({ score: 71, source: 'mal' });
   });
@@ -240,5 +243,34 @@ describe('details panel', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('<script>q');
     expect(html).not.toContain('<i>who');
+  });
+});
+
+describe('titles with no score', () => {
+  it('shows no score for Plan to Watch or "no score", and keeps my own score for later', () => {
+    const notes = {
+      'oa:planned': sanitizeAnnotation({ refinedScore: 99, highlight: true }),
+      'oa:hidden': sanitizeAnnotation({ refinedScore: 90, noScore: true }),
+      // Planned on my list, but started in the admin panel: my score is back.
+      'oa:started': sanitizeAnnotation({
+        refinedScore: 97,
+        progress: { status: 'Watching', watched: 1, baseStatus: 'Plan to Watch', baseWatched: 0 },
+      }),
+    };
+    const [planned, hidden, started, plain] = annotate(
+      [
+        item('Planned', { score: 9, status: 'Plan to Watch', watched: 0 }),
+        item('Hidden', { score: 8 }),
+        item('Started', { score: 9, status: 'Plan to Watch', watched: 0 }),
+        item('Plain', { score: 8 }),
+      ],
+      notes,
+    );
+    expect([planned!.final, planned!.tierId, planned!.highlight]).toEqual([null, null, true]);
+    expect([hidden!.final, hidden!.tierId]).toEqual([null, null]);
+    expect([started!.status, started!.final]).toEqual(['Watching', 97]);
+    expect(plain!.final).toBe(80);
+    // "No score" alone is worth keeping.
+    expect(sanitizeAnnotation({ noScore: true }).noScore).toBe(true);
   });
 });

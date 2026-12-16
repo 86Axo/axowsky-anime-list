@@ -283,3 +283,21 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   expect(await titleAt(0)).toBe(one);
   await context.close();
 });
+
+test('"no score" is stored, keeps my score, and the page shows the title without one', async ({ request, page }) => {
+  const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId) };
+  const data = await (await request.get('/data.json')).json();
+  const target = data.items.find((i: { status: string; score: number | null }) => i.status === 'Dropped' && i.score !== null);
+  const targetUrl = `/api/annotations/${encodeURIComponent(target.key)}`;
+  try {
+    const saved = await request.put(targetUrl, { data: { refinedScore: 88, noScore: true }, headers });
+    expect((await saved.json()).annotation).toMatchObject({ refinedScore: 88, noScore: true });
+    expect((await (await request.get('/api/annotations')).json()).annotations[target.key]).toMatchObject({ refinedScore: 88, noScore: true });
+    await page.goto('/?status=dropped');
+    const row = page.locator(`#anime-list .item[data-key="${target.key}"]`);
+    await expect(row).toBeVisible();
+    await expect(row.locator('.tier--none')).toHaveText('Not rated');
+  } finally {
+    await request.delete(targetUrl, { headers });
+  }
+});

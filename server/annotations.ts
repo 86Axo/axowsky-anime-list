@@ -4,6 +4,8 @@ import type { Annotation, AnnotationMap } from '../src/lib/types';
 interface Row {
   key: string;
   refined_score: number | null;
+  /** 1 = no score. Missing (undefined) until migration 0009 has run. */
+  no_score?: number | null;
   review: string | null;
   tags: string;
   favorite_character: string | null;
@@ -42,6 +44,7 @@ const parseList = (cell: string | null): unknown => {
 function fromRow(row: Row): Annotation {
   return sanitizeAnnotation({
     refinedScore: row.refined_score,
+    noScore: row.no_score === 1,
     review: row.review,
     tags: parseList(row.tags),
     favoriteCharacter: row.favorite_character,
@@ -110,10 +113,11 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
   const updatedAt = new Date().toISOString();
   await db
     .prepare(
-      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, progress, aliases, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, progress, aliases, updated_at, no_score)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
        ON CONFLICT (key) DO UPDATE SET
          refined_score = excluded.refined_score,
+         no_score = excluded.no_score,
          review = excluded.review,
          tags = excluded.tags,
          favorite_character = excluded.favorite_character,
@@ -140,6 +144,7 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
       a.progress ? JSON.stringify(a.progress) : null,
       a.aliases.length > 0 ? JSON.stringify(a.aliases) : null,
       updatedAt,
+      a.noScore ? 1 : 0,
     )
     .run();
   return { ...a, updatedAt };
