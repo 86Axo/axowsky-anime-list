@@ -666,7 +666,12 @@
     "favoriteCharacter": "Yona",
     "favoriteCharacterImage": "https://s4.anilist.co/file/anilistcdn/character/medium/b43814-M0nlr2AP7vY0.png",
     "highlight": false,
-    "progress": null,
+    "progress": {
+      "baseStatus": "Watching",
+      "baseWatched": 24,
+      "status": "Completed",
+      "watched": 24
+    },
     "quote": null,
     "quoteBy": null,
     "refinedScore": 96,
@@ -846,7 +851,12 @@
     "favoriteCharacter": "Shirayuki",
     "favoriteCharacterImage": "https://s4.anilist.co/file/anilistcdn/character/medium/b18323-yDl2JX1vF19h.png",
     "highlight": false,
-    "progress": null,
+    "progress": {
+      "baseStatus": "Watching",
+      "baseWatched": 12,
+      "status": "Completed",
+      "watched": 12
+    },
     "quote": null,
     "quoteBy": null,
     "refinedScore": 75,
@@ -3953,21 +3963,6 @@
     "quote": null,
     "quoteBy": null,
     "refinedScore": 54,
-    "review": null,
-    "tags": [],
-    "topOrder": null
-  },
-  "mal:63120": {
-    "aliases": [
-      "oa:akatsuki-no-yona-zoku-hen"
-    ],
-    "favoriteCharacter": "Yona",
-    "favoriteCharacterImage": "https://s4.anilist.co/file/anilistcdn/character/medium/b43814-M0nlr2AP7vY0.png",
-    "highlight": false,
-    "progress": null,
-    "quote": null,
-    "quoteBy": null,
-    "refinedScore": 95,
     "review": null,
     "tags": [],
     "topOrder": null
