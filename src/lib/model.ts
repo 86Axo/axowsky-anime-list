@@ -1,5 +1,5 @@
 import { finalScore, tierFor, TIERS } from '../config/rating';
-import { applyProgress, findAnnotation, indexAnnotations } from './annotations';
+import { applyProgress, findAnnotation, indexAnnotations, settleStatus } from './annotations';
 import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
 
@@ -104,8 +104,12 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
   const index = indexAnnotations(annotations);
   return items.map((item) => {
     const a = findAnnotation(item, annotations, index)?.annotation;
-    // Status and episodes changed in the admin panel, while my list has not moved on since.
-    const progress = item.manual ? { status: item.status, watched: item.watched } : applyProgress(item, a?.progress);
+    // Status and episodes changed in the admin panel, while my list has not moved on since; with
+    // every episode watched, Completed.
+    const progress = settleStatus(
+      item.manual ? { status: item.status, watched: item.watched } : applyProgress(item, a?.progress),
+      item.total,
+    );
     const final = shownScore(item.score, a, progress.status);
     return {
       ...item,

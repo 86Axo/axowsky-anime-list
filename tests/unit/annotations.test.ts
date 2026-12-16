@@ -24,7 +24,8 @@ const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
   image: null,
   status: 'Completed',
   score: 7,
-  watched: 12,
+  // Every episode would make a title Completed, so other statuses default to part-watched.
+  watched: extra.status === 'Plan to Watch' ? 0 : extra.status && extra.status !== 'Completed' ? 4 : 12,
   total: 12,
   type: 'TV',
   added: '2024-03-01T10:00:00',
@@ -170,7 +171,8 @@ describe('model', () => {
 
   it('computes stats without counting plan-to-watch scores', () => {
     const s = computeStats(annotate(items, {}));
-    expect(s).toMatchObject({ total: 6, completed: 3, episodes: 12 + 12 + 3 + 0 + 12 + 12, rated: 4 });
+    // E is "Watching" with every episode, so it counts as Completed.
+    expect(s).toMatchObject({ total: 6, completed: 4, episodes: 12 + 12 + 3 + 0 + 12 + 12, rated: 4 });
     expect(s.meanScore).toBeCloseTo((100 + 100 + 90 + 40) / 4);
     expect(s.hours).toBe(Math.round((51 * 24) / 60));
   });
@@ -178,7 +180,8 @@ describe('model', () => {
   it('lists only part-watched shows as in progress', () => {
     const { shown, totalWatching } = inProgress(annotate(items, {}));
     expect(shown.map((i) => i.title)).toEqual(['C']);
-    expect(totalWatching).toBe(2);
+    // E has every episode watched: Completed, not Watching.
+    expect(totalWatching).toBe(1);
   });
 
   it('counts tiers in order, including empty ones', () => {

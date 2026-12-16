@@ -15,7 +15,8 @@ const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
   image: null,
   status: 'Completed',
   score: 7,
-  watched: 12,
+  // Every episode would make a title Completed, so other statuses default to part-watched.
+  watched: extra.status === 'Plan to Watch' ? 0 : extra.status && extra.status !== 'Completed' ? 4 : 12,
   total: 12,
   type: 'TV',
   added: '2024-03-01T10:00:00',
@@ -272,5 +273,30 @@ describe('titles with no score', () => {
     expect(plain!.final).toBe(80);
     // "No score" alone is worth keeping.
     expect(sanitizeAnnotation({ noScore: true }).noScore).toBe(true);
+  });
+});
+
+describe('every episode watched', () => {
+  it('shows the title as Completed, but not when the total is unknown or episodes are missing', () => {
+    const [done, airing, unknown, planned, changed] = annotate(
+      [
+        item('Done', { status: 'Watching', watched: 24, total: 24 }),
+        item('Airing', { status: 'Watching', watched: 11, total: 24 }),
+        item('Unknown', { status: 'Watching', watched: 11, total: null }),
+        item('Planned', { status: 'Plan to Watch', watched: 1, total: 1, score: 8 }),
+        item('Changed', { status: 'Watching', watched: 3, total: 12 }),
+      ],
+      {
+        // Set to all episodes in the admin panel.
+        'oa:changed': sanitizeAnnotation({ progress: { status: 'Watching', watched: 12, baseStatus: 'Watching', baseWatched: 3 } }),
+      },
+    );
+    expect(done!.status).toBe('Completed');
+    expect(airing!.status).toBe('Watching');
+    expect(unknown!.status).toBe('Watching');
+    // A film watched in full is finished too, and so it shows its score.
+    expect([planned!.status, planned!.final]).toEqual(['Completed', 80]);
+    expect([changed!.status, changed!.watched]).toEqual(['Completed', 12]);
+    expect(computeStats([done!, airing!]).completed).toBe(1);
   });
 });

@@ -91,6 +91,17 @@ export function applyProgress(
   return { status: progress.status, watched: item.total !== null ? Math.min(progress.watched, item.total) : progress.watched };
 }
 
+/**
+ * Every episode watched means the title is finished, whatever status the list still gives it
+ * (Watching 24/24 becomes Completed). An unknown episode total changes nothing.
+ */
+export function settleStatus(
+  p: { status: Status; watched: number },
+  total: number | null,
+): { status: Status; watched: number } {
+  return total !== null && total > 0 && p.watched >= total && p.status !== 'Completed' ? { ...p, status: 'Completed' } : p;
+}
+
 /** Nothing worth keeping. Aliases alone are bookkeeping, not content. */
 export const isEmptyAnnotation = (a: Annotation): boolean =>
   a.refinedScore === null &&

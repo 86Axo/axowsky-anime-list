@@ -8,6 +8,7 @@ import {
   sanitizeAnnotation,
   sanitizeAnnotationMap,
   sanitizeProgress,
+  settleStatus,
 } from '../lib/annotations';
 import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
@@ -83,11 +84,15 @@ const current = (item: ListItem): Annotation => findAnnotation(item, annotations
  * OglądajAnime list, my change from this panel while the list has not moved on since.
  */
 const shownProgress = (item: ListItem): { status: Status; watched: number } =>
-  item.manual ? { status: item.status, watched: item.watched } : applyProgress(item, current(item).progress);
+  settleStatus(item.manual ? { status: item.status, watched: item.watched } : applyProgress(item, current(item).progress), item.total);
+/** What the page shows from my OglądajAnime list alone (every episode watched: Completed). */
+const listProgress = (item: ListItem): { status: Status; watched: number } =>
+  settleStatus({ status: item.status, watched: item.watched }, item.total);
 /** A change from this panel that is in effect (not overtaken by a newer list). */
 const progressInEffect = (item: ListItem): boolean => {
   const p = shownProgress(item);
-  return !item.manual && (p.status !== item.status || p.watched !== item.watched);
+  const list = listProgress(item);
+  return !item.manual && (p.status !== list.status || p.watched !== list.watched);
 };
 
 /** Save one annotation. Returns what the server stored, or throws with a readable message. */
@@ -175,7 +180,6 @@ function toCheck(item: ListItem): string[] {
   const { status, watched } = shownProgress(item);
   const total = item.total;
   const out: string[] = [];
-  if (status === 'Watching' && total && watched >= total) out.push('all episodes, still Watching');
   if (status === 'Completed' && total && watched < total) out.push(`Completed at ${watched} of ${total}`);
   if (status === 'Plan to Watch' && watched > 0) out.push('episodes watched, Plan to Watch');
   return out;
@@ -279,10 +283,18 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       quoteBy: quoteBy.value,
       topOrder: current(item).topOrder,
       // A title on my OglądajAnime list keeps my change as a note, next to what the list said.
-      progress: item.manual
-        ? null
-        : sanitizeProgress({ ...readProgress(), baseStatus: item.status, baseWatched: item.watched }),
+      progress: item.manual ? null : progressChange(),
     });
+  };
+  /**
+   * The status and episodes typed, as a change to keep next to what the list says; none when they
+   * are what the page shows from the list anyway (Completed for a "Watching 24/24" there).
+   */
+  const progressChange = () => {
+    const p = readProgress();
+    const list = listProgress(item);
+    if (p && p.status === list.status && p.watched === list.watched) return null;
+    return sanitizeProgress({ ...p, baseStatus: item.status, baseWatched: item.watched });
   };
   const scoreInvalid = (): boolean => score.value.trim() !== '' && read().refinedScore === null;
   /** Status and episodes as typed; null when the number is not valid. */
