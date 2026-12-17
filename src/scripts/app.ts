@@ -420,11 +420,9 @@ activityBox.addEventListener('pointerleave', hideTip);
 // Every title on the page (rows, cards, covers, characters) carries a button with data-open.
 const dialog = $<HTMLDialogElement>('details');
 const dialogBody = $('details-body');
-// The cover of the title that was opened flies into the panel, and back when it closes. It is
-// matched by its view-transition name, set on one cover at a time.
-const FLY = 'details-cover';
+// The cover of the title that was opened flies into the panel, and back when it closes.
 let flyFrom: HTMLElement | null = null;
-const canFly = () => Boolean(document.startViewTransition) && !reducedMotion.matches;
+const canFly = () => !reducedMotion.matches && 'showPopover' in HTMLElement.prototype;
 /**
  * The cover (with its frame and bookmark) next to the button that opened the panel. Character
  * portraits are not covers, so a character opens the panel without the flight.
@@ -485,14 +483,9 @@ document.addEventListener('click', (e) => {
 /** Open the panel for a title; its cover flies in from `btn`'s row when there is one on screen. */
 function showDetails(item: ViewItem, btn: HTMLElement | null): void {
   const open = () => {
-    if (flyFrom) {
-      // While the panel is open the cover is "in" it: its place in the page stays empty.
-      flyFrom.style.viewTransitionName = '';
-      flyFrom.style.visibility = 'hidden';
-    }
+    // While the panel is open the cover is "in" it: its place in the page stays empty.
+    if (flyFrom) flyFrom.style.visibility = 'hidden';
     dialogBody.innerHTML = renderDetails(item);
-    const to = dialogCover();
-    if (to && flyFrom) to.style.viewTransitionName = FLY;
     dialog.dataset.flying = flyFrom ? 'true' : 'false';
     dialog.showModal();
     dialog.querySelector<HTMLElement>('[data-close]')?.focus();
@@ -517,24 +510,110 @@ function showDetails(item: ViewItem, btn: HTMLElement | null): void {
   void Promise.race([warmCover(item), new Promise((ok) => setTimeout(ok, 250))]).then(() => {
     if (ticket !== flightTicket || dialog.open) return; // another title was clicked meanwhile
     flyFrom = from;
-    flyFrom.style.viewTransitionName = FLY;
-    fly('open', open);
+    const start = from.getBoundingClientRect();
+    open();
+    const to = dialogCover();
+    if (!to) return;
+    fly(to, start, 'open');
+    fadePanel('in');
   });
 }
 let flightTicket = 0;
 
-/**
- * Run a cover flight. The direction is put on the page for the CSS: opening shows only the
- * panel's large picture growing, closing only that picture shrinking back.
+/*
+ * The flight. A copy of the panel's large cover (with its frame, glow and bookmark), on top of
+ * everything, grows out of the row into the panel or shrinks back into the row, while the panel
+ * and the dimmed page behind it fade. Only transform and opacity change, which the graphics card
+ * does on its own. (A view transition looked the same, but it took a picture of the whole page
+ * first, which froze the page for a moment at every click.)
  */
-function fly(direction: 'open' | 'close', update: () => void): ViewTransition {
-  const root = document.documentElement;
-  root.dataset.fly = direction;
-  const transition = document.startViewTransition!(update);
-  void transition.finished.finally(() => {
-    if (root.dataset.fly === direction) delete root.dataset.fly;
+const FLIGHT = { duration: 380, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+const FADE = { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+let flight: { end: () => void } | null = null;
+
+function fly(to: HTMLElement, row: DOMRect, direction: 'open' | 'close', after?: () => void): void {
+  flight?.end();
+  const panel = to.getBoundingClientRect();
+  // The copy sits in a shallow copy of the panel's wrapper, so the tier's frame and glow still apply.
+  const holder = document.createElement('div');
+  holder.className = 'cover-flyer';
+  holder.popover = 'manual';
+  holder.setAttribute('aria-hidden', 'true');
+  holder.style.left = `${panel.left}px`;
+  holder.style.top = `${panel.top}px`;
+  const wrapper = to.parentElement!.cloneNode(false) as HTMLElement;
+  wrapper.style.display = 'contents';
+  const copy = to.cloneNode(true) as HTMLElement;
+  copy.style.inlineSize = `${panel.width}px`;
+  copy.style.blockSize = `${panel.height}px`;
+  wrapper.append(copy);
+  holder.append(wrapper);
+  document.body.append(holder);
+  holder.showPopover();
+  // The copy's endless effects keep the same beat as the panel's own.
+  const own = to.getAnimations({ subtree: true });
+  copy.getAnimations({ subtree: true }).forEach((a, i) => {
+    const start = own[i]?.startTime;
+    if (start !== null && start !== undefined) a.startTime = start;
   });
-  return transition;
+  to.style.visibility = 'hidden';
+  // The row's place, as a move and a scale of the panel's cover (the picture keeps its shape).
+  const scale = row.height / panel.height;
+  const dx = row.left + row.width / 2 - (panel.left + panel.width / 2);
+  const dy = row.top + row.height / 2 - (panel.top + panel.height / 2);
+  const atRow = { transform: `translate(${dx}px, ${dy}px) scale(${scale})` };
+  const atPanel = { transform: 'none' };
+  const move = holder.animate(direction === 'open' ? [atRow, atPanel] : [atPanel, atRow], { ...FLIGHT, fill: 'forwards' });
+  let done = false;
+  const end = (): void => {
+    if (done) return;
+    done = true;
+    flight = null;
+    move.cancel();
+    holder.remove();
+    to.style.visibility = '';
+    after?.();
+  };
+  flight = { end };
+  void move.finished.then(end, end);
+}
+
+/** The curve of FADE (and of the page's --ease): progress at time t of 0..1. */
+function easeAt(t: number): number {
+  // cubic-bezier(0.2, 0, 0, 1): find the curve's parameter for this time, then its progress.
+  const x = (u: number) => 3 * (1 - u) ** 2 * u * 0.2 + u ** 3;
+  const y = (u: number) => 3 * (1 - u) * u ** 2 + u ** 3;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (x(mid) < t) lo = mid;
+    else hi = mid;
+  }
+  return y((lo + hi) / 2);
+}
+/**
+ * The panel and the dim behind it fade in or out with the flight. Coming in, the dim also runs
+ * its own fade (backdrop-in, 240 ms) inside the panel's (160 ms), so it shows the two together.
+ */
+let fades: Animation[] = [];
+function fadePanel(direction: 'in' | 'out'): Animation {
+  for (const a of fades) a.cancel();
+  const frames = direction === 'in' ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }];
+  const dim =
+    direction === 'in'
+      ? Array.from({ length: 25 }, (_, i) => {
+          const ms = (i / 24) * 240;
+          return { offset: i / 24, opacity: easeAt(Math.min(ms / 160, 1)) * easeAt(ms / 240) };
+        })
+      : frames;
+  fades = [dialog.animate(frames, { ...FADE, fill: 'forwards' })];
+  try {
+    fades.push(dialog.animate(dim, { duration: direction === 'in' ? 240 : FADE.duration, easing: direction === 'in' ? 'linear' : FADE.easing, pseudoElement: '::backdrop', fill: 'forwards' }));
+  } catch {
+    // A browser that cannot animate the dim on its own shows it with its usual fade.
+  }
+  return fades[0]!;
 }
 
 /** Large covers fetched and decoded ahead of a click, by URL. */
@@ -573,20 +652,24 @@ dialogBody.addEventListener('click', (e) => {
     () => done && (done.textContent = 'Copy the address from the address bar'),
   );
 });
+let closing = false;
 function closeDetails(): void {
+  if (closing) return;
+  flight?.end();
   const to = dialogCover();
-  const back = flyFrom?.isConnected && to && canFly() ? flyFrom : null;
-  if (!back) {
+  const back = flyFrom?.isConnected && canFly() ? flyFrom : null;
+  if (!back || !to) {
     dialog.close();
     return;
   }
-  const transition = fly('close', () => {
-    to!.style.viewTransitionName = '';
-    back.style.viewTransitionName = FLY;
-    back.style.visibility = '';
+  // The row's cover stays hidden until the copy has landed on it.
+  flyFrom = null;
+  closing = true;
+  fly(to, back.getBoundingClientRect(), 'close', () => (back.style.visibility = ''));
+  void fadePanel('out').finished.finally(() => {
+    closing = false;
     dialog.close();
   });
-  void transition.finished.finally(() => (back.style.viewTransitionName = ''));
 }
 dialog.addEventListener('click', (e) => {
   // A click on the backdrop lands on the dialog itself; one on the close button on [data-close].
@@ -598,6 +681,8 @@ dialog.addEventListener('cancel', (e) => {
   closeDetails();
 });
 dialog.addEventListener('close', () => {
+  for (const a of fades) a.cancel();
+  fades = [];
   dialogBody.innerHTML = '';
   // Closed with the button, Escape or a click outside: step back over the panel's own entry.
   if (panelInHistory()) history.back();

@@ -204,6 +204,7 @@ The page keeps its effects but makes them cheap:
 
 - **Endless effects run only on screen.** The S+ glint, the perfect glow and ring and the drifting header covers pause while their element is off screen and continue in step when it is back (`runOnlyOnScreen` in `src/scripts/motion.ts`). Dozens of them running out of sight made scrolling stutter.
 - **Only opacity and transform move.** The perfect ring turns a square under a frame-shaped mask (`.cover-ring`) instead of changing a gradient's angle, and the breathing glow fades between its smallest and largest shadow on two layers instead of changing `box-shadow`. Both look the same and run on the graphics card, without repainting the page on every frame. Keep it that way when adding motion.
+- **The cover flight is a plain animation, not a view transition.** A copy of the panel's cover, shown as a popover above everything, moves and scales from the row into the panel while the panel fades (`fly()` in `src/scripts/app.ts`). A view transition looked the same but first took a picture of the whole page, which froze it for 50–130 ms at every click.
 - **Loading.** The stylesheet is inlined into the page, `data.json` is preloaded with the page, and the newest notes are requested at once, alongside it.
 
 Measured on a phone-like setup (4× slower CPU): scrolling went from about 21 to 60 frames a second, and the idle page went from keeping the main thread fully busy to almost nothing.

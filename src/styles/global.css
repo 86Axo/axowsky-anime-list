@@ -2970,28 +2970,25 @@ body::after {
     }
   }
 
-  /* The cover that flies into the details panel. */
-  ::view-transition-group(details-cover) {
-    animation-duration: 0.38s;
-    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  }
-  /* One picture flies, not two cross-fading: the panel's large, sharp cover. It grows out of the
-     row on the way in and shrinks back into it on the way out. */
-  ::view-transition-old(details-cover),
-  ::view-transition-new(details-cover) {
-    animation: none;
-    mix-blend-mode: normal;
-    block-size: 100%;
-    object-fit: cover;
-  }
-  html[data-fly='open']::view-transition-old(details-cover),
-  html[data-fly='close']::view-transition-new(details-cover) {
-    display: none;
-  }
   /* While a cover flies in, the panel does not slide in on its own as well. */
   .details-dialog[data-flying='true'][open] {
     animation: none;
   }
+}
+/* The copy of the panel's large cover that flies between its row and the panel (see fly() in app.ts). */
+.cover-flyer {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  inline-size: auto;
+  block-size: auto;
+  overflow: visible;
+  background: none;
+  color: inherit;
+  pointer-events: none;
+  transform-origin: 50% 50%;
 }
 @keyframes tier-in {
   from {

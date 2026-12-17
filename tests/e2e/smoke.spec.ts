@@ -365,12 +365,15 @@ test('the cover flies into the details panel and back, leaving nothing behind', 
   await row.click({ position: { x: box.width * 0.6, y: box.height - 6 } });
   const dialog = page.locator('#details');
   await expect(dialog).toBeVisible();
+  // While it flies, a copy of the cover is on top of everything.
+  await expect(page.locator('.cover-flyer')).toHaveCount(1);
+  await expect(page.locator('.cover-flyer')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  // The transition names are set on one cover at a time and cleared afterwards.
-  await expect
-    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('*')].filter((e) => e.style.viewTransitionName).length))
-    .toBe(0);
+  // The copy is gone once it has landed, and the row shows its own cover again.
+  await expect(page.locator('.cover-flyer')).toHaveCount(0);
+  await expect(row.locator('img.cover').locator('..')).toHaveCSS('visibility', 'visible');
+  await expect(dialog.locator('.details__cover')).toHaveCount(0);
 });
 
 test('nothing waits to animate when the system asks for reduced motion', async ({ page }) => {
