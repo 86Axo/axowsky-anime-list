@@ -47,7 +47,7 @@ import {
   renderWatching,
 } from '../lib/render';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
-import { countUp, flipRows, reducedMotion, revealOnce, tabGlider } from './motion';
+import { countUp, ENDLESS_EFFECTS, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import { initThemeToggle, initTitlesToggle } from './theme';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -55,6 +55,7 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 // The theme toggle must not wait for the data, and neither does the motion of the header and podium.
 initThemeToggle();
 initTitlesToggle();
+runOnlyOnScreen(ENDLESS_EFFECTS);
 
 // Phones: the section links scroll sideways and fade out at the right edge while there is more.
 const sectionNav = document.querySelector<HTMLElement>('.nav');
@@ -78,6 +79,13 @@ if (sectionNav) {
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
 revealOnce($('top-list'));
+
+// My newest notes and hand-added titles are asked for right away, alongside the list data,
+// instead of after the page is set up (see refresh()).
+const freshRequests = Promise.all([
+  getFresh<unknown>('/api/annotations', 'annotations'),
+  getFresh<unknown>('/api/entries', 'entries'),
+]).catch(() => null);
 
 // The list data is a separate static file, so the HTML stays small and paints early.
 const data = (await (await fetch('/data.json')).json()) as { items: ListItem[]; annotations: AnnotationMap; entries?: unknown };
@@ -673,10 +681,9 @@ async function getFresh<T>(path: string, field: string): Promise<T | undefined> 
 
 async function refresh(): Promise<void> {
   try {
-    const [freshAnnotations, freshEntries] = await Promise.all([
-      getFresh<unknown>('/api/annotations', 'annotations'),
-      getFresh<unknown>('/api/entries', 'entries'),
-    ]);
+    const fresh = await freshRequests;
+    if (!fresh) return; // API unreachable: the page keeps the data it was built with
+    const [freshAnnotations, freshEntries] = fresh;
     let changed = false;
     if (freshAnnotations !== undefined) {
       const next = sanitizeAnnotationMap(freshAnnotations);

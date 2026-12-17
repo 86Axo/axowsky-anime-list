@@ -135,3 +135,68 @@ export function flipRows(list: HTMLElement): { play: () => void } | null {
     },
   };
 }
+
+/**
+ * The endless effects (the S+ glint, the perfect glow and ring, the drifting header covers) run
+ * only while their element is on screen or close to it. Off screen nobody sees them, yet each
+ * frame of them still costs the browser work, and dozens at once made scrolling stutter.
+ *
+ * Nothing looks different: an effect that comes back into view continues from where it would be
+ * had it never stopped, so the glints still cross the badges together.
+ */
+export function runOnlyOnScreen(selector: string): void {
+  if (!('IntersectionObserver' in window) || !('getAnimations' in Element.prototype)) return;
+  const endless = (el: Element): Animation[] =>
+    el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity);
+  /** When each endless animation started, so it can be put back on its own clock. */
+  const started = new WeakMap<Animation, CSSNumberish>();
+  const onScreen = new WeakMap<Element, boolean>();
+  const sync = (el: Element): void => {
+    const visible = onScreen.get(el) ?? true;
+    for (const a of endless(el)) {
+      if (!started.has(a)) {
+        // Not started yet (it starts on the next frame): decide once it has a start time.
+        if (a.startTime === null) {
+          if (a.playState !== 'paused') a.ready.then(() => sync(el), () => {}); // rejected when the element goes away
+          continue;
+        }
+        started.set(a, a.startTime);
+      }
+      if (!visible) {
+        if (a.playState === 'running') a.pause();
+      } else if (a.playState === 'paused') {
+        a.play();
+        a.startTime = started.get(a)!;
+      }
+    }
+  };
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        onScreen.set(e.target, e.isIntersecting);
+        sync(e.target);
+      }
+    },
+    { rootMargin: '96px' },
+  );
+  const watch = (root: Element | Document): void => {
+    if (root instanceof Element && root.matches(selector)) io.observe(root);
+    root.querySelectorAll(selector).forEach((el) => io.observe(el));
+  };
+  const unwatch = (root: Element): void => {
+    if (root.matches(selector)) io.unobserve(root);
+    root.querySelectorAll(selector).forEach((el) => io.unobserve(el));
+  };
+  watch(document);
+  // Rows and cards are redrawn as the list is filtered or grows: follow them.
+  new MutationObserver((records) => {
+    for (const r of records) {
+      r.removedNodes.forEach((n) => n instanceof Element && unwatch(n));
+      r.addedNodes.forEach((n) => n instanceof Element && watch(n));
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
+/** Everything that animates without end (see global.css, "The motion"). */
+export const ENDLESS_EFFECTS =
+  '.tier--top, .item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover, .hero__track';

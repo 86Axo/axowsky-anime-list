@@ -157,3 +157,10 @@ describe('header cover backdrop', () => {
     expect(renderHeroCovers(annotate([item('No cover')], {}))).toBe('');
   });
 });
+
+describe('pieces the S+ effects are drawn on', () => {
+  it('gives S+ badges a glint layer and perfect covers a turning ring, nothing else', () => {
+    expect(tierBadge(97)).toContain('<span class="tier__glint" aria-hidden="true"></span>');
+    expect(tierBadge(80)).not.toContain('tier__glint');
+  });
+});

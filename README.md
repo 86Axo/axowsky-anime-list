@@ -198,6 +198,16 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 - **Look.** Page and section titles, genre card names, chart titles and the hot takes columns are set in Outfit (self-hosted, like Inter), each section title with a short violet bar. The page scrollbar is thin and violet. Statuses in the list are tinted pills. A character's portrait ring takes the main color of their title's cover, and hovering a character shows every title they were picked for in full. On phones the section links sit in a second row of pills that scrolls sideways. A round button in the corner goes back to the top once the header is out of sight, and the footer signs off with the avatar.
 - **Background glow.** A soft violet light behind the header and the Top 10, and a faint grain. It is one self-contained block at the end of `src/styles/global.css` (“Background glow”): delete that block to go back to the plain background.
 
+## Performance
+
+The page keeps its effects but makes them cheap:
+
+- **Endless effects run only on screen.** The S+ glint, the perfect glow and ring and the drifting header covers pause while their element is off screen and continue in step when it is back (`runOnlyOnScreen` in `src/scripts/motion.ts`). Dozens of them running out of sight made scrolling stutter.
+- **Only opacity and transform move.** The perfect ring turns a square under a frame-shaped mask (`.cover-ring`) instead of changing a gradient's angle, and the breathing glow fades between its smallest and largest shadow on two layers instead of changing `box-shadow`. Both look the same and run on the graphics card, without repainting the page on every frame. Keep it that way when adding motion.
+- **Loading.** The stylesheet is inlined into the page, `data.json` is preloaded with the page, and the newest notes are requested at once, alongside it.
+
+Measured on a phone-like setup (4× slower CPU): scrolling went from about 21 to 60 frames a second, and the idle page went from keeping the main thread fully busy to almost nothing.
+
 ## Local development
 
 ```bash

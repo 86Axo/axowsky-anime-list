@@ -541,3 +541,21 @@ test('a search with a typo still finds the title, and says so', async ({ page, r
   await expect(page.locator('#result-count')).toContainText(`No exact match for “${typo}”`);
   await expect(page.locator(`#anime-list .item[data-key="${target.key}"]`)).toBeVisible();
 });
+
+test('endless effects pause off screen and pick up in step when back', async ({ page }) => {
+  await ready(page);
+  const top = page.locator('#top-list .tier--perfect').first();
+  await top.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const states = () =>
+    top.evaluate((el) => el.getAnimations({ subtree: true }).map((a) => [a.playState, Math.round(Number(a.startTime))] as const));
+  const running = await states();
+  expect(running.length).toBeGreaterThan(0);
+  expect(running.every(([s]) => s === 'running')).toBe(true);
+  await page.locator('#charts').scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await states()).every(([s]) => s === 'paused')).toBe(true);
+  await top.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await states()).every(([s]) => s === 'running')).toBe(true);
+  // Back on their own clock: the same start times as before the pause.
+  expect((await states()).map(([, t]) => t)).toEqual(running.map(([, t]) => t));
+});

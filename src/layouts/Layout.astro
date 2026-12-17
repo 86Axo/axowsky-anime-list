@@ -13,8 +13,10 @@ interface Props {
   path?: string;
   /** Origins to open a connection to early (the cover image hosts in use). */
   preconnect?: string[];
+  /** Data files the page's script fetches: their download starts with the page, not after the script. */
+  preloadFetch?: string[];
 }
-const { title = SITE.title, description = SITE.description, noindex = false, path = '/', preconnect = [] } = Astro.props;
+const { title = SITE.title, description = SITE.description, noindex = false, path = '/', preconnect = [], preloadFetch = [] } = Astro.props;
 const canonical = new URL(path, SITE.url).href;
 const ogImage = new URL('/og.png', SITE.url).href;
 ---
@@ -35,6 +37,7 @@ const ogImage = new URL('/og.png', SITE.url).href;
     <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={outfitLatin} as="font" type="font/woff2" crossorigin />
     {preconnect.map((origin) => <link rel="preconnect" href={origin} />)}
+    {preloadFetch.map((href) => <link rel="preload" href={href} as="fetch" crossorigin="anonymous" />)}
     {
       !noindex && (
         <>

@@ -35,6 +35,7 @@ export function tierBadge(score: number | null, compact = false): string {
   const look = tier.id === TOP_TIER_ID ? (perfect ? ' tier--top tier--perfect' : ' tier--top') : '';
   return (
     `<span class="tier${look}" data-tier="${tier.id}" title="${esc(`${tier.name} · ${score} · ${label}`)}">` +
+    (look ? '<span class="tier__glint" aria-hidden="true"></span>' : '') +
     `<span class="tier__name">${esc(tier.name)}</span>` +
     `<span class="tier__num">${score}</span>` +
     (compact ? `<span class="vh"> ${esc(label)}</span>` : `<span class="tier__label">${esc(label)}</span>`) +
@@ -77,6 +78,10 @@ export const mentionChip = (item: Pick<ViewItem, 'highlight'>): string =>
  * A gold bookmark hanging from the top edge of the cover of a title with an honorable mention.
  * Where no caption says it in words, `label` adds the words for screen readers.
  */
+/** The turning frame of a perfect cover (drawn by CSS; nothing for any other title). */
+const ring = (item: Pick<ViewItem, 'final'>): string =>
+  item.final === PERFECT_SCORE ? '<span class="cover-ring" aria-hidden="true"></span>' : '';
+
 export const ribbon = (item: Pick<ViewItem, 'highlight'>, label = true): string =>
   item.highlight
     ? `<span class="ribbon" title="Honorable mention"${label ? '' : ' aria-hidden="true"'}>${label ? '<span class="vh">Honorable mention</span>' : ''}</span>`
@@ -199,7 +204,7 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
   const cards = shown.map(
     (item, idx) =>
       `<li class="${marks(item, 'watch-card')}">` +
-      `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}</div>` +
+      `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}${ring(item)}</div>` +
       `<button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
       progressBar(item) +
       `<span class="card-foot">${item.final === null ? '' : tierBadge(item.final, true)}${malButton(item)}</span>` +
@@ -241,14 +246,14 @@ export function renderTop(items: ViewItem[]): string {
         return (
           `<li class="${marks(item, 'top-item')}">` +
           `<span class="top-item__rank" aria-hidden="true">${rank}</span>` +
-          `<div class="top-item__cover">${cover(item)}${ribbon(item)}</div>` +
+          `<div class="top-item__cover">${cover(item)}${ribbon(item)}${ring(item)}</div>` +
           body +
           `</li>`
         );
       }
       return (
         `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}"${tintStyle(item)}>` +
-        `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '(min-width: 720px) 230px, 150px' : '(min-width: 720px) 170px, 110px' })}${ribbon(item)}</div>` +
+        `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '(min-width: 720px) 230px, 150px' : '(min-width: 720px) 170px, 110px' })}${ribbon(item)}${ring(item)}</div>` +
         body +
         `<span class="top-item__step" aria-hidden="true"><span class="top-item__rank">${rank}</span></span>` +
         `</li>`
@@ -277,7 +282,7 @@ export function renderItem(item: ViewItem): string {
     : '';
   return (
     `<li class="${marks(item, 'item')}" data-key="${esc(item.key)}">` +
-    `<div class="item__cover">${cover(item)}${ribbon(item, false)}</div>` +
+    `<div class="item__cover">${cover(item)}${ribbon(item, false)}${ring(item)}</div>` +
     `<div class="item__body">` +
     `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
@@ -583,7 +588,7 @@ export function renderDetails(item: ViewItem): string {
     `<div class="${marks(item, 'details')}"${item.tierId ? ` data-tier="${item.tierId}"` : ''}>` +
     `<button class="icon-btn details__close" type="button" data-close aria-label="Close">` +
     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` +
-    `<div class="details__cover">${cover(item, { large: true, eager: true, sizes: '260px' })}${ribbon(item)}</div>` +
+    `<div class="details__cover">${cover(item, { large: true, eager: true, sizes: '260px' })}${ribbon(item)}${ring(item)}</div>` +
     `<div class="details__body">` +
     (meta ? `<p class="details__meta">${meta}</p>` : '') +
     `<h2 class="details__title" id="details-title">${titleHtml(item)}</h2>` +

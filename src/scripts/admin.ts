@@ -16,10 +16,12 @@ import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntri
 import { annotate, rankRated, shownScore, type ListItem, type ViewItem } from '../lib/model';
 import { mentionChip, tierBadge, titleHtml } from '../lib/render';
 import { STATUSES, type Annotation, type AnnotationMap, type Status } from '../lib/types';
+import { ENDLESS_EFFECTS, runOnlyOnScreen } from './motion';
 import { initThemeToggle, initTitlesToggle } from './theme';
 
 initThemeToggle();
 initTitlesToggle();
+runOnlyOnScreen(ENDLESS_EFFECTS);
 /** A title in romaji and in English; the JP | EN switch decides which one shows. */
 const titleEl = (className: string, t: { title: string; titleEn: string | null }): HTMLSpanElement => {
   const span = el('span', className);

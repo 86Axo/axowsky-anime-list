@@ -1875,7 +1875,6 @@ html[data-titles='en'] .t-en {
 .tier--top {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tier-sp-solid) 60%, transparent);
 }
 .tier--top .tier__name {
@@ -1883,16 +1882,23 @@ html[data-titles='en'] .t-en {
 }
 /*
  * The glint: a soft band of light crossing the badge. It sits under the text (z-index -1 inside the
- * badge's own stacking context), so the letters never lose contrast while it passes.
+ * badge's own stacking context), so the letters never lose contrast while it passes. Its own
+ * element (.tier__glint) clips it to the badge, which leaves the badge free to glow outside.
  */
-.tier--top::after {
-  content: '';
+.tier__glint {
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.tier__glint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background: linear-gradient(105deg, transparent 30%, var(--glint, rgb(255 255 255 / 0.28)) 50%, transparent 70%);
   transform: translateX(-110%);
-  pointer-events: none;
 }
 :is(.item--top .item__cover, .top-item--top .top-item__cover, .watch-card--top .watch-card__cover, .details--top .details__cover) {
   border-radius: var(--radius-sm);
@@ -1948,11 +1954,6 @@ html[data-titles='en'] .t-en {
   background: var(--tier-sp-bg);
   color: var(--tier-sp-fg);
 }
-@property --ring-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
 :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover) {
   overflow: visible;
   outline: none;
@@ -1962,16 +1963,38 @@ html[data-titles='en'] .t-en {
   overflow: visible;
 }
 /* The ring: a band of violet, magenta and a bright highlight, masked to a 2.5px frame. */
-:is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover)::after {
-  content: '';
+.cover-ring {
+  display: none;
+}
+/*
+ * The ring is its own element (.cover-ring, last in the cover). The frame shape is a mask; inside
+ * it a square, wider than the cover's diagonal, carries the conic gradient and turns. Turning the
+ * square looks exactly like turning the gradient's start angle, but the graphics card does it
+ * without redrawing anything, frame after frame.
+ */
+:is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover) > .cover-ring {
+  display: block;
   position: absolute;
   inset: -5px;
   padding: 2.5px;
   border-radius: calc(var(--radius-sm) + 5px);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+:is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover) > .cover-ring::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 200%;
+  aspect-ratio: 1;
   /* A dimmer violet frame with one bright comet of light on it; the comet is what runs round. */
   --ring-base: color-mix(in oklch, var(--tier-sp-solid) 50%, transparent);
   background: conic-gradient(
-    from var(--ring-angle),
+    from 0deg,
     var(--ring-base) 0deg,
     var(--ring-base) 250deg,
     var(--tier-sp-solid) 300deg,
@@ -1979,11 +2002,7 @@ html[data-titles='en'] .t-en {
     var(--perfect-comet) 352deg,
     var(--ring-base) 360deg
   );
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 /* The glow behind the ring. */
 :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover)::before {
@@ -2015,17 +2034,39 @@ html[data-titles='en'] .t-en {
 /* ── The motion. Nothing moves when the system asks for reduced motion. ── */
 @media (prefers-reduced-motion: no-preference) {
   /* S+: one slow glint every nine seconds. */
-  .tier--top::after {
+  .tier--top .tier__glint::after {
     animation: tier-glint 9s ease-in-out infinite;
   }
   /* 100: a glint every four seconds, a glow that breathes, a light that runs round the cover. */
-  .tier--perfect::after {
+  .tier--perfect .tier__glint::after {
     animation-duration: 4s;
   }
+  /*
+   * The breathing glow: its smallest and its largest shadow on two layers that fade into each
+   * other. Only their opacity changes, which the graphics card does on its own; a changing
+   * box-shadow made the browser repaint the page on every frame.
+   */
   .tier--perfect {
-    animation: perfect-breathe 3.2s ease-in-out infinite;
+    box-shadow: none;
   }
-  :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover)::after {
+  .tier--perfect::before,
+  .tier--perfect::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .tier--perfect::before {
+    box-shadow: 0 2px 10px -4px var(--tier-sp-solid);
+    animation: breathe-out 3.2s ease-in-out infinite;
+  }
+  .tier--perfect::after {
+    box-shadow: 0 2px 18px -2px var(--tier-sp-solid);
+    animation: breathe-in 3.2s ease-in-out infinite;
+  }
+  :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover) > .cover-ring::before {
     animation: ring-turn 5s linear infinite;
   }
   :is(.item--perfect .item__cover, .top-item--perfect .top-item__cover, .watch-card--perfect .watch-card__cover, .details--perfect .details__cover)::before {
@@ -2041,18 +2082,30 @@ html[data-titles='en'] .t-en {
     transform: translateX(110%);
   }
 }
-@keyframes perfect-breathe {
+@keyframes breathe-in {
   0%,
   100% {
-    box-shadow: 0 2px 10px -4px var(--tier-sp-solid);
+    opacity: 0;
   }
   50% {
-    box-shadow: 0 2px 18px -2px var(--tier-sp-solid);
+    opacity: 1;
+  }
+}
+@keyframes breathe-out {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
   }
 }
 @keyframes ring-turn {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
   to {
-    --ring-angle: 360deg;
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 @keyframes ring-breathe {

@@ -79,7 +79,7 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
 
 ---
 
-<Layout preconnect={imageOrigins}>
+<Layout preconnect={imageOrigins} preloadFetch={['/data.json']}>
   <a class="skip" href="#list">Skip to the list</a>
 
   <header class="topbar">
