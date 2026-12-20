@@ -56,9 +56,12 @@ const marks = (item: ViewItem, base: string): string =>
   (item.final === PERFECT_SCORE ? ` ${base}--perfect` : '') +
   (item.highlight ? ` ${base}--highlight` : '');
 
-/** Covers of the header that load without waiting: the first few ahead of other pictures. */
+/**
+ * Covers of the header that load without waiting (the first few ahead of other pictures): as many
+ * as a phone shows. More would make phones download covers nobody has seen yet.
+ */
 const HERO_FIRST = 3;
-const HERO_EAGER = 10;
+const HERO_EAGER = 5;
 /**
  * Backdrop of the header: the covers of the best-rated titles on a track that drifts from
  * left to right and loops. The track holds the same run of covers twice, so that sliding it

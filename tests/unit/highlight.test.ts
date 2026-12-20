@@ -156,7 +156,8 @@ describe('header cover backdrop', () => {
     const imgs = renderHeroCovers(withCovers(12)).match(/<img [^>]+>/g)!;
     const half = imgs.length / 2;
     expect(imgs.slice(0, half).every((i) => i.includes('loading="lazy"'))).toBe(true);
-    expect(imgs.slice(half, half + 10).every((i) => i.includes('loading="eager"'))).toBe(true);
+    expect(imgs.slice(half, half + 5).every((i) => i.includes('loading="eager"'))).toBe(true);
+    expect(imgs.slice(half + 5).every((i) => i.includes('loading="lazy"'))).toBe(true);
     expect(imgs.filter((i) => i.includes('fetchpriority="high"'))).toHaveLength(3);
   });
 
