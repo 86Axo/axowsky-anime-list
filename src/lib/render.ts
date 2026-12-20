@@ -56,6 +56,9 @@ const marks = (item: ViewItem, base: string): string =>
   (item.final === PERFECT_SCORE ? ` ${base}--perfect` : '') +
   (item.highlight ? ` ${base}--highlight` : '');
 
+/** Covers of the header that load without waiting: the first few ahead of other pictures. */
+const HERO_FIRST = 3;
+const HERO_EAGER = 10;
 /**
  * Backdrop of the header: the covers of the best-rated titles on a track that drifts from
  * left to right and loops. The track holds the same run of covers twice, so that sliding it
@@ -66,8 +69,14 @@ export function renderHeroCovers(items: ViewItem[]): string {
   if (covers.length === 0) return '';
   // A short Top 10 is repeated, so one run is always wider than the screen.
   const run = Array.from({ length: Math.ceil(12 / covers.length) }, () => covers).flat();
-  const imgs = run.map((i) => `<img src="${esc(i.image)}" width="225" height="318" alt="" loading="lazy" decoding="async">`).join('');
-  return `<div class="hero__track">${imgs}${imgs}</div>`;
+  const img = (i: ViewItem, attrs: string) => `<img src="${esc(i.image)}" width="225" height="318" alt="" ${attrs} decoding="async">`;
+  // The drift starts half a track to the left, so the second run is what the page opens with:
+  // its covers load at once. The first run shows the same files a little later.
+  const first = run.map((i) => img(i, 'loading="lazy"')).join('');
+  const second = run
+    .map((i, n) => img(i, n < HERO_FIRST ? 'loading="eager" fetchpriority="high"' : n < HERO_EAGER ? 'loading="eager"' : 'loading="lazy"'))
+    .join('');
+  return `<div class="hero__track">${first}${second}</div>`;
 }
 
 /** The words "Honorable mention" in gold, under the score of a title I gave one. */

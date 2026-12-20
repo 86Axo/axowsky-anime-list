@@ -67,7 +67,14 @@ const communitySource = items.some((i) => communityOf(i)?.source === 'anilist') 
 const takes = hotTakes(items);
 const characters = favoriteCharacters(items);
 const CHARS_SHOWN = 18;
-const usesAniList = (dataset.entries as AnimeEntry[]).some((e) => e.mal?.source === 'anilist');
+// The footer names the sources really in use: AniList stands in for MyAnimeList while Jikan is down.
+const matched = (dataset.entries as AnimeEntry[]).flatMap((e) => (e.mal ? [e.mal] : []));
+const metaAniList = matched.some((m) => m.source === 'anilist');
+const metaMal = matched.some((m) => m.source !== 'anilist');
+const imageHosts = items.flatMap((i) => (i.image ? [new URL(i.image).host] : []));
+const coversAniList = imageHosts.some((h) => h.endsWith('anilist.co'));
+const coversMal = imageHosts.some((h) => !h.endsWith('anilist.co'));
+const coverHosts = [coversMal && 'MyAnimeList', coversAniList && 'AniList'].filter(Boolean).join(' and ');
 const longDate = (day: string): string =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 // "Updated" is the newest of: my OglądajAnime list, my notes, my hand-added titles. When the list
@@ -362,13 +369,15 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
       </div>
       <p class="footer__credits">
         Updated {updated}. List from <a href={SITE.oa.listUrl} target="_blank" rel="noopener">OglądajAnime</a>{listAsOf && ` (as of ${listAsOf})`}, metadata and covers from{' '}
-        <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> via <a href="https://jikan.moe" target="_blank" rel="noopener">Jikan</a>{
-          usesAniList && (
+        {
+          (metaMal || coversMal) && (
             <>
-              , with <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> as a backup
+              <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a> via <a href="https://jikan.moe" target="_blank" rel="noopener">Jikan</a>
             </>
           )
-        }.
+        }{(metaMal || coversMal) && (metaAniList || coversAniList) && ' and '}{
+          (metaAniList || coversAniList) && <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>
+        }. No ads or analytics; cover images load straight from {coverHosts}.
       </p>
       <p class="footer__links">
         <a href="#top-of-page">Back to top</a>

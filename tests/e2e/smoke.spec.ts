@@ -562,3 +562,48 @@ test('endless effects pause off screen and pick up in step when back', async ({ 
   // Back on their own clock: the same start times as before the pause.
   expect((await states()).map(([, t]) => t)).toEqual(running.map(([, t]) => t));
 });
+
+test('the page never scrolls sideways, and the section links stay on one line, at any width', async ({ page }) => {
+  await ready(page);
+  for (const width of [375, 640, 768, 800, 840, 960, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator('#top-list').scrollIntoViewIfNeeded();
+    // The rings of perfect covers turn, so look over a good part of a turn (a quarter takes 1.25 s).
+    const extra = await page.evaluate(async () => {
+      let most = 0;
+      for (let i = 0; i < 14; i++) {
+        most = Math.max(most, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return most;
+    });
+    expect(extra, `sideways scroll at ${width} px`).toBe(0);
+    const heights = await page.locator('.nav a').evaluateAll((links) => links.map((a) => a.getBoundingClientRect().height));
+    expect(Math.max(...heights), `section links at ${width} px`).toBeLessThan(40);
+  }
+});
+
+test('one small font file covers the "ą", without the whole extended set', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('.woff2')) fonts.push(r.url());
+  });
+  await ready(page);
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts.some((f) => f.includes('a-ogonek'))).toBe(true);
+  expect(fonts.some((f) => f.includes('latin-ext'))).toBe(false);
+});
+
+test('on a touch screen the bar’s small buttons take taps a little outside what is drawn', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'touch screens only');
+  await ready(page);
+  const box = (await page.locator('#theme-toggle').boundingBox())!;
+  const hit = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest('button, a')?.id, [x, y]);
+  expect(await hit(box.x + box.width / 2, box.y - 3)).toBe('theme-toggle');
+  expect(await hit(box.x + box.width + 3, box.y + box.height / 2)).toBe('theme-toggle');
+  const en = (await page.locator('[data-titles="en"]').boundingBox())!;
+  const titlesAt = (x: number, y: number) =>
+    page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest<HTMLElement>('[data-titles]:not(html)')?.dataset.titles, [x, y]);
+  expect(await titlesAt(en.x + en.width + 8, en.y + en.height / 2)).toBe('en');
+  expect(await titlesAt(en.x - 3, en.y + en.height / 2)).toBe('romaji');
+});

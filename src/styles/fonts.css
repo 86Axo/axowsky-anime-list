@@ -1,0 +1,18 @@
+/*
+ * Inter's "ą" on its own (2 KB). The word "OglądajAnime" needs it, and nothing else on the page
+ * needs the package's latin-ext file (84 KB), which would otherwise load for that one letter. Later
+ * @font-face rules win where ranges overlap; any other such letter still loads latin-ext.
+ *
+ * Cut from @fontsource-variable/inter (SIL Open Font License) with fonttools:
+ *   pyftsubset inter-latin-ext-wght-normal.woff2 --unicodes=U+0105 --layout-features='*' --flavor=woff2
+ *
+ * `no-inline`: as a data: URL the page's Content-Security-Policy would refuse it.
+ */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../assets/fonts/inter-a-ogonek-wght-normal.woff2?no-inline') format('woff2-variations');
+  unicode-range: U+0105;
+}

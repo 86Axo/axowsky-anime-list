@@ -146,11 +146,18 @@ describe('header cover backdrop', () => {
     expect(src.slice(0, src.length / 2)).toEqual(src.slice(src.length / 2));
   });
 
-  it('is decoration only: no alt text, no links, loaded lazily', () => {
+  it('is decoration only: no alt text, no links', () => {
     const html = renderHeroCovers(withCovers(4));
     expect(html).not.toContain('<a ');
     expect(html.match(/alt=""/g)).toHaveLength(html.match(/<img /g)!.length);
-    expect(html.match(/loading="lazy"/g)).toHaveLength(html.match(/<img /g)!.length);
+  });
+
+  it('loads at once what the page opens with: the second run, which is on screen first', () => {
+    const imgs = renderHeroCovers(withCovers(12)).match(/<img [^>]+>/g)!;
+    const half = imgs.length / 2;
+    expect(imgs.slice(0, half).every((i) => i.includes('loading="lazy"'))).toBe(true);
+    expect(imgs.slice(half, half + 10).every((i) => i.includes('loading="eager"'))).toBe(true);
+    expect(imgs.filter((i) => i.includes('fetchpriority="high"'))).toHaveLength(3);
   });
 
   it('renders nothing when no title has a cover', () => {
