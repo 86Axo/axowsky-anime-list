@@ -410,7 +410,7 @@ describe('favorite character picture', () => {
       'oa:x': { refinedScore: null, noScore: false, review: 'Long thoughts.', tags: [], favoriteCharacter: 'Lena', favoriteCharacterImage: img, bestEpisode: null, bestEpisodeTitle: null, topOrder: null, highlight: false, quote: null, quoteBy: null, progress: null, aliases: [] },
     })[0]!;
     const html = renderItem(withPicture);
-    expect(html).toContain(`<img class="fav__avatar" src="${img}" width="28" height="28" alt="" loading="lazy"`);
+    expect(html).toContain(`<img class="fav__avatar" src="${img}" width="24" height="24" alt="" loading="lazy"`);
     expect(html).toContain('<span class="fav__name">Lena</span>');
     // The character sits outside the expandable block; only the review is inside it.
     const details = html.slice(html.indexOf('<details'), html.indexOf('</details>'));

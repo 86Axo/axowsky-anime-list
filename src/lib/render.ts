@@ -82,10 +82,7 @@ export function renderHeroCovers(items: ViewItem[]): string {
   return `<div class="hero__track">${first}${second}</div>`;
 }
 
-/** The number of my best episode on a small star badge ("★ EP 8"; read out as "Episode 8"). */
-const episodeBadge = (n: number): string =>
-  `<span class="ep"><svg class="ep__star" width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>` +
-  `<span aria-hidden="true">EP ${n}</span><span class="vh">Episode ${n}</span></span>`;
+const STAR = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>`;
 
 /** The words "Honorable mention" in gold, under the score of a title I gave one. */
 export const mentionChip = (item: Pick<ViewItem, 'highlight'>): string =>
@@ -286,19 +283,23 @@ export function renderItem(item: ViewItem): string {
   const chips = item.tags.length
     ? `<ul class="chips" aria-label="Tags">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
     : '';
-  // The favorite character is always visible; only the longer review sits behind an expandable line.
-  const favorite = item.favoriteCharacter
-    ? `<p class="fav">` +
-      (item.favoriteCharacterImage
-        ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="28" height="28" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
-        : '') +
-      `<span class="fav__label">Favorite character</span><span class="fav__name">${esc(item.favoriteCharacter)}</span></p>`
-    : '';
-  const best = item.bestEpisode
-    ? `<p class="fav fav--ep"><span class="fav__label">Best episode</span>${episodeBadge(item.bestEpisode)}` +
-      (item.bestEpisodeTitle ? `<span class="fav__name">${esc(item.bestEpisodeTitle)}</span>` : '') +
-      `</p>`
-    : '';
+  // My favorite character and best episode, always visible, as two pills in the style of the tags and
+  // the status; only the longer review sits behind an expandable line.
+  const picks = [
+    item.favoriteCharacter
+      ? `<span class="fav" title="Favorite character">` +
+        (item.favoriteCharacterImage
+          ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="24" height="24" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
+          : '') +
+        `<span class="vh">Favorite character: </span><span class="fav__name">${esc(item.favoriteCharacter)}</span></span>`
+      : '',
+    item.bestEpisode
+      ? `<span class="fav fav--ep" title="Best episode"><span class="fav__star">${STAR}</span>` +
+        `<span class="vh">Best episode: </span><span class="fav__ep">Ep ${item.bestEpisode}</span>` +
+        (item.bestEpisodeTitle ? `<span class="fav__name">${esc(item.bestEpisodeTitle)}</span>` : '') +
+        `</span>`
+      : '',
+  ].join('');
   const note = item.review
     ? `<details class="note"><summary>Review</summary><div class="note__body"><p>${esc(item.review)}</p></div></details>`
     : '';
@@ -308,8 +309,7 @@ export function renderItem(item: ViewItem): string {
     `<div class="item__body">` +
     `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
-    // Side by side where there is room.
-    (best ? `<div class="favs">${favorite}${best}</div>` : favorite) +
+    (picks ? `<div class="favs">${picks}</div>` : '') +
     chips +
     note +
     `</div>` +
@@ -596,7 +596,7 @@ export function renderDetails(item: ViewItem): string {
   const favorite = item.favoriteCharacter
     ? `<div class="details__fav">` +
       (item.favoriteCharacterImage
-        ? `<img class="details__fav-img" src="${esc(item.favoriteCharacterImage)}" width="56" height="56" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
+        ? `<img class="details__fav-img" src="${esc(item.favoriteCharacterImage)}" width="48" height="48" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
         : '') +
       `<p><span class="fav__label">Favorite character</span><span class="details__fav-name">${esc(item.favoriteCharacter)}</span></p></div>`
     : '';
@@ -628,7 +628,7 @@ export function renderDetails(item: ViewItem): string {
     `<div class="details__score">${tierBadge(item.final)}${mentionChip(item)}</div>` +
     community +
     `<dl class="details__facts">${facts}</dl>` +
-    (best ? `<div class="details__picks">${favorite}${best}</div>` : favorite) +
+    (favorite || best ? `<div class="details__picks">${favorite}${best}</div>` : '') +
     quote +
     tags +
     review +

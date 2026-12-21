@@ -181,12 +181,14 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   const context = await browser.newContext({ extraHTTPHeaders: { Cookie: cookie }, viewport: { width: 1280, height: 900 } });
   // The panel asks AniList for the cast from the browser. Answer for it here, so the test needs no outside network.
   const kanade = 'https://s4.anilist.co/file/anilistcdn/character/medium/e2e-kanade.png';
+  await context.route('https://api.ani.zip/**', (route) =>
+    route.fulfill({ json: { episodes: Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i + 1, { title: { en: `My Song ${i + 1}` } }])) } }),
+  );
   await context.route('https://graphql.anilist.co/**', (route) =>
     route.fulfill({
       json: {
         data: {
           Media: {
-            streamingEpisodes: Array.from({ length: 13 }, (_, i) => ({ title: `Episode ${i + 1} - My Song ${i + 1}` })),
             characters: {
               pageInfo: { hasNextPage: false },
               nodes: [
@@ -232,16 +234,24 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(row.locator('[data-avatar]')).toBeVisible();
   await row.locator('[data-cast] .adm-pill', { hasText: 'Kanade Tachibana' }).click();
   await expect(row.locator('[name="favoriteCharacter"]')).toHaveValue('Kanade Tachibana');
-  // The best episode: its number is checked, and AniList's name for it is one click away.
-  await row.locator('[name="bestEpisodeTitle"]').fill('Mine');
-  await expect(row.locator('.adm-status')).toHaveText('Give the number of the best episode, too.');
-  await expect(save).toBeDisabled();
-  await row.locator('[name="bestEpisode"]').fill('99');
+  // The best episode: picked from the list of names, or typed; the name follows the number unless it is my own.
+  const [episode, episodeName, episodeList] = ['[name="bestEpisode"]', '[name="bestEpisodeTitle"]', '[data-episode-list]'].map((l) => row.locator(l));
+  await expect(episodeList!.locator('option')).toHaveCount(14);
+  await episodeList!.selectOption('5');
+  await expect(episode!).toHaveValue('5');
+  await expect(episodeName!).toHaveValue('My Song 5');
+  await episode!.fill('99');
   await expect(row.locator('.adm-status')).toHaveText('The best episode must be a whole number from 1 to 13.');
-  await row.locator('[name="bestEpisode"]').fill('3');
-  await row.getByRole('button', { name: 'Use “My Song 3”' }).click();
-  await expect(row.locator('[name="bestEpisodeTitle"]')).toHaveValue('My Song 3');
-  await expect(row.locator('[data-episode-suggest]')).toBeHidden();
+  await expect(save).toBeDisabled();
+  await episodeName!.fill('Mine');
+  await episode!.fill('');
+  await expect(row.locator('.adm-status')).toHaveText('Give the number of the best episode, too.');
+  await episode!.fill('4');
+  await expect(episodeName!).toHaveValue('Mine');
+  await episodeName!.fill('');
+  await episode!.fill('3');
+  await expect(episodeName!).toHaveValue('My Song 3');
+  await expect(episodeList!).toHaveValue('3');
   await row.locator('[data-episode]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/admin-episode.png' });
   await row.locator('[name="review"]').fill('Admin e2e review.');
@@ -259,7 +269,7 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   // The public page shows it on the row and in the details panel.
   const visitor = await context.newPage();
   await visitor.goto('/?q=angel+beats');
-  await expect(visitor.locator('#anime-list .fav--ep')).toContainText('Episode 3');
+  await expect(visitor.locator('#anime-list .fav--ep')).toContainText('Ep 3');
   await expect(visitor.locator('#anime-list .fav--ep .fav__name')).toHaveText('My Song 3');
   await visitor.locator('#anime-list .item__title').first().click();
   await expect(visitor.locator('#details .ep-tile__num')).toHaveText('3');

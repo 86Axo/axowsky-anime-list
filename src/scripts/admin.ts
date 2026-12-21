@@ -12,7 +12,7 @@ import {
 } from '../lib/annotations';
 import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
-import { fetchEpisodeNames } from '../lib/episodes';
+import { fetchEpisodeNames, type EpisodeNames } from '../lib/episodes';
 import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries, type ManualEntry } from '../lib/entries';
 import { annotate, rankRated, shownScore, type ListItem, type ViewItem } from '../lib/model';
 import { mentionChip, tierBadge, titleHtml } from '../lib/render';
@@ -239,7 +239,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const castBox = q<HTMLElement>('[data-cast]');
   const episodeInput = q<HTMLInputElement>('[name="bestEpisode"]');
   const episodeTitle = q<HTMLInputElement>('[name="bestEpisodeTitle"]');
-  const episodeSuggest = q<HTMLElement>('[data-episode-suggest]');
+  const episodeList = q<HTMLSelectElement>('[data-episode-list]');
   const highlightBox = q<HTMLInputElement>('[data-highlight]');
   const noScoreBox = q<HTMLInputElement>('[data-noscore]');
   const scoreHint = q<HTMLElement>('[data-score-hint]');
@@ -258,7 +258,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   q<HTMLElement>('[data-of]').textContent = total ? `of ${total} episodes` : 'episodes (total not known yet)';
   if (total) watchedInput.max = episodeInput.max = String(total);
   // A film, or anything else in one part, has no best episode to pick.
-  q<HTMLElement>('[data-episode]').hidden = total === 1 && current(item).bestEpisode === null;
+  const singleEpisode = total === 1 && current(item).bestEpisode === null;
+  q<HTMLElement>('[data-episode]').hidden = singleEpisode;
   const saveBtn = q<HTMLButtonElement>('[data-save]');
   const discardBtn = q<HTMLButtonElement>('[data-discard]');
   const clearBtn = q<HTMLButtonElement>('[data-clear]');
@@ -272,8 +273,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
 
   let tags: string[] = [];
   let cast: CharacterInfo[] = [];
-  /** Episode names by number, from AniList; asked for once I turn to the field. */
-  let episodeNames = new Map<number, string>();
+  /** Episode names by number, once they have been looked up. */
+  let episodeNames: EpisodeNames = new Map();
 
   const parseTags = (raw: string): string[] => sanitizeAnnotation({ tags: raw.split(',') }).tags;
   /** Picture for the typed name: the matching cast member, else the stored one if the name is unchanged. */
@@ -433,20 +434,11 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     );
   }
 
-  /** AniList's name for the episode typed, one click to use it. */
-  function renderEpisodeSuggestion(): void {
-    const name = episodeNames.get(Number(episodeInput.value));
-    episodeSuggest.hidden = !name || name === episodeTitle.value.trim();
-    if (episodeSuggest.hidden) return;
-    const b = el('button', 'adm-pill adm-pill--text', `Use “${name}”`);
-    b.type = 'button';
-    b.addEventListener('click', () => {
-      episodeTitle.value = name!;
-      episodeTitle.focus(); // the button goes away; keep the keyboard where it was
-      delete status.dataset.kind;
-      refresh();
-    });
-    episodeSuggest.replaceChildren(b);
+  /** The name follows the number, unless I wrote one of my own. */
+  function followEpisode(): void {
+    const typed = episodeTitle.value.trim();
+    if (typed !== '' && ![...episodeNames.values()].includes(typed)) return;
+    episodeTitle.value = episodeNames.get(Number(episodeInput.value)) ?? '';
   }
 
   /** Re-derive everything that depends on the current field values. */
@@ -469,7 +461,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     if (picture) avatar.src = picture;
     else avatar.removeAttribute('src');
     renderCast();
-    renderEpisodeSuggestion();
+    episodeList.value = episodeNames.has(n.bestEpisode ?? 0) ? String(n.bestEpisode) : '';
 
     const isDirty = dirty();
     const wrongEpisode = episodeProblem();
@@ -566,20 +558,13 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     delete status.dataset.kind;
     refresh();
   });
-  let namesAsked = false;
-  const askNames = () => {
-    if (namesAsked || item.malId === null) return;
-    namesAsked = true;
-    // Without an answer the title can still be typed by hand.
-    void fetchEpisodeNames(item.malId, total)
-      .then((names) => {
-        episodeNames = names;
-        renderEpisodeSuggestion();
-      })
-      .catch(() => undefined);
-  };
-  episodeInput.addEventListener('focus', askNames);
-  episodeTitle.addEventListener('focus', askNames);
+  episodeInput.addEventListener('input', followEpisode); // before the refresh below
+  episodeList.addEventListener('change', () => {
+    episodeInput.value = episodeList.value;
+    episodeTitle.value = episodeNames.get(Number(episodeList.value)) ?? '';
+    delete status.dataset.kind;
+    refresh();
+  });
   for (const field of [character, episodeInput, episodeTitle, review, quote, quoteBy]) {
     field.addEventListener('input', () => {
       delete status.dataset.kind;
@@ -640,6 +625,20 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
         refresh();
       })
       .catch(() => undefined);
+  }
+  if (item.malId !== null && !singleEpisode) {
+    const onMal = q<HTMLAnchorElement>('[data-episode-mal]');
+    onMal.href = `https://myanimelist.net/anime/${item.malId}/_/episodes`;
+    onMal.hidden = false;
+    void fetchEpisodeNames(item.malId, total).then((names) => {
+      if (names.size === 0) return;
+      episodeNames = names;
+      episodeList.replaceChildren(new Option('Pick an episode', ''), ...[...names].map(([n, name]) => new Option(`${n}. ${name}`, String(n))));
+      episodeList.hidden = false;
+      // A number typed while the names were on their way still gets its name.
+      if (Number(episodeInput.value) !== (current(item).bestEpisode ?? 0)) followEpisode();
+      refresh();
+    });
   }
   return form;
 }

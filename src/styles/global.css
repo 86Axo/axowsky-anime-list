@@ -1251,7 +1251,7 @@ html[data-titles='en'] .t-en {
   font-size: var(--fs-sm);
   line-height: 1.3;
 }
-.list[data-view='grid'] :is(.item__meta, .item__community, .item__progress, .chips, .tier__label, .note, .fav__label) {
+.list[data-view='grid'] :is(.item__meta, .item__community, .item__progress, .chips, .tier__label, .note) {
   display: none;
 }
 .list[data-view='grid'] .item__status {
@@ -1739,61 +1739,65 @@ html[data-titles='en'] .t-en {
   gap: 0.375rem;
 }
 
-/* ── Favorite character, always visible ───────────────────────────────────── */
-.fav {
+/* ── Favorite character and best episode: a pill each, like the tags and the status ── */
+.favs {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-inline-size: 0;
-  margin-block-start: 0.375rem;
-  font-size: var(--fs-sm);
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-block-start: 0.4375rem;
 }
-.fav__avatar {
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+.fav {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: 1.625rem;
+  padding-inline: 0.625rem;
+  /* Mixed from the text color, so the pill takes on the tint of an S+ row. */
+  border: 1px solid color-mix(in oklch, var(--text) 14%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--text) 5%, transparent);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.fav:has(.fav__avatar, .fav__star) {
+  padding-inline-start: 0.125rem;
+}
+.fav__avatar,
+.fav__star {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
   flex: none;
   border-radius: 50%;
+}
+.fav__avatar {
   background: var(--surface-2);
   object-fit: cover;
   object-position: 50% 15%;
 }
-.fav__label {
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
+.fav__star {
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+.fav__ep {
+  flex: none;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .fav__name {
   overflow: hidden;
-  font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* My best episode next to it: a star badge with its number, and its name. */
-.favs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.25rem;
-}
-.favs .fav {
-  max-inline-size: 100%;
-}
-.fav--ep {
-  min-block-size: 1.75rem;
-}
-.ep {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex: none;
-  padding: 0.0625rem 0.5rem 0.0625rem 0.375rem;
-  border: 1px solid color-mix(in oklch, var(--accent) 45%, transparent);
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--accent) 12%, var(--surface));
-  color: var(--accent);
+/* The small caption above a name in the details panel. */
+.fav__label {
+  color: var(--text-2);
   font-size: var(--fs-xs);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* The hidden attribute must win over any display rule above (for example `img { display: block }`). */
@@ -2750,64 +2754,64 @@ html[data-titles='en'] .t-en {
 .details__fact .progress {
   inline-size: min(100%, 14rem);
 }
+/* The favorite character and the best episode: two matching cards, below each other when narrow. */
+.details__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-block: 1.25rem 1rem;
+}
 .details__fav {
   display: flex;
+  flex: 1 1 13rem;
   align-items: center;
   gap: 0.75rem;
-  margin-block: 1rem;
+  min-inline-size: 0;
+  max-inline-size: 24rem;
+  padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--text) 4%, transparent);
+}
+.details__fav-img,
+.ep-tile {
+  flex: none;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: var(--radius-sm);
 }
 .details__fav-img {
-  inline-size: 3.5rem;
-  block-size: 3.5rem;
-  border-radius: 50%;
   object-fit: cover;
   object-position: center top;
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px color-mix(in oklch, var(--accent) 50%, transparent);
 }
 .details__fav p {
   display: flex;
   flex-direction: column;
+  min-inline-size: 0;
 }
 .details__fav-name {
   font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
-/* The favorite character and the best episode side by side, below each other when narrow. */
-.details__picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2rem;
-  margin-block: 1rem;
-}
-.details__picks .details__fav {
-  margin-block: 0;
-}
-/* The best episode's number on a tile the size of the portrait next to it. */
 .ep-tile {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex: none;
-  min-inline-size: 3.5rem;
-  block-size: 3.5rem;
-  padding-inline: 0.5rem;
-  border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--accent), light-dark(oklch(0.52 0.2 322), oklch(0.75 0.15 322)));
-  box-shadow: 0 4px 16px -6px var(--tier-sp-solid);
-  color: light-dark(#fff, oklch(0.2 0.05 310));
+  background: color-mix(in oklch, var(--accent) 18%, transparent);
+  color: var(--accent);
   line-height: 1;
 }
 .ep-tile__ep {
-  font-size: 0.6875rem;
-  font-weight: 650;
+  font-size: 0.625rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
 }
 .ep-tile__num {
   margin-block-start: 0.1875rem;
-  font-family: var(--font-display);
-  font-size: 1.375rem;
+  font-size: 1.1875rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .details__review {
   margin-block-start: 1rem;

@@ -100,7 +100,7 @@ Open `/admin` and sign in with GitHub. The panel has two tabs.
 - **Every episode watched** makes a title Completed on the page (and in this panel), whatever status the list gives it: "Watching 24/24" shows as Completed. An unknown episode total changes nothing.
 - **Favorite quote or scene**: a line or a moment (up to 300 characters) and, optionally, who says it. The details panel shows it as a quote.
 - **Favorite character**: pick one from the cast shown under the field, or type a name (a first name or nickname is enough). The panel gets the cast from AniList in your browser and saves the picture of the character you chose. (It cannot be done on the server: AniList refuses requests from Cloudflare Workers.) The public page shows the picture and the name directly on the row.
-- **Best episode**: its number and, if you like, its title. When AniList knows the episode titles, the panel offers the one for the number you typed. The row then shows a star badge with the number, and the details panel a tile next to the favorite character. Titles with a single episode (films) do not have the field.
+- **Best episode**: pick it from the list of episodes, or type its number and, if you like, its title (the title follows the number until you write your own). The panel gets the episode names from ani.zip in your browser, which knows them per season; AniList stands in when it has none, and there is a link to the episode list on MAL for the rest. The row then shows the number and name as a pill next to the favorite character, and the details panel shows both on cards. Titles with a single episode (films) do not have the field.
 - **Honorable mention**: a checkbox that marks the title in gold (see "Changing the rating system").
 - **Tags**: type and press Enter; tags you have used before are offered as one-click suggestions.
 - **Review**: shown on the public page as an expandable line.
@@ -294,6 +294,7 @@ Limits as published at the time of writing. This site uses a tiny fraction of ea
 | GitHub OAuth app | Admin sign-in | Free | No | No |
 | Jikan API | MAL metadata | No key; 3 requests per second, 60 per minute | No | No |
 | AniList API | Backup metadata when Jikan is down; community scores and cover colors; favorite character pictures | No key; 90 requests per minute (30 while AniList runs in its degraded mode) | No | No |
+| ani.zip | Episode names in the admin panel (one request per title opened there) | No key; no published limit | No | No |
 | MyAnimeList CDN, AniList CDN | Cover images | Hot-linked, lazy-loaded | No | No |
 
 About the 60-day rule: the sync makes a small "heartbeat" commit to `data/sync-meta.json` when nothing else has changed for 30 days, so the schedule stays active on its own.

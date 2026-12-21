@@ -170,8 +170,8 @@ import { STATUSES } from '../lib/types';
           <input class="input adm-progress__num" name="bestEpisode" type="number" min="1" step="1" inputmode="numeric" placeholder="No." aria-label="Number of the best episode" />
           <input class="input adm-episode__title" name="bestEpisodeTitle" type="text" maxlength="120" autocomplete="off" placeholder="Its title (optional)" aria-label="Title of the best episode" />
         </div>
-        <div class="adm-suggest" data-episode-suggest hidden></div>
-        <p class="adm-hint">Shown under the title on the page and in its details panel.</p>
+        <select class="select" data-episode-list aria-label="Pick the best episode from the list" hidden></select>
+        <p class="adm-hint">Pick it from the list, or type its number and title. <a data-episode-mal target="_blank" rel="noopener" hidden>Episode list on MAL ↗</a></p>
       </fieldset>
 
       <fieldset class="adm-block">
