@@ -291,11 +291,11 @@ export function renderItem(item: ViewItem): string {
         (item.favoriteCharacterImage
           ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="24" height="24" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
           : '') +
-        `<span class="vh">Favorite character: </span><span class="fav__name">${esc(item.favoriteCharacter)}</span></span>`
+        `<span class="fav__label">Favorite character</span> <span class="fav__name">${esc(item.favoriteCharacter)}</span></span>`
       : '',
     item.bestEpisode
       ? `<span class="fav fav--ep" title="Best episode"><span class="fav__star">${STAR}</span>` +
-        `<span class="vh">Best episode: </span><span class="fav__ep">Ep ${item.bestEpisode}</span>` +
+        `<span class="fav__label">Best episode</span> <span class="fav__ep">Ep ${item.bestEpisode}</span>` +
         (item.bestEpisodeTitle ? `<span class="fav__name">${esc(item.bestEpisodeTitle)}</span>` : '') +
         `</span>`
       : '',

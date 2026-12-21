@@ -1791,13 +1791,31 @@ html[data-titles='en'] .t-en {
 }
 .fav__name {
   overflow: hidden;
+  color: var(--text);
+  font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* The small caption above a name in the details panel. */
+/* What the name is: before it in a pill, above it in the details panel. */
 .fav__label {
   color: var(--text-2);
   font-size: var(--fs-xs);
+}
+.fav .fav__label {
+  flex: none;
+}
+.list[data-view='grid'] .fav__name {
+  color: inherit;
+  font-weight: 400;
+}
+/* No room for it on a grid card: there it is only read out (and in the tooltip). */
+.list[data-view='grid'] .fav__label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The hidden attribute must win over any display rule above (for example `img { display: block }`). */
