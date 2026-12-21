@@ -1,6 +1,6 @@
 import { STATUSES, type Annotation, type AnnotationMap, type Progress, type Status } from './types';
 
-export const LIMITS = { episodes: 5000, review: 2000, tag: 32, tags: 12, favoriteCharacter: 80, quote: 300, quoteBy: 80, key: 200, topOrder: 999, aliases: 6 } as const;
+export const LIMITS = { episodes: 5000, review: 2000, tag: 32, tags: 12, favoriteCharacter: 80, episodeTitle: 120, quote: 300, quoteBy: 80, key: 200, topOrder: 999, aliases: 6 } as const;
 
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
@@ -39,6 +39,7 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
     ? [...new Set(r.aliases.filter((k): k is string => typeof k === 'string' && isValidKey(k)))].slice(0, LIMITS.aliases)
     : [];
   const favoriteCharacter = text(r.favoriteCharacter, LIMITS.favoriteCharacter);
+  const bestEpisode = episodes(r.bestEpisode) || null; // episodes count from 1
   const quote = text(r.quote, LIMITS.quote);
   const out: Annotation = {
     refinedScore: score !== null && score >= 1 && score <= 100 ? score : null,
@@ -48,6 +49,8 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
     favoriteCharacter,
     // A picture only makes sense next to a name.
     favoriteCharacterImage: favoriteCharacter ? imageUrl(r.favoriteCharacterImage) : null,
+    bestEpisode,
+    bestEpisodeTitle: bestEpisode ? text(r.bestEpisodeTitle, LIMITS.episodeTitle) : null,
     topOrder:
       typeof r.topOrder === 'number' && Number.isInteger(r.topOrder) && r.topOrder >= 1 && r.topOrder <= LIMITS.topOrder
         ? r.topOrder
@@ -109,6 +112,7 @@ export const isEmptyAnnotation = (a: Annotation): boolean =>
   a.review === null &&
   a.tags.length === 0 &&
   a.favoriteCharacter === null &&
+  a.bestEpisode === null &&
   a.topOrder === null &&
   !a.highlight &&
   a.quote === null &&
@@ -132,7 +136,7 @@ export function annotationsFingerprint(map: AnnotationMap): string {
       .sort()
       .map((k) => {
         const a = map[k]!;
-        return [k, a.refinedScore, a.noScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
+        return [k, a.refinedScore, a.noScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.bestEpisode, a.bestEpisodeTitle, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
       }),
   );
 }

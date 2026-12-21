@@ -1768,6 +1768,33 @@ html[data-titles='en'] .t-en {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* My best episode next to it: a star badge with its number, and its name. */
+.favs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+.favs .fav {
+  max-inline-size: 100%;
+}
+.fav--ep {
+  min-block-size: 1.75rem;
+}
+.ep {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  padding: 0.0625rem 0.5rem 0.0625rem 0.375rem;
+  border: 1px solid color-mix(in oklch, var(--accent) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* The hidden attribute must win over any display rule above (for example `img { display: block }`). */
 [hidden] {
@@ -2743,6 +2770,44 @@ html[data-titles='en'] .t-en {
 }
 .details__fav-name {
   font-weight: 600;
+}
+/* The favorite character and the best episode side by side, below each other when narrow. */
+.details__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-block: 1rem;
+}
+.details__picks .details__fav {
+  margin-block: 0;
+}
+/* The best episode's number on a tile the size of the portrait next to it. */
+.ep-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: 3.5rem;
+  block-size: 3.5rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--accent), light-dark(oklch(0.52 0.2 322), oklch(0.75 0.15 322)));
+  box-shadow: 0 4px 16px -6px var(--tier-sp-solid);
+  color: light-dark(#fff, oklch(0.2 0.05 310));
+  line-height: 1;
+}
+.ep-tile__ep {
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+.ep-tile__num {
+  margin-block-start: 0.1875rem;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .details__review {
   margin-block-start: 1rem;

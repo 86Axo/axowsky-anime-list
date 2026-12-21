@@ -18,6 +18,9 @@ interface Row {
   quote_by?: string | null;
   /** JSON (see Progress). Missing until migration 0008 has run. */
   progress?: string | null;
+  /** Missing until migration 0010 has run. */
+  best_episode?: number | null;
+  best_episode_title?: string | null;
   /** JSON array of the title's other keys. */
   aliases: string | null;
   updated_at: string;
@@ -49,6 +52,8 @@ function fromRow(row: Row): Annotation {
     tags: parseList(row.tags),
     favoriteCharacter: row.favorite_character,
     favoriteCharacterImage: row.favorite_character_image,
+    bestEpisode: row.best_episode ?? null,
+    bestEpisodeTitle: row.best_episode_title ?? null,
     topOrder: row.top_order,
     highlight: row.distinction !== null && row.distinction !== '',
     quote: row.quote ?? null,
@@ -113,8 +118,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
   const updatedAt = new Date().toISOString();
   await db
     .prepare(
-      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, progress, aliases, updated_at, no_score)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, progress, aliases, updated_at, no_score, best_episode, best_episode_title)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
        ON CONFLICT (key) DO UPDATE SET
          refined_score = excluded.refined_score,
          no_score = excluded.no_score,
@@ -122,6 +127,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
          tags = excluded.tags,
          favorite_character = excluded.favorite_character,
          favorite_character_image = excluded.favorite_character_image,
+         best_episode = excluded.best_episode,
+         best_episode_title = excluded.best_episode_title,
          top_order = excluded.top_order,
          distinction = excluded.distinction,
          quote = excluded.quote,
@@ -145,6 +152,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
       a.aliases.length > 0 ? JSON.stringify(a.aliases) : null,
       updatedAt,
       a.noScore ? 1 : 0,
+      a.bestEpisode,
+      a.bestEpisodeTitle,
     )
     .run();
   return { ...a, updatedAt };

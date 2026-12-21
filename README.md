@@ -23,7 +23,7 @@ Browser ─► /api/annotations (Pages Function) ─► D1      refined scores, 
 - **Everything else** (covers, genres, studios, episode length, MAL score, links) comes from MyAnimeList through the keyless [Jikan API](https://jikan.moe), cached in `data/mal-cache.json`.
 - **Backup source.** When Jikan is unreachable, the sync asks [AniList](https://anilist.co) instead (also free and keyless). AniList entries carry their MAL id, so titles are still keyed by and linked to MAL. See "When Jikan is down" below.
 - **Community scores** (what everyone else rates a title, to set my score against) are the MAL score when Jikan has it. While Jikan is down, AniList's community score stands in: it is on the same 1–100 scale and every AniList entry carries its MAL id. `npm run community` keeps them in `data/community.json` for my OglądajAnime list and the titles I added by hand (read from the public `/api/entries`, else from the daily backup; eight small requests for the whole list, refreshed weekly by the daily workflow); the page always names which community a number comes from. The same file holds each cover's main color as AniList gives it.
-- **Annotations** (refined score, review, tags, favorite character) live in a Cloudflare D1 database. The page is built with the annotations that exist at build time and re-checks the API on load, so an edit shows up without a rebuild.
+- **Annotations** (refined score, review, tags, favorite character, best episode) live in a Cloudflare D1 database. The page is built with the annotations that exist at build time and re-checks the API on load, so an edit shows up without a rebuild.
 
 ## Stack
 
@@ -100,6 +100,7 @@ Open `/admin` and sign in with GitHub. The panel has two tabs.
 - **Every episode watched** makes a title Completed on the page (and in this panel), whatever status the list gives it: "Watching 24/24" shows as Completed. An unknown episode total changes nothing.
 - **Favorite quote or scene**: a line or a moment (up to 300 characters) and, optionally, who says it. The details panel shows it as a quote.
 - **Favorite character**: pick one from the cast shown under the field, or type a name (a first name or nickname is enough). The panel gets the cast from AniList in your browser and saves the picture of the character you chose. (It cannot be done on the server: AniList refuses requests from Cloudflare Workers.) The public page shows the picture and the name directly on the row.
+- **Best episode**: its number and, if you like, its title. When AniList knows the episode titles, the panel offers the one for the number you typed. The row then shows a star badge with the number, and the details panel a tile next to the favorite character. Titles with a single episode (films) do not have the field.
 - **Honorable mention**: a checkbox that marks the title in gold (see "Changing the rating system").
 - **Tags**: type and press Enter; tags you have used before are offered as one-click suggestions.
 - **Review**: shown on the public page as an expandable line.
@@ -116,7 +117,7 @@ Annotations are keyed by MAL id (`mal:123`) and also remember the title’s OA s
 
 ## Your scores and notes are safe
 
-What you set in the admin panel (your own scores, reviews, tags, favorite characters, honorable mentions, Top 10 order, hand-added titles) lives only in the D1 database. Nothing in the sync, the build or a deployment writes to it.
+What you set in the admin panel (your own scores, reviews, tags, favorite characters, best episodes, honorable mentions, Top 10 order, hand-added titles) lives only in the D1 database. Nothing in the sync, the build or a deployment writes to it.
 
 - **A list update never overwrites them.** The sync only refreshes the OglądajAnime data in `data/anime.json`. Your own score always wins over the OglądajAnime score; a title without your own score shows its OglądajAnime score × 10, so changing a score on OglądajAnime updates only those titles.
 - **A change of MAL match does not lose them.** Notes are stored under the title’s MAL id and remember its OglądajAnime slug as well. If a later sync matches the title to a different MAL entry (for example when Jikan is back and finds a better match), the notes are found again through the slug. If two list rows ever end up with the same MAL id, the server refuses to overwrite one title’s notes with the other’s (HTTP 409) and the panel stores the second title’s notes under its own slug.
@@ -179,7 +180,7 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 - **Favorite characters.** Everyone picked as a favorite character in the admin panel, from my best-rated titles down. About 18 are shown, rounded up to whole rows of the grid (21 with seven to a row); "Show all" opens the rest. A character picked for several titles appears once, with "+1" for the others.
 - **Community column.** The list has a "Community" column with the community score and my gap to it (+17 green, −12 red), for every title that shows a score. It can be sorted by. Narrow screens leave the column out; the details panel still has it.
 - **Tier list view.** The third view button (next to list and grid) lays every title that passes the filters out as covers in one row per tier, S+ at the top. Filters, search and sorting still apply; `?view=tiers` links straight to it.
-- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
+- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, best episode, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
 - **A link to one title.** While the panel is open the address says which title it is (`?anime=mal:41457`), so it can be copied, or "Copy link" in the panel used. Opening such a link opens the panel. The open panel is its own step in the browser history, so Back (the gesture on a phone) closes it instead of leaving the page.
 - **Straight to the list.** "Browse all N titles" under the name jumps to the list. On phones the section links scroll sideways, fade out at the edge while there is more, and start with "List".
 - **How I rate.** The "Scores by tier" chart names the scores each tier covers (S+ 95–100 … Z− 1–9); "the scale" next to the mean score links to it.

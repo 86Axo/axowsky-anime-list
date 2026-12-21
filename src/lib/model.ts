@@ -42,6 +42,9 @@ export interface ViewItem extends ListItem {
   review: string | null;
   favoriteCharacter: string | null;
   favoriteCharacterImage: string | null;
+  /** The best episode: its number, and its name if I gave one. */
+  bestEpisode: number | null;
+  bestEpisodeTitle: string | null;
   /** Manual position among titles with the same final score (lower first); null = automatic. */
   topOrder: number | null;
   /** Singled out by hand: shown with a quieter version of the S+ look. */
@@ -120,6 +123,8 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
       review: a?.review || null,
       favoriteCharacter: a?.favoriteCharacter || null,
       favoriteCharacterImage: (a?.favoriteCharacter && a.favoriteCharacterImage) || null,
+      bestEpisode: a?.bestEpisode ?? null,
+      bestEpisodeTitle: (a?.bestEpisode && a.bestEpisodeTitle) || null,
       topOrder: a?.topOrder ?? null,
       highlight: a?.highlight ?? false,
       quote: a?.quote || null,

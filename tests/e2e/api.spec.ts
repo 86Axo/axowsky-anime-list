@@ -10,6 +10,8 @@ const body = {
   review: 'E2E test review',
   tags: ['rewatchable', ' made me cry '],
   favoriteCharacter: 'Test Character',
+  bestEpisode: 7,
+  bestEpisodeTitle: ' The One <7> ',
   quote: ' A line that stayed. ',
   quoteBy: 'Test Character',
 };
@@ -61,12 +63,15 @@ test('a signed-in admin can save, and the public page shows the result', async (
     review: 'E2E test review',
     tags: ['rewatchable', 'made me cry'],
     favoriteCharacter: 'Test Character',
+    bestEpisode: 7,
+    bestEpisodeTitle: 'The One <7>',
     quote: 'A line that stayed.',
     quoteBy: 'Test Character',
   });
   const read = (await (await request.get('/api/annotations')).json()).annotations[KEY];
   expect(read.refinedScore).toBe(93);
   expect(read.quote).toBe('A line that stayed.');
+  expect(read).toMatchObject({ bestEpisode: 7, bestEpisodeTitle: 'The One <7>' });
   expect(read.quoteBy).toBe('Test Character');
 
   // Out-of-range scores are dropped rather than stored.
@@ -181,6 +186,7 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
       json: {
         data: {
           Media: {
+            streamingEpisodes: Array.from({ length: 13 }, (_, i) => ({ title: `Episode ${i + 1} - My Song ${i + 1}` })),
             characters: {
               pageInfo: { hasNextPage: false },
               nodes: [
@@ -226,6 +232,18 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(row.locator('[data-avatar]')).toBeVisible();
   await row.locator('[data-cast] .adm-pill', { hasText: 'Kanade Tachibana' }).click();
   await expect(row.locator('[name="favoriteCharacter"]')).toHaveValue('Kanade Tachibana');
+  // The best episode: its number is checked, and AniList's name for it is one click away.
+  await row.locator('[name="bestEpisodeTitle"]').fill('Mine');
+  await expect(row.locator('.adm-status')).toHaveText('Give the number of the best episode, too.');
+  await expect(save).toBeDisabled();
+  await row.locator('[name="bestEpisode"]').fill('99');
+  await expect(row.locator('.adm-status')).toHaveText('The best episode must be a whole number from 1 to 13.');
+  await row.locator('[name="bestEpisode"]').fill('3');
+  await row.getByRole('button', { name: 'Use “My Song 3”' }).click();
+  await expect(row.locator('[name="bestEpisodeTitle"]')).toHaveValue('My Song 3');
+  await expect(row.locator('[data-episode-suggest]')).toBeHidden();
+  await row.locator('[data-episode]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/admin-episode.png' });
   await row.locator('[name="review"]').fill('Admin e2e review.');
   // The honorable mention is a single checkbox; the preview shows the words straight away.
   await row.locator('[data-highlight]').check();
@@ -237,6 +255,17 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(save).toBeDisabled();
   await expect(row.locator('.adm-row__marks .tier__num')).toHaveText('88');
   await expect(row.locator('.adm-row__marks')).toContainText('own score');
+  await expect(row.locator('.adm-row__marks')).toContainText('best: ep 3');
+  // The public page shows it on the row and in the details panel.
+  const visitor = await context.newPage();
+  await visitor.goto('/?q=angel+beats');
+  await expect(visitor.locator('#anime-list .fav--ep')).toContainText('Episode 3');
+  await expect(visitor.locator('#anime-list .fav--ep .fav__name')).toHaveText('My Song 3');
+  await visitor.locator('#anime-list .item__title').first().click();
+  await expect(visitor.locator('#details .ep-tile__num')).toHaveText('3');
+  await expect(visitor.locator('#details .details__picks')).toContainText('Kanade Tachibana');
+  await expect(visitor.locator('#details .details__picks')).toContainText('My Song 3');
+  await visitor.close();
   await expect(row.locator('.adm-row__marks')).toContainText('2 tags');
   await expect(row.locator('.adm-row__marks')).toContainText('review');
   await page.screenshot({ path: 'test-results/admin.png' });

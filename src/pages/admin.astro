@@ -39,7 +39,7 @@ import { STATUSES } from '../lib/types';
 
     <!-- Notes and scores -->
     <section id="panel-notes" aria-label="Notes and scores">
-      <p class="adm-help">Pick a title to set your own score, an honorable mention, tags, favorite character and review. Changes appear on the public page as soon as you save.</p>
+      <p class="adm-help">Pick a title to set your own score, an honorable mention, tags, favorite character, best episode and review. Changes appear on the public page as soon as you save.</p>
       <div class="filters adm-filters">
         <div class="field field--search">
           <label class="vh" for="adm-search">Search titles</label>
@@ -162,6 +162,16 @@ import { STATUSES } from '../lib/types';
         </div>
         <div class="adm-cast" data-cast hidden></div>
         <p class="adm-hint">Pick a character to get its picture, or type a name: a first name or nickname is enough.</p>
+      </fieldset>
+
+      <fieldset class="adm-block" data-episode>
+        <legend>Best episode</legend>
+        <div class="adm-progress">
+          <input class="input adm-progress__num" name="bestEpisode" type="number" min="1" step="1" inputmode="numeric" placeholder="No." aria-label="Number of the best episode" />
+          <input class="input adm-episode__title" name="bestEpisodeTitle" type="text" maxlength="120" autocomplete="off" placeholder="Its title (optional)" aria-label="Title of the best episode" />
+        </div>
+        <div class="adm-suggest" data-episode-suggest hidden></div>
+        <p class="adm-hint">Shown under the title on the page and in its details panel.</p>
       </fieldset>
 
       <fieldset class="adm-block">
@@ -378,6 +388,10 @@ import { STATUSES } from '../lib/types';
   }
   .adm-progress__num {
     inline-size: 5.5rem;
+  }
+  .adm-episode__title {
+    flex: 1 1 12rem;
+    min-inline-size: 0;
   }
   .adm-progress__of {
     color: var(--text-2);

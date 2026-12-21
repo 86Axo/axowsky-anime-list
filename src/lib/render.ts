@@ -82,6 +82,11 @@ export function renderHeroCovers(items: ViewItem[]): string {
   return `<div class="hero__track">${first}${second}</div>`;
 }
 
+/** The number of my best episode on a small star badge ("★ EP 8"; read out as "Episode 8"). */
+const episodeBadge = (n: number): string =>
+  `<span class="ep"><svg class="ep__star" width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>` +
+  `<span aria-hidden="true">EP ${n}</span><span class="vh">Episode ${n}</span></span>`;
+
 /** The words "Honorable mention" in gold, under the score of a title I gave one. */
 export const mentionChip = (item: Pick<ViewItem, 'highlight'>): string =>
   item.highlight ? `<span class="mention">Honorable mention</span>` : '';
@@ -289,6 +294,11 @@ export function renderItem(item: ViewItem): string {
         : '') +
       `<span class="fav__label">Favorite character</span><span class="fav__name">${esc(item.favoriteCharacter)}</span></p>`
     : '';
+  const best = item.bestEpisode
+    ? `<p class="fav fav--ep"><span class="fav__label">Best episode</span>${episodeBadge(item.bestEpisode)}` +
+      (item.bestEpisodeTitle ? `<span class="fav__name">${esc(item.bestEpisodeTitle)}</span>` : '') +
+      `</p>`
+    : '';
   const note = item.review
     ? `<details class="note"><summary>Review</summary><div class="note__body"><p>${esc(item.review)}</p></div></details>`
     : '';
@@ -298,7 +308,8 @@ export function renderItem(item: ViewItem): string {
     `<div class="item__body">` +
     `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
-    favorite +
+    // Side by side where there is room.
+    (best ? `<div class="favs">${favorite}${best}</div>` : favorite) +
     chips +
     note +
     `</div>` +
@@ -589,6 +600,15 @@ export function renderDetails(item: ViewItem): string {
         : '') +
       `<p><span class="fav__label">Favorite character</span><span class="details__fav-name">${esc(item.favoriteCharacter)}</span></p></div>`
     : '';
+  const best = item.bestEpisode
+    ? `<div class="details__fav">` +
+      `<span class="ep-tile" aria-hidden="true"><span class="ep-tile__ep">EP</span><span class="ep-tile__num">${item.bestEpisode}</span></span>` +
+      `<p><span class="fav__label">Best episode</span><span class="details__fav-name">` +
+      (item.bestEpisodeTitle
+        ? `<span class="vh">Episode ${item.bestEpisode}: </span>${esc(item.bestEpisodeTitle)}`
+        : `Episode ${item.bestEpisode}`) +
+      `</span></p></div>`
+    : '';
   const tags = item.tags.length ? `<ul class="chips" aria-label="Tags">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
   const review = item.review ? `<div class="details__review"><h3>Review</h3><p>${esc(item.review)}</p></div>` : '';
   const quote = item.quote
@@ -608,7 +628,7 @@ export function renderDetails(item: ViewItem): string {
     `<div class="details__score">${tierBadge(item.final)}${mentionChip(item)}</div>` +
     community +
     `<dl class="details__facts">${facts}</dl>` +
-    favorite +
+    (best ? `<div class="details__picks">${favorite}${best}</div>` : favorite) +
     quote +
     tags +
     review +

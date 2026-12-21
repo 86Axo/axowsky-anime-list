@@ -12,6 +12,7 @@ import {
 } from '../lib/annotations';
 import { searchAnime, type Candidate } from '../lib/anilist-search';
 import { fetchCharacters, pickCharacter, type CharacterInfo } from '../lib/characters';
+import { fetchEpisodeNames } from '../lib/episodes';
 import { mergeEntries, nowLocal, sanitizeEntries, sanitizeEntry, supersededEntries, type ManualEntry } from '../lib/entries';
 import { annotate, rankRated, shownScore, type ListItem, type ViewItem } from '../lib/model';
 import { mentionChip, tierBadge, titleHtml } from '../lib/render';
@@ -173,6 +174,7 @@ const hasNotes = (a: Annotation): boolean =>
   a.review !== null ||
   a.tags.length > 0 ||
   a.favoriteCharacter !== null ||
+  a.bestEpisode !== null ||
   a.highlight ||
   a.quote !== null ||
   a.progress !== null;
@@ -210,6 +212,7 @@ function updateHead(item: ListItem): void {
   if (a.highlight) add('✧ honorable mention');
   if (a.refinedScore !== null) add('own score');
   if (a.favoriteCharacter) add(a.favoriteCharacter);
+  if (a.bestEpisode) add(`best: ep ${a.bestEpisode}`);
   if (a.tags.length) add(`${a.tags.length} tag${a.tags.length > 1 ? 's' : ''}`);
   if (a.quote) add('quote');
   if (a.review) add('review');
@@ -234,6 +237,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const character = q<HTMLInputElement>('[name="favoriteCharacter"]');
   const avatar = q<HTMLImageElement>('[data-avatar]');
   const castBox = q<HTMLElement>('[data-cast]');
+  const episodeInput = q<HTMLInputElement>('[name="bestEpisode"]');
+  const episodeTitle = q<HTMLInputElement>('[name="bestEpisodeTitle"]');
+  const episodeSuggest = q<HTMLElement>('[data-episode-suggest]');
   const highlightBox = q<HTMLInputElement>('[data-highlight]');
   const noScoreBox = q<HTMLInputElement>('[data-noscore]');
   const scoreHint = q<HTMLElement>('[data-score-hint]');
@@ -250,7 +256,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   for (const s of STATUSES) statusSelect.append(new Option(s, s));
   const total = item.total;
   q<HTMLElement>('[data-of]').textContent = total ? `of ${total} episodes` : 'episodes (total not known yet)';
-  if (total) watchedInput.max = String(total);
+  if (total) watchedInput.max = episodeInput.max = String(total);
+  // A film, or anything else in one part, has no best episode to pick.
+  q<HTMLElement>('[data-episode]').hidden = total === 1 && current(item).bestEpisode === null;
   const saveBtn = q<HTMLButtonElement>('[data-save]');
   const discardBtn = q<HTMLButtonElement>('[data-discard]');
   const clearBtn = q<HTMLButtonElement>('[data-clear]');
@@ -264,6 +272,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
 
   let tags: string[] = [];
   let cast: CharacterInfo[] = [];
+  /** Episode names by number, from AniList; asked for once I turn to the field. */
+  let episodeNames = new Map<number, string>();
 
   const parseTags = (raw: string): string[] => sanitizeAnnotation({ tags: raw.split(',') }).tags;
   /** Picture for the typed name: the matching cast member, else the stored one if the name is unchanged. */
@@ -286,6 +296,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       tags: [...tags, ...parseTags(tagInput.value)],
       favoriteCharacter: character.value,
       favoriteCharacterImage: pictureFor(character.value),
+      bestEpisode: episodeInput.value.trim() === '' ? null : Number(episodeInput.value),
+      bestEpisodeTitle: episodeTitle.value,
       review: review.value,
       highlight: highlightBox.checked,
       quote: quote.value,
@@ -306,6 +318,16 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     return sanitizeProgress({ ...p, baseStatus: item.status, baseWatched: item.watched });
   };
   const scoreInvalid = (): boolean => score.value.trim() !== '' && read().refinedScore === null;
+  /** What is wrong with the best episode as typed, or null. */
+  const episodeProblem = (): string | null => {
+    // A number field reads as empty when its text is not a number at all.
+    if (episodeInput.value.trim() === '' && !episodeInput.validity.badInput) {
+      return episodeTitle.value.trim() === '' ? null : 'Give the number of the best episode, too.';
+    }
+    const n = Number(episodeInput.value);
+    if (Number.isInteger(n) && n >= 1 && n <= (total ?? LIMITS.episodes)) return null;
+    return `The best episode must be a whole number from 1 to ${total ?? LIMITS.episodes}.`;
+  };
   /** Status and episodes as typed; null when the number is not valid. */
   const readProgress = (): { status: Status; watched: number } | null => {
     const n = Number(watchedInput.value);
@@ -324,6 +346,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     return (
       scoreInvalid() ||
       progressDirty() ||
+      episodeProblem() !== null ||
+      n.bestEpisode !== a.bestEpisode ||
+      n.bestEpisodeTitle !== a.bestEpisodeTitle ||
       n.refinedScore !== a.refinedScore ||
       n.noScore !== a.noScore ||
       n.review !== a.review ||
@@ -408,6 +433,22 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     );
   }
 
+  /** AniList's name for the episode typed, one click to use it. */
+  function renderEpisodeSuggestion(): void {
+    const name = episodeNames.get(Number(episodeInput.value));
+    episodeSuggest.hidden = !name || name === episodeTitle.value.trim();
+    if (episodeSuggest.hidden) return;
+    const b = el('button', 'adm-pill adm-pill--text', `Use “${name}”`);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      episodeTitle.value = name!;
+      episodeTitle.focus(); // the button goes away; keep the keyboard where it was
+      delete status.dataset.kind;
+      refresh();
+    });
+    episodeSuggest.replaceChildren(b);
+  }
+
   /** Re-derive everything that depends on the current field values. */
   function refresh(): void {
     const n = read();
@@ -428,9 +469,11 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     if (picture) avatar.src = picture;
     else avatar.removeAttribute('src');
     renderCast();
+    renderEpisodeSuggestion();
 
     const isDirty = dirty();
-    saveBtn.disabled = !canSave || !isDirty || progressInvalid();
+    const wrongEpisode = episodeProblem();
+    saveBtn.disabled = !canSave || !isDirty || progressInvalid() || wrongEpisode !== null;
     discardBtn.disabled = !isDirty;
     clearBtn.disabled = !canSave || storedKey(item) === null;
     progressHint.textContent = item.manual
@@ -442,6 +485,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     if (scoreInvalid()) setStatus(status, 'The score must be a whole number from 1 to 100.', 'error');
     else if (progressInvalid())
       setStatus(status, total ? `Episodes watched must be a whole number from 0 to ${total}.` : 'Episodes watched must be 0 or more.', 'error');
+    else if (wrongEpisode) setStatus(status, wrongEpisode, 'error');
     else if (isDirty) setStatus(status, 'Unsaved changes', 'dirty');
     else if (status.dataset.kind !== 'ok') setStatus(status, '');
     row.toggleAttribute('data-dirty', isDirty);
@@ -455,6 +499,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     score.value = a.refinedScore !== null ? String(a.refinedScore) : '';
     score.placeholder = base !== null ? String(base) : '–';
     character.value = a.favoriteCharacter ?? '';
+    episodeInput.value = a.bestEpisode !== null ? String(a.bestEpisode) : '';
+    episodeTitle.value = a.bestEpisodeTitle ?? '';
     review.value = a.review ?? '';
     quote.value = a.quote ?? '';
     quoteBy.value = a.quoteBy ?? '';
@@ -520,7 +566,21 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     delete status.dataset.kind;
     refresh();
   });
-  for (const field of [character, review, quote, quoteBy]) {
+  let namesAsked = false;
+  const askNames = () => {
+    if (namesAsked || item.malId === null) return;
+    namesAsked = true;
+    // Without an answer the title can still be typed by hand.
+    void fetchEpisodeNames(item.malId, total)
+      .then((names) => {
+        episodeNames = names;
+        renderEpisodeSuggestion();
+      })
+      .catch(() => undefined);
+  };
+  episodeInput.addEventListener('focus', askNames);
+  episodeTitle.addEventListener('focus', askNames);
+  for (const field of [character, episodeInput, episodeTitle, review, quote, quoteBy]) {
     field.addEventListener('input', () => {
       delete status.dataset.kind;
       refresh();
@@ -547,7 +607,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (scoreInvalid() || progressInvalid()) return refresh();
+    if (scoreInvalid() || progressInvalid() || episodeProblem() !== null) return refresh();
     commitTagInput();
     void save(read(), 'Saved.');
   });
