@@ -1,4 +1,4 @@
-import { isEmptyAnnotation, LIMITS, sanitizeAnnotation } from '../src/lib/annotations';
+import { characterKey, isEmptyAnnotation, LIMITS, sanitizeAnnotation } from '../src/lib/annotations';
 import type { Annotation, AnnotationMap } from '../src/lib/types';
 
 interface Row {
@@ -21,6 +21,9 @@ interface Row {
   /** Missing until migration 0010 has run. */
   best_episode?: number | null;
   best_episode_title?: string | null;
+  /** Missing until migration 0011 has run. */
+  favorite_character_score?: number | null;
+  best_episode_score?: number | null;
   /** JSON array of the title's other keys. */
   aliases: string | null;
   updated_at: string;
@@ -52,8 +55,10 @@ function fromRow(row: Row): Annotation {
     tags: parseList(row.tags),
     favoriteCharacter: row.favorite_character,
     favoriteCharacterImage: row.favorite_character_image,
+    favoriteCharacterScore: row.favorite_character_score ?? null,
     bestEpisode: row.best_episode ?? null,
     bestEpisodeTitle: row.best_episode_title ?? null,
+    bestEpisodeScore: row.best_episode_score ?? null,
     topOrder: row.top_order,
     highlight: row.distinction !== null && row.distinction !== '',
     quote: row.quote ?? null,
@@ -86,6 +91,8 @@ export class AnnotationConflictError extends Error {}
  * The character picture comes from the admin panel (it looks the character up on AniList
  * in the browser). sanitizeAnnotation only lets through https URLs on the known image hosts.
  * When a save carries no picture and the name did not change, the stored picture is kept.
+ *
+ * A character has one score, whichever titles they are picked for: it is written to all of them.
  */
 export async function saveAnnotation(db: D1Database, key: string, input: unknown): Promise<Annotation | null> {
   const a = sanitizeAnnotation(input);
@@ -116,10 +123,10 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
     }
   }
   const updatedAt = new Date().toISOString();
-  await db
+  const save = db
     .prepare(
-      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, progress, aliases, updated_at, no_score, best_episode, best_episode_title)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+      `INSERT INTO annotations (key, refined_score, review, tags, favorite_character, favorite_character_image, top_order, distinction, quote, quote_by, progress, aliases, updated_at, no_score, best_episode, best_episode_title, favorite_character_score, best_episode_score)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
        ON CONFLICT (key) DO UPDATE SET
          refined_score = excluded.refined_score,
          no_score = excluded.no_score,
@@ -127,6 +134,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
          tags = excluded.tags,
          favorite_character = excluded.favorite_character,
          favorite_character_image = excluded.favorite_character_image,
+         favorite_character_score = excluded.favorite_character_score,
+         best_episode_score = excluded.best_episode_score,
          best_episode = excluded.best_episode,
          best_episode_title = excluded.best_episode_title,
          top_order = excluded.top_order,
@@ -154,9 +163,25 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
       a.noScore ? 1 : 0,
       a.bestEpisode,
       a.bestEpisodeTitle,
-    )
-    .run();
+      a.favoriteCharacterScore,
+      a.bestEpisodeScore,
+    );
+  // All or nothing, so the character's score can never differ between titles.
+  await db.batch([save, ...(await scoreElsewhere(db, key, a))]);
   return { ...a, updatedAt };
+}
+
+/** Statements that give the other titles with this character the same score; none when they have it. */
+async function scoreElsewhere(db: D1Database, key: string, a: Annotation): Promise<D1PreparedStatement[]> {
+  if (!a.favoriteCharacter) return [];
+  const { results } = await db
+    .prepare('SELECT key, favorite_character, favorite_character_score FROM annotations WHERE favorite_character IS NOT NULL AND key <> ?')
+    .bind(key)
+    .all<Pick<Row, 'key' | 'favorite_character' | 'favorite_character_score'>>();
+  const who = characterKey(a.favoriteCharacter);
+  return results
+    .filter((r) => characterKey(r.favorite_character!) === who && (r.favorite_character_score ?? null) !== a.favoriteCharacterScore)
+    .map((r) => db.prepare('UPDATE annotations SET favorite_character_score = ? WHERE key = ?').bind(a.favoriteCharacterScore, r.key));
 }
 
 export async function deleteAnnotation(db: D1Database, key: string): Promise<void> {

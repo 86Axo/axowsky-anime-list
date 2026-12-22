@@ -74,9 +74,13 @@ export interface Annotation {
   favoriteCharacter: string | null;
   /** Picture of the favorite character, looked up by the write API. Never set by hand. */
   favoriteCharacterImage: string | null;
+  /** My score (1–100) for that character; the same in every title they are picked for. */
+  favoriteCharacterScore: number | null;
   /** The number of the best episode, and its name (optional; only kept next to a number). */
   bestEpisode: number | null;
   bestEpisodeTitle: string | null;
+  /** My score (1–100) for that episode. */
+  bestEpisodeScore: number | null;
   /** Manual position among titles with the same final score; lower comes first. Decides ties in the Top 10. */
   topOrder: number | null;
   /** A highlighted title: singled out on the page with a quieter version of the S+ look. */

@@ -12,6 +12,8 @@ const body = {
   favoriteCharacter: 'Test Character',
   bestEpisode: 7,
   bestEpisodeTitle: ' The One <7> ',
+  favoriteCharacterScore: 97,
+  bestEpisodeScore: 91.4,
   quote: ' A line that stayed. ',
   quoteBy: 'Test Character',
 };
@@ -71,7 +73,7 @@ test('a signed-in admin can save, and the public page shows the result', async (
   const read = (await (await request.get('/api/annotations')).json()).annotations[KEY];
   expect(read.refinedScore).toBe(93);
   expect(read.quote).toBe('A line that stayed.');
-  expect(read).toMatchObject({ bestEpisode: 7, bestEpisodeTitle: 'The One <7>' });
+  expect(read).toMatchObject({ bestEpisode: 7, bestEpisodeTitle: 'The One <7>', favoriteCharacterScore: 97, bestEpisodeScore: 91 });
   expect(read.quoteBy).toBe('Test Character');
 
   // Out-of-range scores are dropped rather than stored.
@@ -252,6 +254,19 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await episode!.fill('3');
   await expect(episodeName!).toHaveValue('My Song 3');
   await expect(episodeList!).toHaveValue('3');
+  // Scores for both; another episode starts without one.
+  const characterScore = row.locator('[name="favoriteCharacterScore"]');
+  const episodeScore = row.locator('[name="bestEpisodeScore"]');
+  await characterScore.fill('97');
+  await expect(row.locator('[data-rate="character"] .tier__num')).toHaveText('97');
+  await episodeScore.fill('101');
+  await expect(row.locator('.adm-status')).toHaveText('The score must be a whole number from 1 to 100.');
+  await expect(save).toBeDisabled();
+  await episodeScore.fill('80');
+  await episodeList!.selectOption('4');
+  await expect(episodeScore).toHaveValue('');
+  await episodeList!.selectOption('3');
+  await episodeScore.fill('92');
   await row.locator('[data-episode]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/admin-episode.png' });
   await row.locator('[name="review"]').fill('Admin e2e review.');
@@ -265,7 +280,8 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(save).toBeDisabled();
   await expect(row.locator('.adm-row__marks .tier__num')).toHaveText('88');
   await expect(row.locator('.adm-row__marks')).toContainText('own score');
-  await expect(row.locator('.adm-row__marks')).toContainText('best: ep 3');
+  await expect(row.locator('.adm-row__marks')).toContainText('best: ep 3 · 92');
+  await expect(row.locator('.adm-row__marks')).toContainText('Kanade Tachibana · 97');
   // The public page shows it on the row and in the details panel.
   const visitor = await context.newPage();
   await visitor.goto('/?q=angel+beats');
@@ -275,6 +291,14 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(visitor.locator('#details .ep-tile__num')).toHaveText('3');
   await expect(visitor.locator('#details .details__picks')).toContainText('Kanade Tachibana');
   await expect(visitor.locator('#details .details__picks')).toContainText('My Song 3');
+  await visitor.keyboard.press('Escape');
+  // Both sections rank them; each opens the title.
+  await expect(visitor.locator('#characters-note')).toHaveText('1 ranked');
+  await expect(visitor.locator('#chars .rk-lead')).toContainText('Kanade Tachibana');
+  await expect(visitor.locator('#chars .rk-lead .tier__num')).toHaveText('97');
+  await expect(visitor.locator('#eps .rk-lead')).toContainText('My Song 3');
+  await visitor.locator('#eps .rk__name').click();
+  await expect(visitor.locator('#details .ep-tile__num')).toHaveText('3');
   await visitor.close();
   await expect(row.locator('.adm-row__marks')).toContainText('2 tags');
   await expect(row.locator('.adm-row__marks')).toContainText('review');
@@ -338,5 +362,29 @@ test('"no score" is stored, keeps my score, and the page shows the title without
     await expect(row.locator('.tier--none')).toHaveText('Not rated');
   } finally {
     await request.delete(targetUrl, { headers });
+  }
+});
+
+test('a character has one score in every title they are picked for', async ({ request }) => {
+  const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId) };
+  const at = (n: number) => `/api/annotations/${encodeURIComponent(`mal:99999910${n}`)}`;
+  const put = (n: number, data: object) => request.put(at(n), { data, headers });
+  const scores = async () => {
+    const all = (await (await request.get('/api/annotations')).json()).annotations;
+    return [1, 2, 3].map((n) => all[`mal:99999910${n}`]?.favoriteCharacterScore);
+  };
+  try {
+    await put(1, { favoriteCharacter: 'Shared  Hero', favoriteCharacterScore: 70 });
+    await put(2, { favoriteCharacter: 'shared hero', favoriteCharacterScore: 95, review: 'Kept.' });
+    await put(3, { favoriteCharacter: 'Someone Else', favoriteCharacterScore: 50 });
+    expect(await scores()).toEqual([95, 95, 50]);
+    await put(1, { favoriteCharacter: 'Shared Hero', favoriteCharacterScore: null });
+    expect(await scores()).toEqual([null, null, 50]);
+    // Dropping the character from one title leaves the others alone.
+    await put(1, { favoriteCharacter: 'Shared Hero', favoriteCharacterScore: 88 });
+    await put(1, { review: 'No character now.' });
+    expect(await scores()).toEqual([null, 88, 50]);
+  } finally {
+    for (const n of [1, 2, 3]) await request.delete(at(n), { headers });
   }
 });

@@ -5,6 +5,7 @@ import {
   annotate,
   bestByGenre,
   computeStats,
+  bestEpisodes,
   favoriteCharacters,
   hotTakes,
   inProgress,
@@ -31,7 +32,10 @@ import {
 import {
   largeCover,
   renderActivity,
+  charactersNote,
+  episodesNote,
   renderCharacters,
+  renderEpisodes,
   renderDetails,
   renderGenreBest,
   renderGenreChart,
@@ -428,7 +432,7 @@ const canFly = () => !reducedMotion.matches && 'showPopover' in HTMLElement.prot
  * portraits are not covers, so a character opens the panel without the flight.
  */
 function coverOf(btn: HTMLElement): HTMLElement | null {
-  const holder = btn.closest('.item, .top-item, .watch-card, .gbest-item, .take, .tl-item');
+  const holder = btn.closest('.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .rk-lead, .rk-row');
   const box = holder?.querySelector('img.cover')?.parentElement;
   // Only a cover that is on screen can fly.
   if (!box) return null;
@@ -631,7 +635,7 @@ function warmCover(item: ViewItem): Promise<void> {
   return ready;
 }
 // A pointer over a title (or a finger on it, or keyboard focus) is a good sign of a click to come.
-const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char';
+const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char, .rk-lead, .rk-row';
 for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
   document.addEventListener(
     type,
@@ -690,32 +694,79 @@ dialog.addEventListener('close', () => {
   flyFrom = null;
 });
 
-// ── Favorite characters: the first rows, or all ──────────────────────────────
-const CHARS_SHOWN = Number($('chars').dataset.shown) || 18;
-const charsToggle = $('chars-toggle');
-/**
- * About CHARS_SHOWN characters are shown, rounded up to whole rows of the grid as it is laid out
- * now (7 columns: 21, 6 columns: 18), so the last row is never half empty.
- */
-function fitChars(): void {
-  const chars = $('chars');
-  const cols = getComputedStyle(chars).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
-  const fit = Math.ceil(CHARS_SHOWN / cols) * cols;
-  const all = chars.children.length;
-  [...chars.children].forEach((c, i) => c.toggleAttribute('data-cut', i >= fit));
-  chars.dataset.fit = String(fit);
-  $('chars-more').hidden = all <= fit;
+// ── Favorite characters and best episodes: the first rows, or all ────────────
+interface PicksSection {
+  /** Entries in the section now (all of them, not only the ones shown). */
+  count: () => number;
+  note: () => string;
+  html: (all: boolean) => string;
+  section: HTMLElement;
+  box: HTMLElement;
+  toggle: HTMLElement;
+  expanded: boolean;
 }
-if ('ResizeObserver' in window) new ResizeObserver(fitChars).observe($('chars'));
-fitChars();
-charsToggle.addEventListener('click', () => {
-  const chars = $('chars');
-  const open = chars.dataset.expanded !== 'true';
-  chars.dataset.expanded = String(open);
-  charsToggle.setAttribute('aria-expanded', String(open));
-  charsToggle.textContent = open ? 'Show fewer' : `Show all ${chars.children.length}`;
-  if (!open) $('characters').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+const picks = (id: string, box: string, of: Pick<PicksSection, 'count' | 'note' | 'html'>): PicksSection => ({
+  ...of,
+  section: $(id),
+  box: $(box),
+  toggle: $(`${box}-toggle`),
+  expanded: false,
 });
+let characters = favoriteCharacters(items);
+let episodes = bestEpisodes(items);
+const picksSections = [
+  picks('characters', 'chars', {
+    count: () => characters.length,
+    note: () => charactersNote(characters),
+    html: (all) => renderCharacters(characters, all),
+  }),
+  picks('episodes', 'eps', {
+    count: () => episodes.length,
+    note: () => episodesNote(episodes),
+    html: (all) => renderEpisodes(episodes, all),
+  }),
+];
+/**
+ * Each list shows about as many entries as it asks for (data-target), rounded up to whole rows of
+ * the grid as it is laid out now, so the last row is never half empty.
+ */
+function fitPicks(p: PicksSection): void {
+  if (!p.expanded) {
+    // Read every grid first, then write, so the browser lays the section out once.
+    const lists = [...p.box.querySelectorAll<HTMLElement>('[data-target]')].map((list) => {
+      const cols = getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      return { list, fit: Math.ceil(Number(list.dataset.target) / cols) * cols };
+    });
+    for (const { list, fit } of lists) [...list.children].forEach((c, i) => c.toggleAttribute('data-cut', i >= fit));
+  }
+  const shownNow = p.box.querySelectorAll('li:not([data-cut])').length;
+  p.toggle.parentElement!.hidden = !p.expanded && shownNow >= p.count();
+  p.toggle.textContent = p.expanded ? 'Show fewer' : `Show all ${p.count()}`;
+}
+function renderPicks(p: PicksSection): void {
+  p.box.innerHTML = p.html(p.expanded);
+  p.section.hidden = $(`nav-${p.section.id}`).hidden = p.count() === 0;
+  $(`${p.section.id}-note`).textContent = p.note();
+  fitPicks(p);
+}
+for (const p of picksSections) {
+  // Only a new width can change the number of columns; the height changes with every toggle.
+  let width = 0;
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(([entry]) => {
+      if (entry!.contentRect.width === width) return;
+      width = entry!.contentRect.width;
+      fitPicks(p);
+    }).observe(p.box);
+  }
+  fitPicks(p);
+  p.toggle.addEventListener('click', () => {
+    p.expanded = !p.expanded;
+    p.toggle.setAttribute('aria-expanded', String(p.expanded));
+    renderPicks(p);
+    if (!p.expanded) p.section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  });
+}
 
 // ── Fresh annotations and hand-added titles ──────────────────────────────────
 /** Re-render every section that depends on the list or on my notes. */
@@ -734,13 +785,9 @@ function renderAll(): void {
   $('genre-best').innerHTML = renderGenreBest(bestByGenre(items));
   const takes = document.getElementById('hot-takes');
   if (takes) takes.innerHTML = renderHotTakes(hotTakes(items));
-  const characters = favoriteCharacters(items);
-  $('chars').innerHTML = renderCharacters(characters);
-  $('characters').hidden = characters.length === 0;
-  $('nav-characters').hidden = characters.length === 0;
-  $('characters-note').textContent = `${characters.length} characters, from my best-rated titles down`;
-  fitChars();
-  if ($('chars').dataset.expanded !== 'true') $('chars-toggle').textContent = `Show all ${characters.length}`;
+  characters = favoriteCharacters(items);
+  episodes = bestEpisodes(items);
+  picksSections.forEach(renderPicks);
 
   // Counts and filter options were rendered at build time; a hand-added title can change them.
   $('list-total').textContent = `${items.length} titles`;
@@ -804,7 +851,7 @@ async function refresh(): Promise<void> {
 // ── Covers that cannot be loaded ─────────────────────────────────────────────
 // Instead of the browser's broken-image box with the alt text spilling out, a cover that fails
 // becomes a calm block in its own main color with the title's first letter.
-const PORTRAITS = '.fav__avatar, .char__img, .details__fav-img';
+const PORTRAITS = '.fav__avatar, .char__img, .rk__portrait, .details__fav-img';
 const HERO_COVERS = '.hero__covers img';
 function replaceBrokenCover(img: HTMLImageElement): void {
   const span = document.createElement('span');

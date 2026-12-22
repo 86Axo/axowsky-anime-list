@@ -224,7 +224,7 @@ html[data-titles='en'] .t-en {
     margin-inline-start: auto;
   }
 }
-@media (max-width: 50rem) {
+@media (max-width: 54rem) {
   html:has(.nav) {
     scroll-padding-top: 6.5rem;
   }
@@ -480,7 +480,7 @@ html[data-titles='en'] .t-en {
   font-weight: 600;
 }
 /* A character picture that failed to load: the first letter on the title's cover color. */
-:is(.char__img, .fav__avatar, .details__fav-img).portrait--empty {
+:is(.char__img, .fav__avatar, .details__fav-img, .rk__portrait).portrait--empty {
   display: inline-grid;
   place-items: center;
   background: var(--cover-tint, color-mix(in oklch, var(--accent) 55%, var(--surface-2)));
@@ -491,6 +491,9 @@ html[data-titles='en'] .t-en {
 }
 .char__img.portrait--empty {
   font-size: 2rem;
+}
+.rk__portrait.portrait--empty {
+  font-size: 1.25rem;
 }
 .fav__avatar.portrait--empty {
   font-size: 0.75rem;
@@ -2576,11 +2579,6 @@ html[data-titles='en'] .t-en {
   gap: 1.75rem 1rem;
   list-style: none;
 }
-/* Before the script fits them to whole rows (data-fit), the first 18. */
-.chars:not([data-expanded='true']):not([data-fit]) > .char:nth-child(n + 19),
-.chars:not([data-expanded='true']) > .char[data-cut] {
-  display: none;
-}
 .char {
   display: flex;
   flex-direction: column;
@@ -2663,10 +2661,189 @@ html[data-titles='en'] .t-en {
 .char__more {
   color: var(--text-3);
 }
-.chars__more {
+
+/* ── Rankings (favorite characters, best episodes) ──
+   The three highest on large cards tinted by their title's cover, the rest as numbered rows. */
+[data-cut] {
+  display: none !important;
+}
+.rk-leads {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+.rk-lead {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--cover-tint, var(--accent)) 35%, var(--border));
+  border-radius: var(--radius);
+  /* The tint fades out before the text begins to need the contrast. */
+  background: linear-gradient(100deg, color-mix(in oklch, var(--cover-tint, var(--accent)) 38%, var(--surface)) 6rem, var(--surface) 85%);
+  transition: border-color 0.2s var(--ease);
+}
+.rk-lead:has(.open-btn:hover) {
+  border-color: var(--cover-tint, var(--accent));
+}
+.rk-lead__pic,
+.rk-lead__pic > * {
+  block-size: 100%;
+}
+.rk-lead__pic > * {
+  inline-size: 100%;
+  aspect-ratio: 225 / 318;
+  border-radius: 0;
+  object-fit: cover;
+  object-position: center top;
+}
+.rk-lead__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  padding: 0.875rem 2.75rem 0.875rem 1rem;
+}
+.rk-lead .tier {
+  margin-block-start: 0.375rem;
+}
+.rk-lead__num {
+  position: absolute;
+  inset-block-start: 0.625rem;
+  inset-inline-end: 0.875rem;
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.rk-lead--1 .rk-lead__num {
+  color: var(--accent);
+}
+.rk__name {
+  max-inline-size: 100%;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rk-lead .rk__name {
+  font-size: var(--fs-md);
+}
+.rk__sub {
+  max-inline-size: 100%;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+.rk-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0 2rem;
+  list-style: none;
+}
+.rk-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  padding-block: 0.625rem;
+  border-block-start: 1px solid var(--border);
+}
+.rk-row__num {
+  inline-size: 1.75rem;
+  flex: none;
+  color: var(--text-3);
+  font-size: 1.125rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.rk-row__pic {
+  inline-size: 2.5rem;
+  flex: none;
+}
+.rk-row .rk__portrait {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--cover-tint, color-mix(in oklch, var(--accent) 50%, transparent));
+}
+.rk-row__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+.rk-row .rk__name {
+  font-size: var(--fs-sm);
+}
+/* One line each in a row; the full name is in the panel. */
+.rk-row :is(.rk__name, .rk__sub) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Keeps the hidden words after "+2" inside the cut-off line (they would widen the page), and
+   lets clicks through to the row. */
+.rk-row .rk__sub {
+  position: relative;
+  pointer-events: none;
+}
+.rk-row .tier {
+  flex: none;
+}
+/* A column of badges stays calm: the running light is for the three cards on top. */
+.rk-row .tier :is(.tier__glint, .tier__glint::after),
+.rk-row .tier::before,
+.rk-row .tier::after {
+  animation: none;
+}
+.rk-rest {
+  margin-block: 2rem 1rem;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.rk-toggle {
   display: flex;
   justify-content: center;
   margin-block-start: 1.75rem;
+}
+@media (max-width: 60rem) {
+  .rk-leads {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+}
+
+/* My score for a character or an episode, at the end of its pill or card. */
+.score-chip {
+  flex: none;
+  padding-inline: 0.375rem;
+  border-radius: 0.3125rem;
+  background: var(--tier-bg);
+  color: var(--tier-fg);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.fav .score-chip {
+  margin-inline: 0.125rem -0.3125rem;
+  border-radius: 999px;
+}
+.details__fav .score-chip {
+  margin-inline-start: auto;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--fs-sm);
 }
 
 /* ── Details panel ── */
@@ -2946,7 +3123,7 @@ html[data-titles='en'] .t-en {
   }
   /* Only movement, never fading: text is readable at every point of the animation. */
   @supports (animation-timeline: view()) {
-    :is(.top-item, .gbest, .takes__col, .char, .chart) {
+    :is(.top-item, .gbest, .takes__col, .char, .rk-lead, .chart) {
       animation: settle linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 40%;

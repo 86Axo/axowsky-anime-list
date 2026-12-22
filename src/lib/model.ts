@@ -1,5 +1,5 @@
 import { finalScore, tierFor, TIERS } from '../config/rating';
-import { applyProgress, findAnnotation, indexAnnotations, settleStatus } from './annotations';
+import { applyProgress, characterKey, findAnnotation, indexAnnotations, settleStatus } from './annotations';
 import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
 
@@ -42,9 +42,11 @@ export interface ViewItem extends ListItem {
   review: string | null;
   favoriteCharacter: string | null;
   favoriteCharacterImage: string | null;
+  favoriteCharacterScore: number | null;
   /** The best episode: its number, and its name if I gave one. */
   bestEpisode: number | null;
   bestEpisodeTitle: string | null;
+  bestEpisodeScore: number | null;
   /** Manual position among titles with the same final score (lower first); null = automatic. */
   topOrder: number | null;
   /** Singled out by hand: shown with a quieter version of the S+ look. */
@@ -123,8 +125,10 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
       review: a?.review || null,
       favoriteCharacter: a?.favoriteCharacter || null,
       favoriteCharacterImage: (a?.favoriteCharacter && a.favoriteCharacterImage) || null,
+      favoriteCharacterScore: a?.favoriteCharacterScore ?? null,
       bestEpisode: a?.bestEpisode ?? null,
       bestEpisodeTitle: (a?.bestEpisode && a.bestEpisodeTitle) || null,
+      bestEpisodeScore: a?.bestEpisodeScore ?? null,
       topOrder: a?.topOrder ?? null,
       highlight: a?.highlight ?? false,
       quote: a?.quote || null,
@@ -335,27 +339,41 @@ export function bestByGenre(items: ViewItem[], genres = 8, per = 3): { genre: st
 export interface FavoriteCharacter {
   name: string;
   image: string;
+  /** My score for the character, or null while I have not given one. */
+  score: number | null;
   /** Titles I picked this character for, best rated first. */
   items: ViewItem[];
 }
 
 /**
  * Every favorite character with a picture, once each (the same character picked for several
- * seasons is one entry), ordered by the best score among their titles.
+ * seasons is one entry). The ones I scored come first, highest first; the rest, and equal scores,
+ * go by the best score among their titles.
  */
 export function favoriteCharacters(items: ViewItem[]): FavoriteCharacter[] {
   const groups = new Map<string, FavoriteCharacter>();
   for (const i of items) {
     if (!i.favoriteCharacter || !i.favoriteCharacterImage) continue;
-    const key = i.favoriteCharacter.trim().toLowerCase();
+    const key = characterKey(i.favoriteCharacter);
     const g = groups.get(key);
     if (g) g.items.push(i);
-    else groups.set(key, { name: i.favoriteCharacter.trim(), image: i.favoriteCharacterImage, items: [i] });
+    else groups.set(key, { name: i.favoriteCharacter.trim(), image: i.favoriteCharacterImage, score: null, items: [i] });
   }
   const best = (g: FavoriteCharacter) => g.items[0]!.final ?? -1;
   for (const g of groups.values()) {
     g.items.sort((a, b) => (b.final ?? -1) - (a.final ?? -1) || a.title.localeCompare(b.title));
     g.image = g.items[0]!.favoriteCharacterImage!;
+    g.score = g.items.find((i) => i.favoriteCharacterScore !== null)?.favoriteCharacterScore ?? null;
   }
-  return [...groups.values()].sort((a, b) => best(b) - best(a) || a.name.localeCompare(b.name));
+  return [...groups.values()].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || best(b) - best(a) || a.name.localeCompare(b.name));
+}
+
+/** Every title with a best episode: the episodes I scored first, highest first, then by the title's own score. */
+export function bestEpisodes(items: ViewItem[]): ViewItem[] {
+  return items
+    .filter((i) => i.bestEpisode !== null)
+    .sort(
+      (a, b) =>
+        (b.bestEpisodeScore ?? -1) - (a.bestEpisodeScore ?? -1) || (b.final ?? -1) - (a.final ?? -1) || a.title.localeCompare(b.title),
+    );
 }

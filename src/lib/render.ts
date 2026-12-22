@@ -84,6 +84,14 @@ export function renderHeroCovers(items: ViewItem[]): string {
 
 const STAR = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>`;
 
+/** My score for a character or an episode: just the number, on a small chip in its tier's color. */
+function scoreChip(score: number | null): string {
+  const tier = tierFor(score);
+  return tier
+    ? `<span class="score-chip" data-tier="${tier.id}" title="${esc(`My score: ${score} · ${score === PERFECT_SCORE ? PERFECT_LABEL : tier.label}`)}"><span class="vh">My score </span>${score}</span>`
+    : '';
+}
+
 /** The words "Honorable mention" in gold, under the score of a title I gave one. */
 export const mentionChip = (item: Pick<ViewItem, 'highlight'>): string =>
   item.highlight ? `<span class="mention">Honorable mention</span>` : '';
@@ -291,13 +299,13 @@ export function renderItem(item: ViewItem): string {
         (item.favoriteCharacterImage
           ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="24" height="24" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
           : '') +
-        `<span class="fav__label">Favorite character</span> <span class="fav__name">${esc(item.favoriteCharacter)}</span></span>`
+        `<span class="fav__label">Favorite character</span> <span class="fav__name">${esc(item.favoriteCharacter)}</span>${scoreChip(item.favoriteCharacterScore)}</span>`
       : '',
     item.bestEpisode
       ? `<span class="fav fav--ep" title="Best episode"><span class="fav__star">${STAR}</span>` +
         `<span class="fav__label">Best episode</span> <span class="fav__ep">Ep ${item.bestEpisode}</span>` +
         (item.bestEpisodeTitle ? `<span class="fav__name">${esc(item.bestEpisodeTitle)}</span>` : '') +
-        `</span>`
+        `${scoreChip(item.bestEpisodeScore)}</span>`
       : '',
   ].join('');
   const note = item.review
@@ -510,34 +518,150 @@ export function renderGenreBest(groups: { genre: string; count: number; items: V
     .join('');
 }
 
-// ── Favorite characters ──────────────────────────────────────────────────────
+// ── Rankings: favorite characters and best episodes ─────────────────────────
+//
+// Both sections look alike: the three I scored highest on large cards, the other scored ones as
+// numbered rows, and below them the picks I have not scored yet. Only about two screens of each go
+// into the page; "Show all" renders the rest in the browser.
 
-/** Round portraits of my favorite characters; each opens the title I picked them for. */
-export function renderCharacters(chars: FavoriteCharacter[]): string {
-  if (chars.length === 0) return `<li class="chart-empty">No favorite characters yet.</li>`;
-  return chars
-    .map((c) => {
-      const first = c.items[0]!;
-      const others = c.items.length - 1;
-      const moreText = `and ${others} more title${others === 1 ? '' : 's'}`;
-      const more =
-        others > 0
-          ? ` <span class="char__more" title="${moreText}"><span aria-hidden="true">+${others}</span><span class="vh">${moreText}</span></span>`
-          : '';
-      // The ring around the portrait takes the main color of the cover of their best-rated title.
-      return (
-        `<li class="char"${tintStyle(first)}>` +
+/** How many entries a list shows before "Show all"; the browser rounds it up to whole rows. */
+const ROWS_SHOWN = 9;
+/** Entries in the page beyond that number, so that there is something to round up with. */
+const SPARE = 8;
+
+/** A list in a section that is cut to `target` entries until all of it is asked for. */
+function cutList(tag: 'ol' | 'ul', cls: string, attrs: string, entries: string[], target: number, all: boolean): string {
+  if (entries.length === 0) return '';
+  const html = all
+    ? entries
+    : entries.slice(0, target + SPARE).map((li, i) => (i < target ? li : li.replace('<li ', '<li data-cut ')));
+  return `<${tag} class="${cls}"${attrs}${all ? '' : ` data-target="${target}"`}>${html.join('')}</${tag}>`;
+}
+
+interface RankEntry {
+  /** The title whose panel it opens. */
+  item: ViewItem;
+  score: number | null;
+  /** Already escaped HTML. */
+  name: string;
+  sub: string;
+  above?: string;
+  picture: (large: boolean) => string;
+}
+
+function rankLead(e: RankEntry, idx: number): string {
+  return (
+    `<li class="rk-lead rk-lead--${idx + 1}"${tintStyle(e.item)}>` +
+    `<div class="rk-lead__pic">${e.picture(true)}</div>` +
+    `<div class="rk-lead__body">` +
+    (e.above ? `<span class="rk__sub">${e.above}</span>` : '') +
+    `<span class="vh">Rank ${idx + 1}: </span><button class="rk__name open-btn" type="button" data-open="${esc(e.item.key)}">${e.name}</button>` +
+    `<span class="rk__sub">${e.sub}</span>${tierBadge(e.score)}</div>` +
+    `<span class="rk-lead__num" aria-hidden="true">${idx + 1}</span></li>`
+  );
+}
+
+/** A numbered row, or without `rank` the same row for a pick I have not scored. */
+function rankRow(e: RankEntry, rank: number | null): string {
+  return (
+    `<li class="rk-row"${tintStyle(e.item)}>` +
+    (rank === null ? '' : `<span class="rk-row__num"><span class="vh">Rank </span>${rank}</span>`) +
+    `<div class="rk-row__pic">${e.picture(false)}</div>` +
+    `<div class="rk-row__body"><button class="rk__name open-btn" type="button" data-open="${esc(e.item.key)}">${e.name}</button>` +
+    `<span class="rk__sub">${e.above ? `${e.above} · ` : ''}${e.sub}</span></div>` +
+    (e.score === null ? '' : tierBadge(e.score, true)) +
+    `</li>`
+  );
+}
+
+function renderRanking(ranked: RankEntry[], all: boolean): string {
+  const leads = ranked.slice(0, 3).map(rankLead).join('');
+  const rows = ranked.slice(3).map((e, i) => rankRow(e, i + 4));
+  return (leads ? `<ol class="rk-leads">${leads}</ol>` : '') + cutList('ol', 'rk-rows', ' start="4"', rows, ROWS_SHOWN, all);
+}
+
+/** The heading over the picks without a score; only needed below a ranking. */
+const unscoredHead = (ranked: number, rest: number): string => (ranked > 0 && rest > 0 ? '<h3 class="rk-rest">Not scored yet</h3>' : '');
+
+/** "12 ranked, 161 not scored yet", or what the order is while nothing has a score. */
+const picksNote = (what: string, ranked: number, total: number): string =>
+  ranked === 0
+    ? `${total} ${what}${total === 1 ? '' : 's'}, from my best-rated titles down`
+    : `${ranked} ranked${total > ranked ? `, ${total - ranked} not scored yet` : ''}`;
+export const charactersNote = (chars: FavoriteCharacter[]): string =>
+  picksNote('character', chars.filter((c) => c.score !== null).length, chars.length);
+export const episodesNote = (items: ViewItem[]): string =>
+  picksNote('episode', items.filter((i) => i.bestEpisodeScore !== null).length, items.length);
+
+/** AniList serves character pictures about 230px wide next to the ~100px ones. */
+const largePortrait = (url: string): string => url.replace('/character/medium/', '/character/large/');
+
+/** The title a character is from; with "+2" when I picked them for more. */
+function fromTitles(c: FavoriteCharacter): string {
+  const others = c.items.length - 1;
+  const moreText = `and ${others} more title${others === 1 ? '' : 's'}`;
+  const more =
+    others > 0
+      ? ` <span class="char__more" title="${moreText}"><span aria-hidden="true">+${others}</span><span class="vh">${moreText}</span></span>`
+      : '';
+  return titleHtml(c.items[0]!) + more;
+}
+
+/** My favorite characters: ranked by my score, then the unscored ones as round portraits. */
+export function renderCharacters(chars: FavoriteCharacter[], all = false): string {
+  if (chars.length === 0) return `<p class="chart-empty">No favorite characters yet.</p>`;
+  const ranked = chars
+    .filter((c) => c.score !== null)
+    .map(
+      (c): RankEntry => ({
+        item: c.items[0]!,
+        score: c.score,
+        name: esc(c.name),
+        sub: fromTitles(c),
+        picture: (large) =>
+          `<img class="rk__portrait" src="${esc(large ? largePortrait(c.image) : c.image)}" ${large ? 'width="230" height="325"' : 'width="48" height="48"'} alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">`,
+      }),
+    );
+  // The ring around the portrait takes the main color of the cover of their best-rated title.
+  const rest = chars
+    .filter((c) => c.score === null)
+    .map(
+      (c) =>
+        `<li class="char"${tintStyle(c.items[0]!)}>` +
         `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">` +
-        `<button class="char__name open-btn" type="button" data-open="${esc(first.key)}">${esc(c.name)}</button>` +
+        `<button class="char__name open-btn" type="button" data-open="${esc(c.items[0]!.key)}">${esc(c.name)}</button>` +
         `<span class="char__titles">` +
-        `<span class="char__from">${titleHtml(first)}${more}</span>` +
+        `<span class="char__from">${fromTitles(c)}</span>` +
         // On hover, every title in full, over the cut-off line (sighted users only: the line above says it already).
         `<span class="char__full" aria-hidden="true">${c.items.map((i) => titleHtml(i)).join('<br>')}</span>` +
         `</span>` +
-        `</li>`
-      );
-    })
-    .join('');
+        `</li>`,
+    );
+  return (
+    renderRanking(ranked, all) +
+    unscoredHead(ranked.length, rest.length) +
+    cutList('ul', 'chars', '', rest, Math.max(6, 18 - ranked.length), all)
+  );
+}
+
+/** The best episode of each title I picked one for (see bestEpisodes), in the same form. */
+export function renderEpisodes(items: ViewItem[], all = false): string {
+  if (items.length === 0) return `<p class="chart-empty">No best episodes yet.</p>`;
+  const entry = (item: ViewItem): RankEntry => ({
+    item,
+    score: item.bestEpisodeScore,
+    name: item.bestEpisodeTitle ? esc(item.bestEpisodeTitle) : `Episode ${item.bestEpisode}`,
+    above: item.bestEpisodeTitle ? `Episode ${item.bestEpisode}` : undefined,
+    sub: titleHtml(item),
+    picture: (large) => cover(item, large ? { large: true, sizes: '130px' } : {}),
+  });
+  const ranked = items.filter((i) => i.bestEpisodeScore !== null).map(entry);
+  const rest = items.filter((i) => i.bestEpisodeScore === null).map((i) => rankRow(entry(i), null));
+  return (
+    renderRanking(ranked, all) +
+    unscoredHead(ranked.length, rest.length) +
+    cutList('ul', 'rk-rows', '', rest, Math.max(6, 12 - ranked.length), all)
+  );
 }
 
 // ── Tier list view ───────────────────────────────────────────────────────────
@@ -598,7 +722,7 @@ export function renderDetails(item: ViewItem): string {
       (item.favoriteCharacterImage
         ? `<img class="details__fav-img" src="${esc(item.favoriteCharacterImage)}" width="48" height="48" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
         : '') +
-      `<p><span class="fav__label">Favorite character</span><span class="details__fav-name">${esc(item.favoriteCharacter)}</span></p></div>`
+      `<p><span class="fav__label">Favorite character</span><span class="details__fav-name">${esc(item.favoriteCharacter)}</span></p>${scoreChip(item.favoriteCharacterScore)}</div>`
     : '';
   const best = item.bestEpisode
     ? `<div class="details__fav">` +
@@ -607,7 +731,7 @@ export function renderDetails(item: ViewItem): string {
       (item.bestEpisodeTitle
         ? `<span class="vh">Episode ${item.bestEpisode}: </span>${esc(item.bestEpisodeTitle)}`
         : `Episode ${item.bestEpisode}`) +
-      `</span></p></div>`
+      `</span></p>${scoreChip(item.bestEpisodeScore)}</div>`
     : '';
   const tags = item.tags.length ? `<ul class="chips" aria-label="Tags">${item.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
   const review = item.review ? `<div class="details__review"><h3>Review</h3><p>${esc(item.review)}</p></div>` : '';

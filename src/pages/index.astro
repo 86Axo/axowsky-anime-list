@@ -15,6 +15,7 @@ import {
   activityByMonth,
   annotate,
   bestByGenre,
+  bestEpisodes,
   communityOf,
   computeStats,
   favoriteCharacters,
@@ -27,8 +28,11 @@ import {
 } from '../lib/model';
 import { applyState, DEFAULT_STATE, PAGE_SIZE, statusSlug } from '../lib/query';
 import {
+  charactersNote,
+  episodesNote,
   renderActivity,
   renderCharacters,
+  renderEpisodes,
   renderGenreBest,
   renderGenreChart,
   renderHeroCovers,
@@ -66,7 +70,7 @@ const hasCommunity = items.some((i) => communityOf(i) !== null);
 const communitySource = items.some((i) => communityOf(i)?.source === 'anilist') ? COMMUNITY_NAME.anilist : COMMUNITY_NAME.mal;
 const takes = hotTakes(items);
 const characters = favoriteCharacters(items);
-const CHARS_SHOWN = 18;
+const episodes = bestEpisodes(items);
 // The footer names the sources really in use: AniList stands in for MyAnimeList while Jikan is down.
 const matched = (dataset.entries as AnimeEntry[]).flatMap((e) => (e.mal ? [e.mal] : []));
 const metaAniList = matched.some((m) => m.source === 'anilist');
@@ -105,6 +109,7 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
         <a href="#genres">Genres</a>
         {hasCommunity && <a href="#takes">Hot takes</a>}
         <a href="#characters" id="nav-characters" hidden={characters.length === 0}>Characters</a>
+        <a href="#episodes" id="nav-episodes" hidden={episodes.length === 0}>Episodes</a>
         <a href="#list">List</a>
         <a href="#charts">Charts</a>
       </nav>
@@ -184,11 +189,22 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
     <section class="section wrap" id="characters" aria-labelledby="characters-title" hidden={characters.length === 0}>
       <div class="section__head">
         <h2 class="section__title" id="characters-title">Favorite characters</h2>
-        <p class="section__note" id="characters-note">{characters.length} characters, from my best-rated titles down</p>
+        <p class="section__note" id="characters-note">{charactersNote(characters)}</p>
       </div>
-      <ul class="chars" id="chars" data-shown={CHARS_SHOWN} set:html={renderCharacters(characters)} />
-      <div class="chars__more" id="chars-more" hidden={characters.length <= CHARS_SHOWN}>
+      <div id="chars" set:html={renderCharacters(characters)} />
+      <div class="rk-toggle" hidden>
         <button class="btn" type="button" id="chars-toggle" aria-controls="chars" aria-expanded="false">Show all {characters.length}</button>
+      </div>
+    </section>
+
+    <section class="section wrap" id="episodes" aria-labelledby="episodes-title" hidden={episodes.length === 0}>
+      <div class="section__head">
+        <h2 class="section__title" id="episodes-title">Best episodes</h2>
+        <p class="section__note" id="episodes-note">{episodesNote(episodes)}</p>
+      </div>
+      <div id="eps" set:html={renderEpisodes(episodes)} />
+      <div class="rk-toggle" hidden>
+        <button class="btn" type="button" id="eps-toggle" aria-controls="eps" aria-expanded="false">Show all {episodes.length}</button>
       </div>
     </section>
 

@@ -2,6 +2,7 @@ import { finalScore } from '../config/rating';
 import {
   aliasesFor,
   applyProgress,
+  characterKey,
   findAnnotation,
   isEmptyAnnotation,
   LIMITS,
@@ -105,6 +106,10 @@ const progressInEffect = (item: ListItem): boolean => {
   return !item.manual && (p.status !== list.status || p.watched !== list.watched);
 };
 
+/** The notes of every title this character is picked for. */
+const withCharacter = (name: string): Annotation[] =>
+  Object.values(annotations).filter((a) => a.favoriteCharacter !== null && characterKey(a.favoriteCharacter) === characterKey(name));
+
 /** Save one annotation. Returns what the server stored, or throws with a readable message. */
 async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotation> {
   const was = storedKey(item);
@@ -133,6 +138,10 @@ async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotati
   }
   if (isEmptyAnnotation(saved)) delete annotations[target];
   else annotations[target] = saved;
+  // The server gave the character this score in every other title, too.
+  if (saved.favoriteCharacter) {
+    for (const a of withCharacter(saved.favoriteCharacter)) a.favoriteCharacterScore = saved.favoriteCharacterScore;
+  }
   return saved;
 }
 
@@ -180,6 +189,8 @@ const hasNotes = (a: Annotation): boolean =>
   a.progress !== null;
 
 const rows = new Map<string, HTMLLIElement>();
+/** For each open or once-opened editor: take over a character's score that was saved in another title. */
+const followSavedScore = new Map<string, (key: string, was: number | null, score: number | null) => void>();
 /** The list item each row (and its editor) was built for; hand-added ones are updated in place. */
 const rowItems = new Map<string, ListItem>();
 
@@ -211,8 +222,9 @@ function updateHead(item: ListItem): void {
   if (a.noScore) add('no score');
   if (a.highlight) add('✧ honorable mention');
   if (a.refinedScore !== null) add('own score');
-  if (a.favoriteCharacter) add(a.favoriteCharacter);
-  if (a.bestEpisode) add(`best: ep ${a.bestEpisode}`);
+  const scored = (text: string, score: number | null) => add(score === null ? text : `${text} · ${score}`);
+  if (a.favoriteCharacter) scored(a.favoriteCharacter, a.favoriteCharacterScore);
+  if (a.bestEpisode) scored(`best: ep ${a.bestEpisode}`, a.bestEpisodeScore);
   if (a.tags.length) add(`${a.tags.length} tag${a.tags.length > 1 ? 's' : ''}`);
   if (a.quote) add('quote');
   if (a.review) add('review');
@@ -228,6 +240,35 @@ function knownTags(): string[] {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
 }
 
+/** A score box with its slider and badge (`data-rate` in the template), for a character or an episode. */
+function scoreField(box: HTMLElement, changed: () => void) {
+  const [num, range] = [...box.querySelectorAll('input')] as [HTMLInputElement, HTMLInputElement];
+  const preview = box.querySelector('span')!;
+  /** NaN when what is typed is not a score. */
+  const value = (): number | null => {
+    if (num.value.trim() === '' && !num.validity.badInput) return null;
+    const n = Number(num.value);
+    return num.value.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 100 ? n : NaN;
+  };
+  num.addEventListener('input', changed);
+  range.addEventListener('input', () => {
+    num.value = range.value;
+    changed();
+  });
+  return {
+    value,
+    invalid: (): boolean => Number.isNaN(value()),
+    set: (score: number | null): void => void (num.value = score === null ? '' : String(score)),
+    /** Shows the score; there is nothing to score until a character or an episode is picked. */
+    show(enabled: boolean): void {
+      const v = value();
+      num.disabled = range.disabled = !enabled;
+      range.value = String(v || 50);
+      preview.innerHTML = enabled ? tierBadge(v || null) : '';
+    },
+  };
+}
+
 function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const form = (template.content.cloneNode(true) as DocumentFragment).querySelector('form')!;
   const q = <T extends HTMLElement>(sel: string) => form.querySelector<T>(sel)!;
@@ -240,6 +281,13 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const episodeInput = q<HTMLInputElement>('[name="bestEpisode"]');
   const episodeTitle = q<HTMLInputElement>('[name="bestEpisodeTitle"]');
   const episodeList = q<HTMLSelectElement>('[data-episode-list]');
+  const characterHint = q<HTMLElement>('[data-character-hint]');
+  const edited = () => {
+    delete status.dataset.kind;
+    refresh();
+  };
+  const characterScore = scoreField(q('[data-rate="character"]'), edited);
+  const episodeScore = scoreField(q('[data-rate="episode"]'), edited);
   const highlightBox = q<HTMLInputElement>('[data-highlight]');
   const noScoreBox = q<HTMLInputElement>('[data-noscore]');
   const scoreHint = q<HTMLElement>('[data-score-hint]');
@@ -297,8 +345,10 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       tags: [...tags, ...parseTags(tagInput.value)],
       favoriteCharacter: character.value,
       favoriteCharacterImage: pictureFor(character.value),
+      favoriteCharacterScore: characterScore.value(),
       bestEpisode: episodeInput.value.trim() === '' ? null : Number(episodeInput.value),
       bestEpisodeTitle: episodeTitle.value,
+      bestEpisodeScore: episodeScore.value(),
       review: review.value,
       highlight: highlightBox.checked,
       quote: quote.value,
@@ -318,6 +368,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     if (p && p.status === list.status && p.watched === list.watched) return null;
     return sanitizeProgress({ ...p, baseStatus: item.status, baseWatched: item.watched });
   };
+  const pickScoreInvalid = (): boolean => characterScore.invalid() || episodeScore.invalid();
   const scoreInvalid = (): boolean => score.value.trim() !== '' && read().refinedScore === null;
   /** What is wrong with the best episode as typed, or null. */
   const episodeProblem = (): string | null => {
@@ -348,6 +399,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       scoreInvalid() ||
       progressDirty() ||
       episodeProblem() !== null ||
+      pickScoreInvalid() ||
+      n.favoriteCharacterScore !== a.favoriteCharacterScore ||
+      n.bestEpisodeScore !== a.bestEpisodeScore ||
       n.bestEpisode !== a.bestEpisode ||
       n.bestEpisodeTitle !== a.bestEpisodeTitle ||
       n.refinedScore !== a.refinedScore ||
@@ -434,6 +488,33 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     );
   }
 
+  /** A character comes with the score I gave them before, here or in another title. */
+  let scoredCharacter = '';
+  function followCharacter(): void {
+    const key = characterKey(character.value);
+    if (key === scoredCharacter) return;
+    const known = (k: string) => (k ? withCharacter(k)[0]?.favoriteCharacterScore : null) ?? null;
+    const next = known(key);
+    // A score typed for a name that is still being completed stays; one that came with the last name goes.
+    if (next !== null || characterScore.value() === known(scoredCharacter) || key === '') characterScore.set(next);
+    scoredCharacter = key;
+  }
+  followSavedScore.set(item.key, (key, was, score) => {
+    if (key !== scoredCharacter || characterScore.value() !== was) return;
+    characterScore.set(score);
+    refresh();
+  });
+  /** A score belongs to its episode: another episode starts without one, the saved one gets its own back. */
+  let scoredEpisode: number | null = null;
+  function followEpisodeScore(): void {
+    const n = Number(episodeInput.value) || null;
+    if (n === scoredEpisode) return;
+    const a = current(item);
+    if (n !== null && n === a.bestEpisode) episodeScore.set(a.bestEpisodeScore);
+    else if (scoredEpisode !== null) episodeScore.set(null);
+    scoredEpisode = n;
+  }
+
   /** The name follows the number, unless I wrote one of my own. */
   function followEpisode(): void {
     const typed = episodeTitle.value.trim();
@@ -443,7 +524,14 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
 
   /** Re-derive everything that depends on the current field values. */
   function refresh(): void {
+    followCharacter();
+    followEpisodeScore();
     const n = read();
+    characterScore.show(n.favoriteCharacter !== null);
+    episodeScore.show(n.bestEpisode !== null);
+    const others = n.favoriteCharacter ? withCharacter(n.favoriteCharacter).filter((a) => a !== current(item)).length : 0;
+    characterHint.hidden = others === 0;
+    characterHint.textContent = `Also picked for ${others} other title${others === 1 ? '' : 's'}: the score counts for all of them.`;
     // What the page will show with the status as picked below: nothing while it is Plan to Watch.
     const planned = statusSelect.value === 'Plan to Watch';
     preview.innerHTML = tierBadge(shownScore(item.score, n, statusSelect.value as Status)) + mentionChip({ highlight: n.highlight });
@@ -465,7 +553,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
 
     const isDirty = dirty();
     const wrongEpisode = episodeProblem();
-    saveBtn.disabled = !canSave || !isDirty || progressInvalid() || wrongEpisode !== null;
+    saveBtn.disabled = !canSave || !isDirty || progressInvalid() || wrongEpisode !== null || pickScoreInvalid();
     discardBtn.disabled = !isDirty;
     clearBtn.disabled = !canSave || storedKey(item) === null;
     progressHint.textContent = item.manual
@@ -474,7 +562,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
         (progressInEffect(item)
           ? 'The page shows your change until your list there says something new for this title.'
           : 'A change here shows on the page until your list there says something new for this title.');
-    if (scoreInvalid()) setStatus(status, 'The score must be a whole number from 1 to 100.', 'error');
+    if (scoreInvalid() || pickScoreInvalid()) setStatus(status, 'The score must be a whole number from 1 to 100.', 'error');
     else if (progressInvalid())
       setStatus(status, total ? `Episodes watched must be a whole number from 0 to ${total}.` : 'Episodes watched must be 0 or more.', 'error');
     else if (wrongEpisode) setStatus(status, wrongEpisode, 'error');
@@ -493,6 +581,10 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     character.value = a.favoriteCharacter ?? '';
     episodeInput.value = a.bestEpisode !== null ? String(a.bestEpisode) : '';
     episodeTitle.value = a.bestEpisodeTitle ?? '';
+    characterScore.set(a.favoriteCharacterScore);
+    episodeScore.set(a.bestEpisodeScore);
+    scoredCharacter = characterKey(character.value);
+    scoredEpisode = a.bestEpisode;
     review.value = a.review ?? '';
     quote.value = a.quote ?? '';
     quoteBy.value = a.quoteBy ?? '';
@@ -515,9 +607,20 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
         const savedEntry = await putEntry({ ...entry, ...progress });
         setEntries(entries.map((x) => (x.malId === savedEntry.malId ? savedEntry : x)));
       }
+      const name = next.favoriteCharacter;
+      const was = (name && withCharacter(name).find((a) => a !== current(item))?.favoriteCharacterScore) || null;
       const saved = await putAnnotation(item, next);
       fill();
       updateHead(item);
+      // One score per character: the other titles with them follow, in their rows and open editors.
+      if (name && was !== saved.favoriteCharacterScore) {
+        const key = characterKey(name);
+        for (const other of items) {
+          const theirs = current(other).favoriteCharacter;
+          if (other !== item && rows.has(other.key) && theirs && characterKey(theirs) === key) updateHead(other);
+        }
+        for (const [k, follow] of followSavedScore) if (k !== item.key) follow(key, was, saved.favoriteCharacterScore);
+      }
       applyFilter();
       setStatus(
         status,
@@ -592,7 +695,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (scoreInvalid() || progressInvalid() || episodeProblem() !== null) return refresh();
+    if (scoreInvalid() || pickScoreInvalid() || progressInvalid() || episodeProblem() !== null) return refresh();
     commitTagInput();
     void save(read(), 'Saved.');
   });

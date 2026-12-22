@@ -161,6 +161,12 @@ import { STATUSES } from '../lib/types';
           <input class="input" name="favoriteCharacter" type="text" maxlength="80" autocomplete="off" placeholder="Type a name or pick below" aria-label="Favorite character" />
         </div>
         <div class="adm-cast" data-cast hidden></div>
+        <div class="adm-score" data-rate="character">
+          <input class="input adm-score__num" name="favoriteCharacterScore" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="–" aria-label="Score of the character, 1 to 100" />
+          <input class="adm-score__range" type="range" min="1" max="100" step="1" aria-label="Score of the character slider" />
+          <span class="adm-score__preview"></span>
+        </div>
+        <p class="adm-hint" data-character-hint hidden></p>
         <p class="adm-hint">Pick a character to get its picture, or type a name: a first name or nickname is enough.</p>
       </fieldset>
 
@@ -171,6 +177,11 @@ import { STATUSES } from '../lib/types';
           <input class="input adm-episode__title" name="bestEpisodeTitle" type="text" maxlength="120" autocomplete="off" placeholder="Its title (optional)" aria-label="Title of the best episode" />
         </div>
         <select class="select" data-episode-list aria-label="Pick the best episode from the list" hidden></select>
+        <div class="adm-score" data-rate="episode">
+          <input class="input adm-score__num" name="bestEpisodeScore" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="–" aria-label="Score of the episode, 1 to 100" />
+          <input class="adm-score__range" type="range" min="1" max="100" step="1" aria-label="Score of the episode slider" />
+          <span class="adm-score__preview"></span>
+        </div>
         <p class="adm-hint">Pick it from the list, or type its number and title. <a data-episode-mal target="_blank" rel="noopener" hidden>Episode list on MAL ↗</a></p>
       </fieldset>
 

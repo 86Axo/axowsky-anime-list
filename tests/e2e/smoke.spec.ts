@@ -258,22 +258,49 @@ test('best by genre, hot takes and the community column are filled in', async ({
   await expect(page.locator('#sort option[value="community"]')).toHaveCount(1);
 });
 
-test('the character gallery shows the first rows and expands to all of them', async ({ page }) => {
-  await ready(page);
-  const section = page.locator('#characters');
-  test.skip(await section.isHidden(), 'no favorite characters in this data');
-  const chars = page.locator('#chars .char');
-  const total = await chars.count();
-  const toggle = page.locator('#chars-toggle');
-  test.skip(total <= 18, 'everything already fits');
-  await expect(chars.nth(18)).toBeHidden();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(chars.nth(18)).toBeVisible();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(chars.nth(18)).toBeHidden();
-});
+for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const) {
+  test(`the ${id} section shows whole rows and expands to everything`, async ({ page }) => {
+    // Notes of our own, so the test has a ranking and enough picks in any data.
+    const { items } = (await (await page.request.get('/data.json')).json()) as { items: { key: string; malId: number | null }[] };
+    const img = 'https://s4.anilist.co/file/anilistcdn/character/medium/none.png';
+    const annotations = Object.fromEntries(
+      items
+        .filter((i) => i.malId)
+        .slice(0, 68)
+        .map((i, n) => [
+          i.key,
+          {
+            // The last eight are second titles of characters ranked 5 to 12 ("+1").
+            favoriteCharacter: `Hero ${n < 60 ? n : n - 56}`,
+            favoriteCharacterImage: img,
+            favoriteCharacterScore: n < 20 ? 100 - n : n < 60 ? null : 156 - n,
+            bestEpisode: n < 60 ? 1 + n : null,
+            bestEpisodeScore: n < 20 ? 100 - n : null,
+          },
+        ]),
+    );
+    await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
+    await ready(page);
+    await expect(page.locator(`#${id}-note`)).toHaveText('20 ranked, 40 not scored yet');
+    const entries = page.locator(`#${box} li`);
+    await expect(page.locator(`#${box} .rk-lead .tier__num`)).toHaveText(['100', '99', '98']);
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    const toggle = page.locator(`#${box}-toggle`);
+    const rows = page.locator(`#${box} .rk-rows`).first();
+    // Every list ends in a full row.
+    const cols = await rows.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    expect((await rows.locator('li:not([data-cut])').count()) % cols).toBe(0);
+    expect(await entries.count()).toBeLessThan(60);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(entries).toHaveCount(60);
+    await expect(entries.last()).toBeVisible();
+    await toggle.click();
+    await expect(toggle).toHaveText('Show all 60');
+    expect(await entries.count()).toBeLessThan(60);
+  });
+}
 
 test('a genre card shows the whole list filtered to that genre', async ({ page }) => {
   await ready(page);

@@ -8,6 +8,15 @@ const text = (v: unknown, max: number): string | null => {
   return t === '' ? null : t;
 };
 
+/** A score on my 1–100 scale, or null. */
+const scoreOf = (v: unknown): number | null => {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null;
+  return n !== null && n >= 1 && n <= 100 ? n : null;
+};
+
+/** The same character under one key, however the name was typed (case, spaces). */
+export const characterKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
 /** Hosts a picture may come from. They match the page's Content-Security-Policy. */
 const IMAGE_HOSTS = ['s4.anilist.co', 'cdn.myanimelist.net'];
 
@@ -31,7 +40,6 @@ export const isValidKey = (key: string): boolean => key.length <= LIMITS.key && 
  */
 export function sanitizeAnnotation(raw: unknown): Annotation {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const score = typeof r.refinedScore === 'number' && Number.isFinite(r.refinedScore) ? Math.round(r.refinedScore) : null;
   const tags = Array.isArray(r.tags)
     ? [...new Set(r.tags.map((t) => text(t, LIMITS.tag)).filter((t): t is string => t !== null))].slice(0, LIMITS.tags)
     : [];
@@ -42,15 +50,17 @@ export function sanitizeAnnotation(raw: unknown): Annotation {
   const bestEpisode = episodes(r.bestEpisode) || null; // episodes count from 1
   const quote = text(r.quote, LIMITS.quote);
   const out: Annotation = {
-    refinedScore: score !== null && score >= 1 && score <= 100 ? score : null,
+    refinedScore: scoreOf(r.refinedScore),
     noScore: r.noScore === true,
     review: text(r.review, LIMITS.review),
     tags,
     favoriteCharacter,
     // A picture only makes sense next to a name.
     favoriteCharacterImage: favoriteCharacter ? imageUrl(r.favoriteCharacterImage) : null,
+    favoriteCharacterScore: favoriteCharacter ? scoreOf(r.favoriteCharacterScore) : null,
     bestEpisode,
     bestEpisodeTitle: bestEpisode ? text(r.bestEpisodeTitle, LIMITS.episodeTitle) : null,
+    bestEpisodeScore: bestEpisode ? scoreOf(r.bestEpisodeScore) : null,
     topOrder:
       typeof r.topOrder === 'number' && Number.isInteger(r.topOrder) && r.topOrder >= 1 && r.topOrder <= LIMITS.topOrder
         ? r.topOrder
@@ -136,7 +146,7 @@ export function annotationsFingerprint(map: AnnotationMap): string {
       .sort()
       .map((k) => {
         const a = map[k]!;
-        return [k, a.refinedScore, a.noScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.bestEpisode, a.bestEpisodeTitle, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
+        return [k, a.refinedScore, a.noScore, a.review, a.tags, a.favoriteCharacter, a.favoriteCharacterImage, a.favoriteCharacterScore, a.bestEpisode, a.bestEpisodeTitle, a.bestEpisodeScore, a.topOrder, a.highlight, a.quote, a.quoteBy, a.progress, a.aliases];
       }),
   );
 }
