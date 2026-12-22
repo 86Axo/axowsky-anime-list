@@ -542,7 +542,7 @@ interface RankEntry {
   /** The title whose panel it opens. */
   item: ViewItem;
   score: number | null;
-  /** Already escaped HTML. */
+  /** Already escaped HTML; `sub` is the whole line under the name, `above` the one over it on a large card. */
   name: string;
   sub: string;
   above?: string;
@@ -556,7 +556,7 @@ function rankLead(e: RankEntry, idx: number): string {
     `<div class="rk-lead__body">` +
     (e.above ? `<span class="rk__sub">${e.above}</span>` : '') +
     `<span class="vh">Rank ${idx + 1}: </span><button class="rk__name open-btn" type="button" data-open="${esc(e.item.key)}">${e.name}</button>` +
-    `<span class="rk__sub">${e.sub}</span>${tierBadge(e.score)}</div>` +
+    `${e.sub}${tierBadge(e.score)}</div>` +
     `<span class="rk-lead__num" aria-hidden="true">${idx + 1}</span></li>`
   );
 }
@@ -568,7 +568,7 @@ function rankRow(e: RankEntry, rank: number | null): string {
     (rank === null ? '' : `<span class="rk-row__num"><span class="vh">Rank </span>${rank}</span>`) +
     `<div class="rk-row__pic">${e.picture(false)}</div>` +
     `<div class="rk-row__body"><button class="rk__name open-btn" type="button" data-open="${esc(e.item.key)}">${e.name}</button>` +
-    `<span class="rk__sub">${e.above ? `${e.above} · ` : ''}${e.sub}</span></div>` +
+    `${e.sub}</div>` +
     (e.score === null ? '' : tierBadge(e.score, true)) +
     `</li>`
   );
@@ -596,15 +596,19 @@ export const episodesNote = (items: ViewItem[]): string =>
 /** AniList serves character pictures about 230px wide next to the ~100px ones. */
 const largePortrait = (url: string): string => url.replace('/character/medium/', '/character/large/');
 
-/** The title a character is from; with "+2" when I picked them for more. */
+/**
+ * The title a character is from. When I picked them for more, the line is a <details> that opens a
+ * small list of all of them over the page; each opens its own panel. One list is open at a time (`name`).
+ */
 function fromTitles(c: FavoriteCharacter): string {
-  const others = c.items.length - 1;
-  const moreText = `and ${others} more title${others === 1 ? '' : 's'}`;
-  const more =
-    others > 0
-      ? ` <span class="char__more" title="${moreText}"><span aria-hidden="true">+${others}</span><span class="vh">${moreText}</span></span>`
-      : '';
-  return titleHtml(c.items[0]!) + more;
+  const [first, ...others] = c.items;
+  if (others.length === 0) return `<span class="rk__sub">${titleHtml(first!)}</span>`;
+  const words = `and ${others.length} more title${others.length === 1 ? '' : 's'}`;
+  return (
+    `<details class="also" name="also"><summary title="Show every title"><span class="also__first">${titleHtml(first!)}</span>` +
+    `<span class="also__more"><span aria-hidden="true">+${others.length}</span><span class="vh">${words}</span></span></summary>` +
+    `<ul class="also__list">${c.items.map((i) => `<li><button type="button" data-open="${esc(i.key)}">${titleHtml(i)}</button></li>`).join('')}</ul></details>`
+  );
 }
 
 /** My favorite characters: ranked by my score, then the unscored ones as round portraits. */
@@ -630,11 +634,11 @@ export function renderCharacters(chars: FavoriteCharacter[], all = false): strin
         `<li class="char"${tintStyle(c.items[0]!)}>` +
         `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">` +
         `<button class="char__name open-btn" type="button" data-open="${esc(c.items[0]!.key)}">${esc(c.name)}</button>` +
-        `<span class="char__titles">` +
-        `<span class="char__from">${fromTitles(c)}</span>` +
-        // On hover, every title in full, over the cut-off line (sighted users only: the line above says it already).
-        `<span class="char__full" aria-hidden="true">${c.items.map((i) => titleHtml(i)).join('<br>')}</span>` +
-        `</span>` +
+        (c.items.length > 1
+          ? fromTitles(c)
+          : `<span class="char__titles"><span class="char__from">${titleHtml(c.items[0]!)}</span>` +
+            // On hover the title in full, over the cut-off line (sighted users only: the line above says it already).
+            `<span class="char__full" aria-hidden="true">${titleHtml(c.items[0]!)}</span></span>`) +
         `</li>`,
     );
   return (
@@ -647,16 +651,16 @@ export function renderCharacters(chars: FavoriteCharacter[], all = false): strin
 /** The best episode of each title I picked one for (see bestEpisodes), in the same form. */
 export function renderEpisodes(items: ViewItem[], all = false): string {
   if (items.length === 0) return `<p class="chart-empty">No best episodes yet.</p>`;
-  const entry = (item: ViewItem): RankEntry => ({
+  const entry = (item: ViewItem, large: boolean): RankEntry => ({
     item,
     score: item.bestEpisodeScore,
     name: item.bestEpisodeTitle ? esc(item.bestEpisodeTitle) : `Episode ${item.bestEpisode}`,
-    above: item.bestEpisodeTitle ? `Episode ${item.bestEpisode}` : undefined,
-    sub: titleHtml(item),
+    above: item.bestEpisodeTitle && large ? `Episode ${item.bestEpisode}` : undefined,
+    sub: `<span class="rk__sub">${item.bestEpisodeTitle && !large ? `Episode ${item.bestEpisode} · ` : ''}${titleHtml(item)}</span>`,
     picture: (large) => cover(item, large ? { large: true, sizes: '130px' } : {}),
   });
-  const ranked = items.filter((i) => i.bestEpisodeScore !== null).map(entry);
-  const rest = items.filter((i) => i.bestEpisodeScore === null).map((i) => rankRow(entry(i), null));
+  const ranked = items.filter((i) => i.bestEpisodeScore !== null).map((i, n) => entry(i, n < 3));
+  const rest = items.filter((i) => i.bestEpisodeScore === null).map((i) => rankRow(entry(i, false), null));
   return (
     renderRanking(ranked, all) +
     unscoredHead(ranked.length, rest.length) +

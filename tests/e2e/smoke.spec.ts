@@ -282,15 +282,35 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
     await ready(page);
     await expect(page.locator(`#${id}-note`)).toHaveText('20 ranked, 40 not scored yet');
-    const entries = page.locator(`#${box} li`);
+    const entries = page.locator(`#${box} :is(.char, .rk-lead, .rk-row)`);
     await expect(page.locator(`#${box} .rk-lead .tier__num`)).toHaveText(['100', '99', '98']);
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    if (id === 'characters') {
+      // "+1" opens the list of titles, each with its own panel; a click elsewhere or Escape closes the list.
+      const also = page.locator('#chars .rk-row .also').first();
+      await expect(also.locator('.also__list button')).toHaveCount(2);
+      const other = also.locator('.also__list button').last();
+      await expect(other).toBeHidden();
+      await also.locator('summary').click();
+      await expect(other).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(other).toBeHidden();
+      await also.locator('summary').click();
+      await page.locator('#characters-note').click();
+      await expect(other).toBeHidden();
+      await also.locator('summary').click();
+      await expect(page.locator('#details')).toBeHidden();
+      await other.click();
+      await expect(page.locator('#details-title')).toHaveText(await other.innerText(), { useInnerText: true });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#details')).toBeHidden();
+    }
     const toggle = page.locator(`#${box}-toggle`);
     const rows = page.locator(`#${box} .rk-rows`).first();
     // Every list ends in a full row.
     const cols = await rows.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect((await rows.locator('li:not([data-cut])').count()) % cols).toBe(0);
+    expect((await rows.locator('.rk-row:not([data-cut])').count()) % cols).toBe(0);
     expect(await entries.count()).toBeLessThan(60);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');

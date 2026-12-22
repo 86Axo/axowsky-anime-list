@@ -282,6 +282,21 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(row.locator('.adm-row__marks')).toContainText('own score');
   await expect(row.locator('.adm-row__marks')).toContainText('best: ep 3 · 92');
   await expect(row.locator('.adm-row__marks')).toContainText('Kanade Tachibana · 97');
+  // "Picks to score" lists what has a character or an episode but no score for it; a row being edited stays until closed.
+  await expect(page.locator('#adm-unscored-count')).toHaveText('(0)');
+  await characterScore.fill('');
+  await save.click();
+  await expect(page.locator('#adm-unscored-count')).toHaveText('(1)');
+  await page.locator('#adm-unscored').check();
+  await expect(row).toHaveCount(1);
+  await characterScore.fill('97');
+  await save.click();
+  await expect(row.locator('.adm-status')).toHaveText('Saved.');
+  await expect(page.locator('#adm-unscored-count')).toHaveText('(0)');
+  await row.locator('.adm-row__head').click();
+  await expect(row).toHaveCount(0);
+  await page.locator('#adm-unscored').uncheck();
+  await row.locator('.adm-row__head').click();
   // The public page shows it on the row and in the details panel.
   const visitor = await context.newPage();
   await visitor.goto('/?q=angel+beats');

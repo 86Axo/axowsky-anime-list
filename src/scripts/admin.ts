@@ -175,6 +175,7 @@ const statusFilter = $<HTMLSelectElement>('adm-status');
 const sortSelect = $<HTMLSelectElement>('adm-sort');
 const onlyAnnotated = $<HTMLInputElement>('adm-only');
 const onlyToCheck = $<HTMLInputElement>('adm-tocheck');
+const onlyUnscored = $<HTMLInputElement>('adm-unscored');
 const template = $<HTMLTemplateElement>('adm-editor');
 
 /** Notes worth showing on a row: everything except a bare Top 10 position. */
@@ -187,6 +188,10 @@ const hasNotes = (a: Annotation): boolean =>
   a.highlight ||
   a.quote !== null ||
   a.progress !== null;
+
+/** A favorite character or a best episode is picked, but has no score yet. */
+const picksToScore = (a: Annotation): boolean =>
+  (a.favoriteCharacter !== null && a.favoriteCharacterScore === null) || (a.bestEpisode !== null && a.bestEpisodeScore === null);
 
 const rows = new Map<string, HTMLLIElement>();
 /** For each open or once-opened editor: take over a character's score that was saved in another title. */
@@ -784,6 +789,7 @@ function buildRow(item: ListItem): HTMLLIElement {
       li.append(form);
     }
     if (form) form.hidden = !open;
+    if (!open && onlyUnscored.checked) applyFilter();
   });
   return li;
 }
@@ -810,7 +816,9 @@ function applyFilter(): void {
       (tokens.every((t) => hay.includes(t)) &&
         (!status || shownProgress(item).status === status) &&
         (!onlyAnnotated.checked || hasNotes(current(item))) &&
-        (!onlyToCheck.checked || toCheck(item).length > 0));
+        (!onlyToCheck.checked || toCheck(item).length > 0) &&
+        // The row I am scoring in stays until I close it, so that it does not vanish at "Save".
+        (!onlyUnscored.checked || picksToScore(current(item)) || row.hasAttribute('data-open')));
     row.hidden = !show;
     if (show) visible++;
     list.append(row); // re-appending moves the row into the sorted position
@@ -820,6 +828,7 @@ function applyFilter(): void {
   const noted = items.filter((i) => hasNotes(current(i))).length;
   $('adm-summary').textContent = `${items.length} titles · ${noted} with notes`;
   $('adm-tocheck-count').textContent = `(${items.filter((i) => toCheck(i).length > 0).length})`;
+  $('adm-unscored-count').textContent = `(${items.filter((i) => picksToScore(current(i))).length})`;
 }
 
 for (const item of items) {
@@ -833,6 +842,7 @@ statusFilter.addEventListener('change', applyFilter);
 sortSelect.addEventListener('change', applyFilter);
 onlyAnnotated.addEventListener('change', applyFilter);
 onlyToCheck.addEventListener('change', applyFilter);
+onlyUnscored.addEventListener('change', applyFilter);
 applyFilter();
 
 // ── Top 10 order ─────────────────────────────────────────────────────────────

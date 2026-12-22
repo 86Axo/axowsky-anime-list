@@ -648,6 +648,22 @@ for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
     { passive: true },
   );
 }
+// The list of a character's titles closes at a click elsewhere and at Escape.
+function closeTitleLists(except: Element | null = null): void {
+  for (const list of document.querySelectorAll<HTMLDetailsElement>('.also[open]')) {
+    if (list === except) continue;
+    if (list.contains(document.activeElement)) list.querySelector('summary')?.focus({ preventScroll: true });
+    list.open = false;
+  }
+}
+document.addEventListener('click', (e) => {
+  const target = e.target as Element;
+  // Not from the details panel: it gives the focus back to the list it was opened from.
+  if (!target.closest('dialog')) closeTitleLists(target.closest('.also'));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeTitleLists();
+});
 dialogBody.addEventListener('click', (e) => {
   if (!(e.target as Element).closest('[data-copy-link]')) return;
   const done = dialogBody.querySelector('.copy-link__done');
@@ -739,7 +755,7 @@ function fitPicks(p: PicksSection): void {
     });
     for (const { list, fit } of lists) [...list.children].forEach((c, i) => c.toggleAttribute('data-cut', i >= fit));
   }
-  const shownNow = p.box.querySelectorAll('li:not([data-cut])').length;
+  const shownNow = p.box.querySelectorAll(':is(.char, .rk-lead, .rk-row):not([data-cut])').length;
   p.toggle.parentElement!.hidden = !p.expanded && shownNow >= p.count();
   p.toggle.textContent = p.expanded ? 'Show fewer' : `Show all ${p.count()}`;
 }

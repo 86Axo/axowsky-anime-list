@@ -2575,6 +2575,7 @@ html[data-titles='en'] .t-en {
 /* ── Favorite characters ── */
 .chars {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
   gap: 1.75rem 1rem;
   list-style: none;
@@ -2658,8 +2659,113 @@ html[data-titles='en'] .t-en {
   font-size: var(--fs-xs);
   line-height: 1.35;
 }
-.char__more {
-  color: var(--text-3);
+/* The titles of a character picked for several: a line that opens a small list over the page, so
+   nothing around it moves. It lies above the hit area of its card, so a click on it does not open
+   the panel. */
+.also {
+  position: relative;
+  z-index: 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+.also summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-inline-size: 100%;
+  list-style: none;
+  cursor: pointer;
+}
+.also summary::-webkit-details-marker {
+  display: none;
+}
+.also__first {
+  min-inline-size: 0;
+}
+.also__more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  padding-inline: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.also__more::after {
+  content: '';
+  inline-size: 0.3125rem;
+  block-size: 0.3125rem;
+  margin-block-start: -0.125rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--fast) var(--ease);
+}
+.also[open] .also__more::after {
+  margin-block-start: 0.125rem;
+  transform: rotate(-135deg);
+}
+.also summary:hover .also__first,
+.also__list button:hover {
+  color: var(--text);
+}
+/* Over the neighbors, which come later in the page. */
+:is(.char, .rk-lead, .rk-row):has(.also[open]) {
+  position: relative;
+  z-index: 5;
+}
+.also__list {
+  position: absolute;
+  inset-block-start: calc(100% + 0.375rem);
+  inset-inline: -0.75rem;
+  max-block-size: 15rem;
+  padding: 0.25rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  list-style: none;
+  text-align: start;
+}
+.char .also summary {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.char .also__first {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.also__list li + li {
+  border-block-start: 1px solid var(--border);
+}
+.also__list button {
+  inline-size: 100%;
+  padding: 0.375rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .also summary {
+    padding-block: 0.25rem;
+  }
+  .also__list button {
+    padding-block: 0.5rem;
+  }
 }
 
 /* ── Rankings (favorite characters, best episodes) ──
@@ -2677,7 +2783,6 @@ html[data-titles='en'] .t-en {
   position: relative;
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
-  overflow: hidden;
   border: 1px solid color-mix(in oklch, var(--cover-tint, var(--accent)) 35%, var(--border));
   border-radius: var(--radius);
   /* The tint fades out before the text begins to need the contrast. */
@@ -2694,7 +2799,7 @@ html[data-titles='en'] .t-en {
 .rk-lead__pic > * {
   inline-size: 100%;
   aspect-ratio: 225 / 318;
-  border-radius: 0;
+  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
   object-fit: cover;
   object-position: center top;
 }
@@ -2740,6 +2845,7 @@ html[data-titles='en'] .t-en {
 }
 .rk-rows {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: 0 2rem;
   list-style: none;
@@ -2785,17 +2891,11 @@ html[data-titles='en'] .t-en {
 .rk-row .rk__name {
   font-size: var(--fs-sm);
 }
-/* One line each in a row; the full name is in the panel. */
-.rk-row :is(.rk__name, .rk__sub) {
+/* One line each in a row; the full name is in the panel (and in the list of titles). */
+.rk-row :is(.rk__name, .rk__sub, .also__first) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-/* Keeps the hidden words after "+2" inside the cut-off line (they would widen the page), and
-   lets clicks through to the row. */
-.rk-row .rk__sub {
-  position: relative;
-  pointer-events: none;
 }
 .rk-row .tier {
   flex: none;

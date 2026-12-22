@@ -135,9 +135,12 @@ describe('favorite characters', () => {
     expect(chars[0]!.image).toBe('https://s4.anilist.co/b.png');
     const html = renderCharacters(chars);
     expect(html).toContain('data-open="oa:s2">Lena</button>');
-    expect(html).toContain('<span class="char__from">S2 <span class="char__more" title="and 1 more title"><span aria-hidden="true">+1</span><span class="vh">and 1 more title</span></span></span>');
-    // Every title in full for the hover card, hidden from screen readers (the line above says it).
-    expect(html).toContain('<span class="char__full" aria-hidden="true">S2<br>S1</span>');
+    // Picked for two titles: the line opens a list of both, each with its own panel.
+    expect(html).toContain('<summary title="Show every title"><span class="also__first">S2</span><span class="also__more"><span aria-hidden="true">+1</span><span class="vh">and 1 more title</span></span></summary>');
+    expect(html).toContain('<li><button type="button" data-open="oa:s1">S1</button></li>');
+    // One title: nothing to unfold, the name in full shows on hover (hidden from screen readers).
+    expect(html.match(/<details/g)).toHaveLength(1);
+    expect(html).toContain('<span class="char__full" aria-hidden="true">Other</span>');
   });
 
   it('rings the portrait in the cover color of the best-rated title, only when it is a real color', () => {
