@@ -619,7 +619,9 @@ test('"Group seasons" folds a series into one row, and the link keeps it', async
   // Every title is still there, and the button is for the list view only.
   await page.goto('/?group=1');
   await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#show-all').click();
+  // Not a pointer click: scrolling to the button makes the list grow, which moves the button away
+  // on a slow machine.
+  await page.locator('#show-all').evaluate((el: HTMLElement) => el.click());
   await expect(page.locator('#anime-list .item')).toHaveCount(total);
   expect(await rows.count()).toBeLessThan(total - 50);
   await page.locator('.view-toggle [data-view="grid"]').click();
