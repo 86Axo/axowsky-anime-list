@@ -280,37 +280,54 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
 const tintStyle = (item: ViewItem): string =>
   item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? ` style="--cover-tint:${item.coverColor}"` : '';
 
+/** Why it is up here: my favorite character of the title and its best episode, as two small pills. */
+function topPicks(item: ViewItem): string {
+  const picks = [
+    item.favoriteCharacter
+      ? `<span class="fav" title="Favorite character">` +
+        (item.favoriteCharacterImage
+          ? `<img class="fav__avatar" src="${esc(item.favoriteCharacterImage)}" width="24" height="24" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(item.favoriteCharacter))}">`
+          : '') +
+        `<span class="vh">Favorite character: </span><span class="fav__name">${esc(item.favoriteCharacter)}</span></span>`
+      : '',
+    // A film has one episode, which says nothing.
+    item.bestEpisode && item.total !== 1
+      ? `<span class="fav fav--ep" title="Best episode${item.bestEpisodeTitle ? `: ${esc(item.bestEpisodeTitle)}` : ''}"><span class="fav__star">${STAR}</span>` +
+        `<span class="vh">Best episode: </span><span class="fav__ep">Ep ${item.bestEpisode}</span>` +
+        `${item.bestEpisodeTitle ? `<span class="fav__name">${esc(item.bestEpisodeTitle)}</span>` : ''}</span>`
+      : '',
+  ].join('');
+  return picks ? `<div class="top-item__picks">${picks}</div>` : '';
+}
+
+/** The first three stand on a podium, with the reasons on its steps; the rest follow in one row of covers. */
 export function renderTop(items: ViewItem[]): string {
-  if (items.length === 0) return `<li class="top-empty">No rated titles yet.</li>`;
-  return items
-    .map((item, idx) => {
-      const rank = idx + 1;
-      const podium = rank <= 3;
-      const meta = metaLine(item);
-      const body =
-        `<div class="top-item__body">` +
-        `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
-        (meta && rank === 1 ? `<p class="top-item__meta">${meta}</p>` : '') +
-        `<span class="badge-row">${tierBadge(item.final, !podium)}</span>` +
-        `</div>`;
-      if (!podium) {
-        return (
-          `<li class="${marks(item, 'top-item')}">` +
-          `<span class="top-item__rank" aria-hidden="true">${rank}</span>` +
-          `<div class="top-item__cover">${cover(item)}${ribbon(item)}${ring(item)}</div>` +
-          body +
-          `</li>`
-        );
-      }
-      return (
-        `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}"${tintStyle(item)}>` +
-        `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '(min-width: 720px) 230px, 150px' : '(min-width: 720px) 170px, 110px' })}${ribbon(item)}${ring(item)}</div>` +
-        body +
-        `<span class="top-item__step" aria-hidden="true"><span class="top-item__rank">${rank}</span></span>` +
-        `</li>`
-      );
-    })
-    .join('');
+  if (items.length === 0) return `<p class="top-empty">No rated titles yet.</p>`;
+  const title = (item: ViewItem, rank: number) =>
+    `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>`;
+  const podium = items.slice(0, 3).map((item, idx) => {
+    const rank = idx + 1;
+    const meta = [item.type, item.year, item.studio].filter(Boolean).map((v) => esc(String(v))).join(' · ');
+    return (
+      `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}"${tintStyle(item)}>` +
+      `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '240px' : '200px' })}${ribbon(item)}${ring(item)}</div>` +
+      `<div class="top-item__step"><span class="top-item__rank" aria-hidden="true">${rank}</span>` +
+      title(item, rank) +
+      (meta ? `<p class="top-item__meta">${meta}</p>` : '') +
+      `<span class="badge-row">${tierBadge(item.final)}</span>` +
+      topPicks(item) +
+      `</div></li>`
+    );
+  });
+  const rest = items.slice(3).map(
+    (item, idx) =>
+      `<li class="${marks(item, 'top-item')}">` +
+      `<div class="top-item__cover">${cover(item, { large: true, sizes: '150px' })}${ribbon(item)}${ring(item)}</div>` +
+      `<span class="top-item__rank" aria-hidden="true">${idx + 4}</span>` +
+      title(item, idx + 4) +
+      `<span class="badge-row">${tierBadge(item.final, true)}</span></li>`,
+  );
+  return `<ol class="top__podium">${podium.join('')}</ol>` + (rest.length > 0 ? `<ol class="top__rest" start="4">${rest.join('')}</ol>` : '');
 }
 
 // ── Full list ────────────────────────────────────────────────────────────────

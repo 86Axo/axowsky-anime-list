@@ -480,14 +480,54 @@ test('the header numbers count up and end on the exact values', async ({ page })
 });
 
 test('the podium rises once it comes into view', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'narrow screens list the top three as rows, with no podium');
+  test.skip(isMobile, 'on a phone the three stand still');
   await ready(page);
-  const step = page.locator('#top-list .top-item--p1 .top-item__step');
-  // Before it is on screen the steps wait flat on the floor (checked without the class, so timing cannot race).
+  const first = page.locator('#top-list .top-item--p1');
+  // Before it is on screen the podium waits under the floor (checked without the class, so timing cannot race).
   expect(await page.evaluate(() => document.documentElement.classList.contains('motion'))).toBe(true);
   await page.locator('#top').scrollIntoViewIfNeeded();
   await expect(page.locator('#top-list')).toHaveClass(/is-in/);
-  await expect.poll(() => step.evaluate((el) => getComputedStyle(el).scale)).toMatch(/^(none|1)$/);
+  await expect.poll(() => first.evaluate((el) => getComputedStyle(el).translate)).toMatch(/^(none|0px)( 0(px|%))?$/);
+  // The floor cuts it off only while it rises.
+  await expect(page.locator('#top-list')).toHaveClass(/is-up/);
+  expect(await page.locator('.top__podium').evaluate((el) => getComputedStyle(el).clipPath)).toBe('none');
+});
+
+test('the podium keeps its order and holds its text, however long; places 4 to 10 fill one row', async ({ page, isMobile }) => {
+  await goodScores(page);
+  await ready(page);
+  await page.locator('#top-list').scrollIntoViewIfNeeded();
+  await expect(page.locator('.top-item--podium .fav')).toHaveCount(6);
+  await page.locator('.top-item--podium .top-item__title').evaluateAll((els) => {
+    // Third place says the most and first place the least.
+    els.forEach((el, i) => (el.textContent = 'A very long title that never seems to end '.repeat(i * 2 + 1)));
+  });
+  await page.waitForTimeout(1500); // the rise
+  const steps = await page.locator('.top-item__step').evaluateAll((els) =>
+    els.map((el) => {
+      const box = el.getBoundingClientRect();
+      const inside = [...el.querySelectorAll('.top-item__title, .tier, .fav')].map((c) => c.getBoundingClientRect());
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        holds: inside.every((c) => c.bottom < box.bottom && c.left >= box.left && c.right <= box.right + 1),
+      };
+    }),
+  );
+  const [first, second, third] = steps as [(typeof steps)[0], (typeof steps)[0], (typeof steps)[0]];
+  expect(steps.every((s) => s.holds)).toBe(true);
+  expect(second.top).toBeLessThan(third.top - 8);
+  expect(Math.abs(second.bottom - third.bottom)).toBeLessThan(1);
+  if (!isMobile) {
+    expect(first.top).toBeLessThan(second.top - 8);
+    expect(Math.abs(first.bottom - second.bottom)).toBeLessThan(1);
+  }
+  const rest = page.locator('.top__rest');
+  const tops = await rest.locator('.top-item').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(tops).toHaveLength(7);
+  expect(new Set(tops).size).toBe(1);
+  // A phone swipes the row, a computer shows all of it.
+  expect(await rest.evaluate((el) => el.scrollWidth > el.clientWidth + 4)).toBe(isMobile);
 });
 
 test('the status highlight slides to the pressed tab', async ({ page }) => {
@@ -846,9 +886,10 @@ test('endless effects pause off screen and pick up in step when back', async ({ 
   await page.waitForTimeout(400);
   const states = () =>
     top.evaluate((el) => el.getAnimations({ subtree: true }).map((a) => [a.playState, Math.round(Number(a.startTime))] as const));
+  // The podium may still be on its way up, with the badge under the floor.
+  await expect.poll(async () => (await states()).every(([s]) => s === 'running')).toBe(true);
   const running = await states();
   expect(running.length).toBeGreaterThan(0);
-  expect(running.every(([s]) => s === 'running')).toBe(true);
   await page.locator('#charts').scrollIntoViewIfNeeded();
   await expect.poll(async () => (await states()).every(([s]) => s === 'paused')).toBe(true);
   await top.scrollIntoViewIfNeeded();
@@ -999,8 +1040,9 @@ test('an S+ cover in the Top 10 tilts under the mouse like a foil card, and lies
   await goodScores(page);
   await ready(page);
   const cover = page.locator('#top-list .top-item--top .top-item__cover').first();
+  await page.locator('#top').scrollIntoViewIfNeeded();
+  await expect(page.locator('#top-list')).toHaveClass(/is-up/); // the podium rises first
   await cover.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(1200); // the podium rises first
   const box = (await cover.boundingBox())!;
   await expect(async () => {
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6);

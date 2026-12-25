@@ -211,7 +211,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         </button>
         <span class="vh" id="top-picture-status" role="status"></span>
       </div>
-      <ol class="top" id="top-list" set:html={renderTop(top)} />
+      <div class="top" id="top-list" set:html={renderTop(top)} />
     </section>
 
     <section class="section wrap" id="genres" aria-labelledby="genres-title">

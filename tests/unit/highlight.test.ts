@@ -137,7 +137,21 @@ describe('the top tier look', () => {
     expect(top).toContain('class="top-item top-item--top top-item--podium top-item--p2"');
     expect(top).toContain('class="top-item top-item--podium top-item--p3"');
     expect(top).toContain('<li class="top-item">');
-    expect(top).toContain('<span class="top-item__step" aria-hidden="true"><span class="top-item__rank">1</span></span>');
+    expect(top).toContain('<div class="top-item__step"><span class="top-item__rank" aria-hidden="true">1</span>');
+    expect(top).toContain('<ol class="top__rest" start="4"><li class="top-item">');
+    expect(renderTop([get('Best'), get('Near')])).not.toContain('top__rest');
+  });
+
+  it('says on the podium who and which episode I liked most, but not the only episode of a film', () => {
+    const [show, film] = annotate([item('Show'), item('Film', { total: 1, watched: 1 })], {
+      'oa:show': note({ favoriteCharacter: 'Lena', bestEpisode: 9, bestEpisodeTitle: 'Good "bye"' }),
+      'oa:film': note({ favoriteCharacter: 'Maquia', bestEpisode: 1 }),
+    });
+    const top = renderTop([show!, film!, show!, show!]);
+    expect(top).toContain('<span class="vh">Favorite character: </span><span class="fav__name">Lena</span>');
+    expect(top).toContain('title="Best episode: Good &quot;bye&quot;"');
+    expect(top.match(/class="fav fav--ep"/g)).toHaveLength(2);
+    expect(top.slice(top.indexOf('top__rest'))).not.toContain('class="fav');
   });
 
   it('keeps the S+ badge when an S+ title also has an honorable mention', () => {

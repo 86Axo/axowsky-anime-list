@@ -845,231 +845,313 @@ html[data-titles='en'] .t-en {
 
 /* ── Top 10 ───────────────────────────────────────────────────────────────── */
 /*
- * The first three stand on a podium in the order 2 · 1 · 3, each card resting on a step whose
- * height shows its place. Places 4–10 follow as compact rows, three to a line.
+ * The first three covers stand on one podium in the order 2 · 1 · 3. The front of each step carries
+ * the place, the title, the score and what I liked most, and takes the main color of the cover (from
+ * AniList; the accent without one). Places 4–10 follow in one row of covers with large numbers.
  */
-.top {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 2.5rem;
-  align-items: end;
-}
 .top-item {
   position: relative;
-  display: grid;
-  grid-template-columns: 2rem 3rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.875rem;
-  padding-block: 0.875rem;
-  border-block-start: 1px solid var(--border);
-}
-.top-item__rank {
-  color: var(--text-3);
-  font-size: 1.375rem;
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-.top-item__body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.375rem;
   min-inline-size: 0;
 }
 .top-item__title {
-  font-weight: 550;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
-.top-item__meta {
-  color: var(--text-2);
-  font-size: var(--fs-sm);
+.top-item__rank {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
-/* Podium cards */
+/*
+ * The podium. Its rows: the covers, what each place stands higher than the next, and the lowest step.
+ * That last row fits the longest text, so the steps keep their order whatever they say. A phone has
+ * first place alone in the first row, with the other two side by side below.
+ */
+.top__podium {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto 0.75rem auto;
+  gap: 0 0.75rem;
+}
 .top-item--podium {
+  --tint: var(--cover-tint, var(--accent));
+  --face: 0.625rem;
+  display: grid;
+  grid-row: 2 / -1;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  /* The empty room above a lower step is not part of its card. */
+  pointer-events: none;
+}
+.top-item--podium > * {
+  pointer-events: auto;
+}
+.top-item--podium .open-btn::after {
+  inset-block-start: var(--above, 0);
+}
+/* --step: the row in which the step begins. --above: the room over the cover. */
+.top-item--p1 {
+  --step: 2;
+  grid-column: 1 / -1;
   grid-row: 1;
+  grid-template-rows: auto auto;
+  margin-block-end: 1.75rem;
+}
+.top-item--p2 {
+  --step: 2;
+}
+.top-item--p3 {
+  --step: 3;
+  --above: 2rem;
+}
+/* A light in the color of the cover, on the wall behind it. */
+.top-item--podium::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--above, 0rem) - 2.5rem) -1rem 0;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--tint) 26%, transparent), transparent);
+}
+.top-item--podium .top-item__cover {
+  z-index: 1;
+  grid-row: 1 / var(--step);
+  align-self: end;
+  inline-size: min(76%, 8.75rem);
+  margin-block-end: calc(var(--face) * -0.4);
+}
+.top-item--p1 .top-item__cover {
+  inline-size: 11rem;
+}
+.top-item--p3 .top-item__cover {
+  inline-size: min(68%, 7.75rem);
+}
+.top-item__step {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  padding-block: 0 0;
-  border: 0;
-  text-align: center;
+  grid-row: var(--step) / -1;
+  justify-self: stretch;
+  gap: 0.375rem;
+  margin-block-start: var(--face);
+  padding: 0.75rem 0.625rem 0.875rem;
+  border-block-start: 1px solid color-mix(in oklab, var(--tint) 70%, var(--surface));
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--tint) 26%, var(--surface-2)), color-mix(in oklab, var(--tint) 5%, var(--surface)) 88%);
 }
-.top-item--podium .top-item__body {
-  align-items: center;
-  padding-inline: 0.5rem;
+/* The top of the step, seen from a little above. */
+.top-item__step::before {
+  content: '';
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline: 0;
+  block-size: var(--face);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--tint) 22%, var(--surface-2)), color-mix(in oklab, var(--tint) 48%, var(--surface-2)));
+  clip-path: polygon(var(--face) 0, calc(100% - var(--face)) 0, 100% 100%, 0 100%);
 }
-.top-item--podium .title-line {
+.top-item__step .top-item__rank {
+  font-size: 2.5rem;
+}
+.top-item--p1 .top-item__rank {
+  --metal: light-dark(#c78a00, #ffe39a), light-dark(#9c6300, #e0a02f);
+  font-size: 3.5rem;
+}
+.top-item--p2 .top-item__rank {
+  --metal: light-dark(#626a7c, #f2f5fb), light-dark(#454c5c, #a3adc2);
+}
+.top-item--p3 .top-item__rank {
+  --metal: light-dark(#a35a2a, #ffcfa8), light-dark(#7a3d15, #cf7f47);
+}
+.top-item--podium .top-item__rank {
+  /* Room for the figure's edges, which the clipping would cut. */
+  padding-inline: 0.06em;
+  background: linear-gradient(to bottom, var(--metal)) text;
+  color: transparent;
+}
+.top-item__step .title-line {
   justify-content: center;
 }
-.top-item--p1 {
-  grid-column: 2;
-}
-.top-item--p2 {
-  grid-column: 1;
-}
-.top-item--p3 {
-  grid-column: 3;
-}
-.top-item--p1 .top-item__cover {
-  inline-size: min(100%, 14.5rem);
-}
-.top-item--p2 .top-item__cover {
-  inline-size: min(100%, 10.5rem);
-}
-.top-item--p3 .top-item__cover {
-  inline-size: min(100%, 9rem);
+.top-item--podium .top-item__title {
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 .top-item--p1 .top-item__title {
   font-size: var(--fs-lg);
   font-weight: 650;
   letter-spacing: -0.02em;
 }
-.top-item--p2 .top-item__title,
-.top-item--p3 .top-item__title {
-  font-size: var(--fs-md);
-  font-weight: 600;
+.top-item__meta {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
 }
-/* The step: a block under the card, tallest for first place, with the place number on it. */
-.top-item__step {
-  display: grid;
-  place-items: center;
-  align-self: stretch;
-  margin-block-start: 0.25rem;
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent) 22%, var(--surface-2)), var(--surface-2));
-  border-block-start: 2px solid color-mix(in oklch, var(--accent) 55%, transparent);
+.top-item__picks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  max-inline-size: 100%;
+  margin-block-start: auto;
+  padding-block-start: 0.375rem;
 }
-.top-item--p1 .top-item__step {
-  block-size: 6.5rem;
-  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent) 38%, var(--surface-2)), var(--surface-2));
-  border-block-start-color: var(--accent);
+.top-item--p1 .top-item__picks {
+  flex-flow: row wrap;
+  justify-content: center;
 }
-.top-item--p2 .top-item__step {
-  block-size: 4.5rem;
-}
-.top-item--p3 .top-item__step {
-  block-size: 3rem;
-}
-.top-item__step .top-item__rank {
-  color: var(--text);
-  font-weight: 700;
-  text-align: center;
-}
-.top-item--p1 .top-item__step .top-item__rank {
-  color: var(--accent);
-  font-size: 3.25rem;
-}
-.top-item--p2 .top-item__step .top-item__rank {
-  font-size: 2.25rem;
-}
-.top-item--p3 .top-item__step .top-item__rank {
-  font-size: 1.75rem;
-}
-/* Places 4–10 start on the line after the podium. */
-.top-item:not(.top-item--podium):nth-child(-n + 6) {
-  margin-block-start: 1.5rem;
-}
-/* Place 10, alone on the last line, sits in the middle under place 1. */
-@media (min-width: 52.01rem) {
-  .top > .top-item:nth-child(10):last-child {
-    grid-column: 2;
-  }
-}
-
-@media (max-width: 52rem) {
-  /* No room for a podium side by side: the three become large rows, largest first. */
-  .top {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .top-item--podium {
-    grid-row: auto;
-    grid-column: auto;
-    display: grid;
-    grid-template-columns: 3.5rem 6rem minmax(0, 1fr);
-    align-items: center;
-    gap: 1rem;
-    padding-block: 1rem;
-    border-block-start: 1px solid var(--border);
-    text-align: start;
-  }
-  .top-item--podium .top-item__body {
-    align-items: flex-start;
-    padding-inline: 0;
-  }
-  .top-item--podium .title-line {
-    justify-content: flex-start;
-  }
-  .top-item--podium .top-item__cover {
-    grid-column: 2;
-    grid-row: 1;
-    inline-size: 100%;
-  }
-  .top-item--podium .top-item__body {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .top-item__step {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: stretch;
-    margin: 0;
-    border-radius: var(--radius);
-    border-block-start: 0;
-    border-inline-start: 3px solid color-mix(in oklch, var(--accent) 55%, transparent);
-  }
-  .top-item--p1 .top-item__step,
-  .top-item--p2 .top-item__step,
-  .top-item--p3 .top-item__step {
-    block-size: auto;
-  }
-  .top-item--p1 .top-item__step {
-    border-inline-start-color: var(--accent);
-  }
-  .top-item--p1 .top-item__cover {
-    inline-size: 100%;
-  }
-  .top-item--p1 {
-    grid-template-columns: 3.5rem 7.5rem minmax(0, 1fr);
-  }
-  .top-item--p3 {
-    grid-template-columns: 3.5rem 5rem minmax(0, 1fr);
-  }
-  .top-item:not(.top-item--podium):nth-child(-n + 6) {
-    margin-block-start: 0;
-  }
-}
-@media (max-width: 52rem) and (min-width: 36rem) {
-  .top-item--p1 .top-item__step .top-item__rank {
-    font-size: 2.75rem;
-  }
+.top-item__picks .fav {
+  background: color-mix(in oklab, var(--surface) 55%, transparent);
 }
 /* A badge never reaches past its card: on a very narrow phone its label is cut short instead. */
-.top-item__body .badge-row,
-.top-item__body .tier {
+.top-item :is(.badge-row, .tier) {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-.top-item__body .tier__label {
+.top-item .tier__label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The narrowest phones: a smaller step and cover leave room for the badge. */
-@media (max-width: 22rem) {
-  .top-item--podium,
-  .top-item--p1,
-  .top-item--p3 {
-    grid-template-columns: 2.25rem 5rem minmax(0, 1fr);
-    gap: 0.625rem;
+
+/* Places 4–10 */
+.top__rest {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 8rem;
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  margin: 1.25rem calc(-1 * var(--gutter)) 0;
+  padding: 0.75rem var(--gutter) 1rem;
+  scrollbar-width: none;
+}
+.top__rest::-webkit-scrollbar {
+  display: none;
+}
+.top__rest .top-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  scroll-snap-align: start;
+}
+.top__rest .top-item__cover {
+  inline-size: 100%;
+}
+/* The number stands on the lower corner of its cover, cut out of it by the color of the page. */
+.top__rest .top-item__rank {
+  z-index: 1;
+  margin-block: -2.875rem -0.125rem;
+  margin-inline-start: -0.375rem;
+  font-size: 4rem;
+  color: var(--text);
+  /* An outline with round corners; a text stroke would have pointed ones. */
+  text-shadow: 4px 0 var(--bg), 3.5px 2px var(--bg), 2px 3.5px var(--bg), 0 4px var(--bg), -2px 3.5px var(--bg), -3.5px 2px var(--bg), -4px 0 var(--bg), -3.5px -2px var(--bg), -2px -3.5px var(--bg), 0 -4px var(--bg), 2px -3.5px var(--bg), 3.5px -2px var(--bg);
+  pointer-events: none;
+}
+.top__rest .top-item__title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* With a mouse there is nothing to swipe: a narrow window breaks the row instead. */
+@media (max-width: 44.99rem) and (hover: hover) and (pointer: fine) {
+  .top__rest {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    row-gap: 1.5rem;
   }
-  .top-item--p1 .top-item__step .top-item__rank {
-    font-size: 2rem;
+}
+
+@media (min-width: 45rem) {
+  .top__podium {
+    grid-template-columns: 1fr 1.1fr 1fr;
+    grid-template-rows: auto 2rem 1.375rem auto;
+    gap: 0;
+    padding-block-start: 0.5rem;
+    border-block-end: 1px solid var(--border);
+  }
+  .top-item--podium {
+    --face: 0.875rem;
+    grid-row: 1 / -1;
+  }
+  .top-item--p1 {
+    grid-column: 2;
+    grid-template-rows: subgrid;
+    margin: 0;
+  }
+  .top-item--p2 {
+    --step: 3;
+    --above: 5rem;
+    grid-column: 1;
+  }
+  .top-item--p3 {
+    --step: 4;
+    --above: 7.75rem;
+    grid-column: 3;
+  }
+  .top-item--podium .top-item__cover {
+    inline-size: min(80%, 12.5rem);
+  }
+  .top-item--p1 .top-item__cover {
+    inline-size: min(88%, 15rem);
+  }
+  .top-item--p3 .top-item__cover {
+    inline-size: min(74%, 11.5rem);
+  }
+  .top-item--podium .top-item__step {
+    padding: 0.75rem 1rem 1rem;
+  }
+  .top-item--p1 .top-item__step {
+    border-inline: 1px solid color-mix(in oklab, var(--tint) 30%, var(--surface));
+  }
+  /* The middle step stands in front of the other two, whose tops end at its side. */
+  .top-item--p2 .top-item__step::before {
+    clip-path: polygon(var(--face) 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .top-item--p3 .top-item__step::before {
+    clip-path: polygon(0 0, calc(100% - var(--face)) 0, 100% 100%, 0 100%);
+  }
+  .top__rest {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1.25rem;
+    overflow: visible;
+    margin: 2rem 0 0;
+    padding: 0;
+  }
+}
+@media (min-width: 66rem) {
+  .top-item--podium .top-item__picks {
+    flex-flow: row;
+    justify-content: center;
+  }
+  .top-item__picks .fav {
+    block-size: 1.875rem;
+  }
+  .top-item__picks :is(.fav__avatar, .fav__star) {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+  .top-item--podium .top-item__title {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--fs-md);
+  }
+  .top-item--p1 .top-item__title {
+    font-size: 1.375rem;
+  }
+  .top-item--p1 .top-item__rank {
+    font-size: 4rem;
+  }
+  .top__rest .top-item__title {
+    font-size: var(--fs-base);
   }
 }
 
@@ -2516,10 +2598,6 @@ a.bars__label:hover .bars__name {
   border-radius: var(--radius);
   background: linear-gradient(90deg, var(--tier-sp-bg), color-mix(in oklch, var(--tier-sp-bg) 40%, transparent) 70%, transparent);
 }
-/* On the podium a perfect title's step glows. */
-.top-item--perfect .top-item__step {
-  box-shadow: 0 -6px 24px -10px var(--tier-sp-solid);
-}
 
 /* ── The motion. Nothing moves when the system asks for reduced motion. ── */
 @media (prefers-reduced-motion: no-preference) {
@@ -3573,24 +3651,6 @@ a.bars__label:hover .bars__name {
   }
 }
 
-/* ── Podium: each step takes the main color of its cover (from AniList; the accent without one) ── */
-.top-item--podium .top-item__step {
-  background: linear-gradient(to bottom, color-mix(in oklch, var(--cover-tint, var(--accent)) 24%, var(--surface-2)), var(--surface-2));
-  border-block-start-color: color-mix(in oklch, var(--cover-tint, var(--accent)) 65%, transparent);
-}
-.top-item--p1 .top-item__step {
-  background: linear-gradient(to bottom, color-mix(in oklch, var(--cover-tint, var(--accent)) 38%, var(--surface-2)), var(--surface-2));
-  border-block-start-color: color-mix(in oklch, var(--cover-tint, var(--accent)) 85%, transparent);
-}
-.top-item--podium .top-item__cover .cover {
-  box-shadow: 0 26px 50px -26px var(--cover-tint, transparent);
-}
-@media (max-width: 52rem) {
-  .top-item--podium .top-item__step {
-    border-inline-start-color: color-mix(in oklch, var(--cover-tint, var(--accent)) 70%, transparent);
-  }
-}
-
 /* ── Motion: covers lift under the pointer; cards settle into place as they scroll in ── */
 @media (prefers-reduced-motion: no-preference) {
   :is(.top-item__cover, .watch-card__cover, .gbest-item__cover, .take__cover, .char__img, .tl-item__open),
@@ -3744,24 +3804,22 @@ body::after {
 
 /* ── Motion that plays once or on request (html.motion is set by script; off for reduced motion) ── */
 @media (prefers-reduced-motion: no-preference) {
-  /* The podium rises when it first comes into view: the steps grow from the floor, carrying
-     their covers up, third place first and first place last. */
-  @media (min-width: 52.01rem) {
-    .motion .top .top-item--p1 { --rise: 6.75rem; --delay: 0.36s; }
-    .motion .top .top-item--p2 { --rise: 4.75rem; --delay: 0.18s; }
-    .motion .top .top-item--p3 { --rise: 3.25rem; --delay: 0s; }
-    .motion .top .top-item--podium .top-item__step {
-      transform-origin: bottom;
-      transition: scale 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay);
+  /* The podium rises out of the floor when it first comes into view, covers and all: third place
+     first and first place last. The floor cuts off what is still below it, and only until the rise is
+     over: a clipped podium costs the browser twice the work whenever the mouse moves over it. */
+  @media (min-width: 45rem) {
+    .motion .top:not(.is-up) .top__podium {
+      clip-path: inset(-12rem -6rem 0);
     }
-    .motion .top .top-item--podium :is(.top-item__cover, .top-item__body) {
-      transition: translate 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay), transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+    .motion .top-item--p1 { --delay: 0.36s; }
+    .motion .top-item--p2 { --delay: 0.18s; }
+    /* Only the way up is animated: it goes under the floor at once, while nobody is looking. */
+    .motion .is-in .top-item--podium {
+      transition: translate 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--delay, 0s);
     }
-    .motion .top:not(.is-in) .top-item--podium .top-item__step {
-      scale: 1 0;
-    }
-    .motion .top:not(.is-in) .top-item--podium :is(.top-item__cover, .top-item__body) {
-      translate: 0 var(--rise);
+    .motion .top:not(.is-in) .top-item--podium {
+      /* The steps take up to half the height of the podium. */
+      translate: 0 55%;
     }
   }
 

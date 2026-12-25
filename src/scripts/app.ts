@@ -88,7 +88,12 @@ const watching = watchingSection(() => (listReady ? items : []));
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
-revealOnce($('top-list'));
+// A quarter of it, so that a phone held sideways can show that much as well.
+revealOnce($('top-list'), 0.25);
+// First place comes up last. From then on the floor need not cut anything off (see global.css).
+$('top-list').addEventListener('transitionend', (e) => {
+  if (e.propertyName === 'translate' && (e.target as Element).matches('.top-item--p1')) $('top-list').classList.add('is-up');
+});
 
 interface ListData {
   items: ListItem[];
