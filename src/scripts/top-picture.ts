@@ -83,6 +83,19 @@ function lines(ctx: CanvasRenderingContext2D, text: string, width: number, max: 
   return out;
 }
 
+/** The same lines, broken so that they come out about equally long and no word is left alone. */
+function evenLines(ctx: CanvasRenderingContext2D, text: string, width: number, max: number): string[] {
+  let best = lines(ctx, text, width, max);
+  const count = best.length;
+  const whole = (l: string[]) => l.length === count && l.join(' ') === text;
+  for (let w = width - 8; count > 1 && w > width / 2; w -= 8) {
+    const next = lines(ctx, text, w, max);
+    if (!whole(next)) break;
+    best = next;
+  }
+  return best;
+}
+
 export async function topPicture(items: ViewItem[], english: boolean): Promise<Blob> {
   const titleOf = (i: ViewItem) => (english && i.titleEn ? i.titleEn : i.title);
   const all = items.map(titleOf).join('');
@@ -223,7 +236,7 @@ export async function topPicture(items: ViewItem[], english: boolean): Promise<B
     const badge = i === 0 ? 40 : 34;
     drawBadge(item, p.center, stepTop - 20 - badge, badge, { label: true, centered: true });
     ctx.font = `650 ${p.title}px ${TEXT}`;
-    const title = lines(ctx, titleOf(item), COLUMN - 8, 3);
+    const title = evenLines(ctx, titleOf(item), COLUMN - 8, 3);
     const lineHeight = p.title * 1.25;
     let y = stepTop - 20 - badge - 14 - title.length * lineHeight;
     const coverTop = y - 18 - p.cover * COVER;
@@ -251,7 +264,7 @@ export async function topPicture(items: ViewItem[], english: boolean): Promise<B
     drawCover(item, covers[i + 3] ?? null, LIST.x + 62, middle - thumbH / 2, LIST.thumb);
     const x = LIST.x + 62 + LIST.thumb + 20;
     ctx.font = `550 21px ${TEXT}`;
-    const title = lines(ctx, titleOf(item), W - PAD - x, 2);
+    const title = evenLines(ctx, titleOf(item), W - PAD - x, 2);
     const height = title.length * 26 + 8 + 28;
     let ty = middle - height / 2;
     ctx.textBaseline = 'middle';
