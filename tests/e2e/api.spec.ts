@@ -362,6 +362,139 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await context.close();
 });
 
+test('a save based on outdated notes is refused, and the newer notes stay', async ({ request }) => {
+  const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId) };
+  const at = (n: number) => `/api/annotations/${encodeURIComponent(`mal:99999920${n}`)}`;
+  const put = (n: number, data: object) => request.put(at(n), { data, headers });
+  const stored = async (n: number) => (await (await request.get('/api/annotations')).json()).annotations[`mal:99999920${n}`];
+  try {
+    const first = (await (await put(1, { review: 'First.', favoriteCharacter: 'Old Tab', baseUpdatedAt: null })).json()).annotation;
+    // Two tabs worked from the same notes: the second save would wipe what the first one wrote.
+    expect((await put(1, { review: 'Newer.', favoriteCharacter: 'Old Tab', baseUpdatedAt: first.updatedAt })).status()).toBe(200);
+    const late = await put(1, { refinedScore: 50, baseUpdatedAt: first.updatedAt });
+    expect(late.status()).toBe(409);
+    expect((await late.json()).current).toMatchObject({ review: 'Newer.', refinedScore: null });
+    expect(await stored(1)).toMatchObject({ review: 'Newer.', refinedScore: null });
+    // Notes that appeared, or went away, since the page was opened count as changed, too.
+    expect((await put(1, { refinedScore: 50, baseUpdatedAt: null })).status()).toBe(409);
+    expect((await put(3, { refinedScore: 50, baseUpdatedAt: first.updatedAt })).status()).toBe(409);
+    expect(await stored(3)).toBeUndefined();
+    // A character's score reaches the other title, which is then a new version there as well.
+    const other = await (await put(2, { favoriteCharacter: 'Old Tab', favoriteCharacterScore: 90, baseUpdatedAt: null })).json();
+    expect(other.also).toEqual(['mal:999999201']);
+    expect(await stored(1)).toMatchObject({ favoriteCharacterScore: 90, updatedAt: other.annotation.updatedAt });
+  } finally {
+    for (const n of [1, 2, 3]) await request.delete(at(n), { headers });
+  }
+});
+
+test('the panel keeps notes safe: not loaded, changed in another tab, not saved yet', async ({ browser, request }) => {
+  const cookie = await sessionCookie(E2E.adminGithubId);
+  const headers = { Origin: origin, Cookie: cookie };
+  const context = await browser.newContext({ extraHTTPHeaders: { Cookie: cookie }, viewport: { width: 1280, height: 900 } });
+  await context.route(/graphql\.anilist\.co|api\.ani\.zip/, (route) => route.abort());
+  const data = await (await request.get('/data.json')).json();
+  const target = data.items.find((i: { title: string }) => i.title === 'Angel Beats!');
+  const targetUrl = `/api/annotations/${encodeURIComponent(target.key)}`;
+  const stored = async () => (await (await request.get('/api/annotations')).json()).annotations[target.key];
+  const page = await context.newPage();
+  const row = page.locator('.adm-row:visible');
+  const save = row.getByRole('button', { name: 'Save', exact: true });
+  const open = async () => {
+    await page.goto('/admin/');
+    await page.locator('#adm-search').fill('angel beats');
+    await expect(row).toHaveCount(1);
+    await row.locator('.adm-row__head').click();
+  };
+  try {
+    await request.put(targetUrl, { data: { review: 'Worth keeping.' }, headers });
+
+    // The notes cannot be loaded: nothing can be saved over them.
+    await page.route('**/api/annotations', (route) => route.fulfill({ status: 500, json: { error: 'down' } }));
+    await open();
+    await expect(page.locator('#adm-banner')).toContainText('Your notes could not be loaded');
+    await row.locator('[name="refinedScore"]').fill('77');
+    await expect(save).toBeDisabled();
+    await page.unroute('**/api/annotations');
+
+    // Leaving with an unsaved change asks first.
+    const asked = page.waitForEvent('dialog').then(async (d) => {
+      expect(d.type()).toBe('beforeunload');
+      await d.accept();
+    });
+    await Promise.all([asked, page.reload()]);
+
+    // Another tab saves in the meantime.
+    await open();
+    await expect(row.locator('[name="review"]')).toHaveValue('Worth keeping.');
+    await request.put(targetUrl, { data: { review: 'Newer.' }, headers });
+    await row.locator('[name="refinedScore"]').fill('77');
+    await save.click();
+    await expect(row.locator('.adm-status')).toContainText('changed in another tab');
+    expect(await stored()).toMatchObject({ review: 'Newer.', refinedScore: null });
+    await row.getByRole('button', { name: 'Discard changes' }).click();
+    await expect(row.locator('[name="review"]')).toHaveValue('Newer.');
+    await row.locator('[name="refinedScore"]').fill('77');
+    await save.click();
+    await expect(row.locator('.adm-status')).toHaveText('Saved.');
+    expect(await stored()).toMatchObject({ review: 'Newer.', refinedScore: 77 });
+  } finally {
+    await request.delete(targetUrl, { headers });
+    await context.close();
+  }
+});
+
+test('characters and episodes can be scored from one list', async ({ browser, request }) => {
+  const cookie = await sessionCookie(E2E.adminGithubId);
+  const headers = { Origin: origin, Cookie: cookie };
+  const data = await (await request.get('/data.json')).json();
+  const [a, b, c] = data.items.filter((i: { total: number | null }) => (i.total ?? 0) > 3);
+  const urlOf = (i: { key: string }) => `/api/annotations/${encodeURIComponent(i.key)}`;
+  const stored = async (i: { key: string }) => (await (await request.get('/api/annotations')).json()).annotations[i.key];
+  const context = await browser.newContext({ extraHTTPHeaders: { Cookie: cookie }, viewport: { width: 1280, height: 900 } });
+  try {
+    await request.put(urlOf(a), { data: { favoriteCharacter: 'Shared Hero', bestEpisode: 2, bestEpisodeTitle: 'The Turn' }, headers });
+    await request.put(urlOf(b), { data: { favoriteCharacter: 'shared hero', review: 'Kept.' }, headers });
+    await request.put(urlOf(c), { data: { favoriteCharacter: 'Known', favoriteCharacterScore: 80 }, headers });
+    const page = await context.newPage();
+    await page.goto('/admin/');
+    await expect(page.locator('#adm-user')).toHaveText('Signed in as e2e-admin');
+    await page.locator('.adm-tabs [data-panel="picks"]').click();
+    const rows = page.locator('#pk-list .pk-row');
+    await expect(page.locator('#pk-count')).toHaveText('1 of 2 scored');
+    await expect(rows).toHaveCount(1); // the scored one is behind the checkbox
+    await expect(rows).toContainText('+1 more');
+    await rows.locator('input[type="number"]').fill('101');
+    await expect(page.locator('#pk-save')).toBeDisabled();
+    await rows.locator('input[type="number"]').fill('95');
+    await expect(rows.locator('.tier__num')).toHaveText('95');
+    await page.locator('[data-pick-kind="episode"]').click();
+    await expect(rows).toContainText('The Turn');
+    await rows.locator('input[type="range"]').fill('88');
+    await expect(page.locator('#pk-save')).toHaveText('Save 2 scores');
+    await page.screenshot({ path: 'test-results/admin-picks.png' });
+    await page.locator('#pk-save').click();
+    await expect(page.locator('#pk-status')).toHaveText('2 scores saved.');
+    await expect(page.locator('#pk-none')).toContainText('Every best episode has a score');
+    expect(await stored(a)).toMatchObject({ favoriteCharacterScore: 95, bestEpisodeScore: 88, bestEpisodeTitle: 'The Turn' });
+    expect(await stored(b)).toMatchObject({ favoriteCharacterScore: 95, review: 'Kept.' });
+    await page.locator('[data-pick-kind="character"]').click();
+    await page.locator('#pk-open').uncheck();
+    await expect(rows).toHaveCount(2);
+    await page.locator('#pk-search').fill('known');
+    await expect(rows).toHaveCount(1);
+    // On a small phone nothing sticks out to the side, in either list.
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const tab of ['picks', 'notes']) {
+      await page.locator(`.adm-tabs [data-panel="${tab}"]`).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), tab).toBe(320);
+    }
+  } finally {
+    for (const i of [a, b, c]) await request.delete(urlOf(i), { headers });
+    await context.close();
+  }
+});
+
 test('"no score" is stored, keeps my score, and the page shows the title without one', async ({ request, page }) => {
   const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId) };
   const data = await (await request.get('/data.json')).json();

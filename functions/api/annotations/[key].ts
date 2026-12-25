@@ -1,4 +1,4 @@
-import { AnnotationConflictError, deleteAnnotation, saveAnnotation } from '../../../server/annotations';
+import { AnnotationChangedError, AnnotationConflictError, deleteAnnotation, saveAnnotation } from '../../../server/annotations';
 import { json, requireAdmin, type Env } from '../../../server/auth';
 import { isValidKey } from '../../../src/lib/annotations';
 
@@ -28,9 +28,9 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params })
     return json({ error: 'Body is not valid JSON.' }, 400);
   }
   try {
-    const saved = await saveAnnotation(env.DB, key, body);
-    return json({ key, annotation: saved });
+    return json({ key, ...(await saveAnnotation(env.DB, key, body)) });
   } catch (err) {
+    if (err instanceof AnnotationChangedError) return json({ error: err.message, current: err.current }, 409);
     if (err instanceof AnnotationConflictError) return json({ error: err.message }, 409);
     throw err;
   }

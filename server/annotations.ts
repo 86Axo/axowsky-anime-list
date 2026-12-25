@@ -79,14 +79,29 @@ export async function listAnnotations(db: D1Database): Promise<AnnotationMap> {
 /** The notes under this key belong to a different title. */
 export class AnnotationConflictError extends Error {}
 
+/** The notes changed since the panel loaded them. Carries what is stored now. */
+export class AnnotationChangedError extends Error {
+  constructor(readonly current: Annotation | null) {
+    super('These notes were changed somewhere else since this page was opened.');
+  }
+}
+
+export interface SavedAnnotation {
+  annotation: Annotation | null;
+  /** The keys of other titles that got the character's score with this save (and its `updatedAt`). */
+  also: string[];
+}
+
 /**
  * Insert or replace one annotation. An empty annotation deletes the row.
  *
- * Two guards keep my notes from being lost:
+ * Three guards keep my notes from being lost:
  * - A save is refused when the row under this key belongs to a different OglądajAnime
  *   title (its aliases name another `oa:` slug). That can only happen after a sync has
  *   matched a second title to the same MAL id; the admin panel then saves elsewhere.
  * - Aliases are only ever added, never dropped, so a title can always be found again.
+ * - A body with `baseUpdatedAt` (the `updatedAt` of the notes it was edited from, null for none) is
+ *   refused when the stored notes are not that version: an old tab cannot overwrite newer notes.
  *
  * The character picture comes from the admin panel (it looks the character up on AniList
  * in the browser). sanitizeAnnotation only lets through https URLs on the known image hosts.
@@ -94,12 +109,9 @@ export class AnnotationConflictError extends Error {}
  *
  * A character has one score, whichever titles they are picked for: it is written to all of them.
  */
-export async function saveAnnotation(db: D1Database, key: string, input: unknown): Promise<Annotation | null> {
+export async function saveAnnotation(db: D1Database, key: string, input: unknown): Promise<SavedAnnotation> {
   const a = sanitizeAnnotation(input);
-  const previous = await db
-    .prepare('SELECT favorite_character, favorite_character_image, aliases FROM annotations WHERE key = ?')
-    .bind(key)
-    .first<Pick<Row, 'favorite_character' | 'favorite_character_image' | 'aliases'>>();
+  const previous = await db.prepare('SELECT * FROM annotations WHERE key = ?').bind(key).first<Row>();
 
   if (previous) {
     const before = sanitizeAnnotation({ aliases: parseList(previous.aliases) }).aliases;
@@ -112,10 +124,14 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
   } else {
     a.aliases = a.aliases.filter((k) => k !== key);
   }
+  const base = (input as { baseUpdatedAt?: unknown } | null)?.baseUpdatedAt;
+  if (base !== undefined && base !== (previous?.updated_at ?? null)) {
+    throw new AnnotationChangedError(previous ? fromRow(previous) : null);
+  }
 
   if (isEmptyAnnotation(a)) {
     await db.prepare('DELETE FROM annotations WHERE key = ?').bind(key).run();
-    return null;
+    return { annotation: null, also: [] };
   }
   if (a.favoriteCharacter && !a.favoriteCharacterImage) {
     if (previous?.favorite_character === a.favoriteCharacter && previous.favorite_character_image) {
@@ -167,12 +183,14 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
       a.bestEpisodeScore,
     );
   // All or nothing, so the character's score can never differ between titles.
-  await db.batch([save, ...(await scoreElsewhere(db, key, a))]);
-  return { ...a, updatedAt };
+  const also = await scoredElsewhere(db, key, a);
+  const share = db.prepare('UPDATE annotations SET favorite_character_score = ?, updated_at = ? WHERE key = ?');
+  await db.batch([save, ...also.map((k) => share.bind(a.favoriteCharacterScore, updatedAt, k))]);
+  return { annotation: { ...a, updatedAt }, also };
 }
 
-/** Statements that give the other titles with this character the same score; none when they have it. */
-async function scoreElsewhere(db: D1Database, key: string, a: Annotation): Promise<D1PreparedStatement[]> {
+/** The other titles with this character that have another score for it. */
+async function scoredElsewhere(db: D1Database, key: string, a: Annotation): Promise<string[]> {
   if (!a.favoriteCharacter) return [];
   const { results } = await db
     .prepare('SELECT key, favorite_character, favorite_character_score FROM annotations WHERE favorite_character IS NOT NULL AND key <> ?')
@@ -181,7 +199,7 @@ async function scoreElsewhere(db: D1Database, key: string, a: Annotation): Promi
   const who = characterKey(a.favoriteCharacter);
   return results
     .filter((r) => characterKey(r.favorite_character!) === who && (r.favorite_character_score ?? null) !== a.favoriteCharacterScore)
-    .map((r) => db.prepare('UPDATE annotations SET favorite_character_score = ? WHERE key = ?').bind(a.favoriteCharacterScore, r.key));
+    .map((r) => r.key);
 }
 
 export async function deleteAnnotation(db: D1Database, key: string): Promise<void> {

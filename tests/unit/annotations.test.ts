@@ -270,7 +270,8 @@ describe('list state', () => {
     expect(names({ sort: 'score', dir: 'desc' })).toEqual(['Alpha', 'Gamma', 'Beta']);
     expect(names({ sort: 'score', dir: 'asc' })).toEqual(['Gamma', 'Alpha', 'Beta']);
     expect(names({ sort: 'title', dir: 'desc' })).toEqual(['Gamma', 'Beta', 'Alpha']);
-    expect(names({ sort: 'added', dir: 'desc' })).toEqual(['Gamma', 'Alpha', 'Beta']);
+    // Sorting by date added is gone; an old link with it gets the default order.
+    expect(parseState(new URLSearchParams('sort=added'))).toEqual(DEFAULT_STATE);
     expect(names({ sort: 'community', dir: 'desc' })).toEqual(['Alpha', 'Gamma', 'Beta']);
   });
 });

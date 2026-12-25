@@ -9,7 +9,8 @@ import type { AnimeEntry } from '../lib/types';
 
 /**
  * Static file with the list data the browser needs for search, filters and sorting.
- * `items` is my OglądajAnime list; `entries` are titles I added by hand, merged in by the page.
+ * `items` is my OglądajAnime list; `entries` are titles I added by hand, merged in by the page;
+ * `series` says which titles are seasons of one series.
  */
 export const GET: APIRoute = async () =>
   new Response(
@@ -17,6 +18,7 @@ export const GET: APIRoute = async () =>
       items: toListItems(dataset.entries as AnimeEntry[], community as CommunityFile),
       annotations: await loadBakedAnnotations(),
       entries: withCommunity(await loadBakedEntries(), community as CommunityFile),
+      series: (community as CommunityFile).series ?? {},
     }),
     { headers: { 'Content-Type': 'application/json; charset=utf-8' } },
   );

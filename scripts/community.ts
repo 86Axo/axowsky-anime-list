@@ -1,6 +1,7 @@
 /**
- * Community scores for comparing my ratings with everyone else's, and each cover's main color
- * (AniList provides it; the Top 10 podium tints its steps with it).
+ * Community scores for comparing my ratings with everyone else's, each cover's main color
+ * (AniList provides it; the Top 10 podium tints its steps with it), and which titles are seasons
+ * of one series (for "Group seasons" in the list).
  *
  *   npm run community            refresh when the file is older than a week or new titles appeared
  *   npm run community -- --force refresh now
@@ -14,6 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AnimeEntry } from '../src/lib/types';
 import type { CommunityFile } from '../src/lib/community';
+import { joinSeries } from '../src/lib/series';
 import { SITE } from '../src/config/site';
 import { AniListClient } from './lib/anilist';
 
@@ -56,7 +58,7 @@ const age = previous ? (Date.parse(today) - Date.parse(previous.updated)) / 86_4
 const known = new Set(Object.keys(previous?.checked ?? {}).map(Number));
 const missing = ids.filter((id) => !known.has(id));
 
-if (!FORCE && age < REFRESH_DAYS && missing.length === 0) {
+if (!FORCE && age < REFRESH_DAYS && missing.length === 0 && previous?.series) {
   console.log(`Community scores are ${Math.round(age)} days old and cover every title; nothing to do.`);
   process.exit(0);
 }
@@ -65,10 +67,12 @@ try {
   const client = new AniListClient();
   const scores: Record<string, number> = {};
   const colors: Record<string, string> = {};
+  const links: [number, number][] = [];
   for (let i = 0; i < ids.length; i += 50) {
     for (const [id, r] of await client.communityScores(ids.slice(i, i + 50))) {
       if (r.score !== null) scores[String(id)] = r.score;
       if (r.color) colors[String(id)] = r.color;
+      for (const other of r.related) links.push([id, other]);
     }
   }
   const file: CommunityFile = {
@@ -76,6 +80,7 @@ try {
     source: 'anilist',
     scores,
     colors,
+    series: joinSeries(links, ids),
     // Every id asked about, so a title AniList has no score for is not asked again every day.
     checked: Object.fromEntries(ids.map((id) => [String(id), true])),
   };

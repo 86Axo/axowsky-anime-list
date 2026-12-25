@@ -331,6 +331,20 @@ export function renderItem(item: ViewItem): string {
 
 export const renderItems = (items: ViewItem[]): string => items.map(renderItem).join('');
 
+/** Rows of the list with the seasons of a series together: its first title, the others folded under it. */
+export const renderRows = (rows: ViewItem[][]): string =>
+  rows.map(([lead, ...rest]) => renderItem(lead!) + (rest.length > 0 ? renderSeason(lead!, rest) : '')).join('');
+
+function renderSeason(lead: ViewItem, rest: ViewItem[]): string {
+  const scores = [lead, ...rest].flatMap((i) => (i.final === null ? [] : [i.final]));
+  const mean = scores.length > 1 ? `average score ${Math.round(scores.reduce((sum, n) => sum + n, 0) / scores.length)}` : '';
+  return (
+    `<li class="series"><details class="series__box"><summary><span class="series__more">+${rest.length}</span>` +
+    `<span>more from this series${mean ? `<span class="series__mean"> · ${mean}</span>` : ''}</span></summary>` +
+    `<ul class="list series__list" data-view="list" aria-label="${esc(`More from the series of ${lead.title}`)}">${renderItems(rest)}</ul></details></li>`
+  );
+}
+
 // ── Charts ───────────────────────────────────────────────────────────────────
 
 export interface BarRow {
@@ -702,8 +716,6 @@ export function renderTierList(items: ViewItem[]): string {
 
 // ── Details panel ────────────────────────────────────────────────────────────
 
-const DATE_FMT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-
 /** Everything about one title, for the panel that opens from any row, card or cover. */
 export function renderDetails(item: ViewItem): string {
   const c = communityOf(item);
@@ -715,7 +727,6 @@ export function renderDetails(item: ViewItem): string {
     fact('Status', `<span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span>${esc(item.status)}`),
     fact('Progress', progressBar(item)),
     length ? fact('Length', esc(length)) : '',
-    item.added ? fact('Added', esc(DATE_FMT.format(new Date(item.added)))) : '',
     item.genres.length ? fact('Genres', esc(item.genres.join(', '))) : '',
   ].join('');
   const community = c

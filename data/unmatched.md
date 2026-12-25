@@ -5,15 +5,15 @@ and the right MyAnimeList id to `data/overrides.json`, then run the sync again.
 
 | Result | Count |
 | --- | ---: |
-| Exact title match | 276 |
-| High confidence | 58 |
+| Exact title match | 300 |
+| High confidence | 59 |
 | Low confidence | 5 |
-| Manual override | 29 |
+| Manual override | 30 |
 | Unmatched | 0 |
 | Waiting for a source | 0 |
-| **Total** | **368** |
+| **Total** | **394** |
 
-364 titles currently use backup data from AniList, because Jikan was unreachable. They are matched by the same rules,
+390 titles currently use backup data from AniList, because Jikan was unreachable. They are matched by the same rules,
 keep their MAL ids and links, and are replaced by MyAnimeList data on the first run where Jikan answers.
 Low-confidence and unmatched titles from AniList are searched again on Jikan at that point.
 

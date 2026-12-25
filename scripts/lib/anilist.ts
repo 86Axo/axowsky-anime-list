@@ -112,6 +112,25 @@ export function aniListToMalInfo(m: AniListMedia): MalInfo {
   };
 }
 
+/**
+ * Links between parts of one series. Left out: CHARACTER and OTHER, which also stand for a guest
+ * appearance or a crossover (Angel Beats! and Charlotte).
+ */
+const SAME_SERIES = new Set(['PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY', 'SPIN_OFF', 'SUMMARY', 'ALTERNATIVE', 'COMPILATION', 'CONTAINS']);
+
+interface CommunityMedia {
+  idMal: number | null;
+  averageScore: number | null;
+  meanScore: number | null;
+  coverImage: { color: string | null } | null;
+  relations: { edges: { relationType: string; node: { idMal: number | null; type: string } | null }[] } | null;
+}
+export interface CommunityInfo {
+  score: number | null;
+  color: string | null;
+  related: number[];
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class AniListClient {
@@ -179,20 +198,30 @@ export class AniListClient {
 
   /**
    * AniList's community score (0–100) for up to 50 MAL ids (the weighted average where there is
-   * one, else the plain mean), and the main color of each cover as AniList gives it (#rrggbb).
+   * one, else the plain mean), the main color of each cover as AniList gives it (#rrggbb), and the
+   * MAL ids of the other parts of the same series.
    */
-  async communityScores(ids: number[]): Promise<Map<number, { score: number | null; color: string | null }>> {
-    const out = new Map<number, { score: number | null; color: string | null }>();
+  async communityScores(ids: number[]): Promise<Map<number, CommunityInfo>> {
+    const out = new Map<number, CommunityInfo>();
     if (ids.length === 0) return out;
-    const data = await this.post<{ Page: { media: { idMal: number | null; averageScore: number | null; meanScore: number | null; coverImage: { color: string | null } | null }[] } | null }>(
-      `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { idMal averageScore meanScore coverImage { color } } } }`,
+    const data = await this.post<{ Page: { media: CommunityMedia[] } | null }>(
+      `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) {
+        idMal averageScore meanScore coverImage { color }
+        relations { edges { relationType(version: 2) node { idMal type } } }
+      } } }`,
       { ids },
     );
     for (const m of data.Page?.media ?? []) {
       const score = m.averageScore ?? m.meanScore;
       if (m.idMal === null) continue;
       const color = m.coverImage?.color ?? null;
-      out.set(m.idMal, { score: typeof score === 'number' && score > 0 ? score : null, color: color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null });
+      out.set(m.idMal, {
+        score: typeof score === 'number' && score > 0 ? score : null,
+        color: color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null,
+        related: (m.relations?.edges ?? []).flatMap((e) =>
+          e.node?.type === 'ANIME' && e.node.idMal !== null && SAME_SERIES.has(e.relationType) ? [e.node.idMal] : [],
+        ),
+      });
     }
     return out;
   }

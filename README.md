@@ -13,7 +13,7 @@ data/import/*.csv ─┐
                    ├─► scripts/sync.ts ─► data/anime.json ─► astro build ─► Cloudflare Pages
 OA public list ────┘        │
                             └─► Jikan (MAL), AniList as backup ⇄ data/mal-cache.json
-scripts/community.ts ─► AniList ─► data/community.json      community scores, cover colors
+scripts/community.ts ─► AniList ─► data/community.json      community scores, cover colors, series
 
 Browser ─► /api/annotations (Pages Function) ─► D1      refined scores, reviews, tags
 /admin  ─► GitHub sign-in ─► PUT /api/annotations/:key  (owner only)
@@ -22,7 +22,7 @@ Browser ─► /api/annotations (Pages Function) ─► D1      refined scores, 
 - **List data** (title, status, score, progress, type, date added) comes only from OglądajAnime: the CSV export, plus one polite request per run for the public list page, which also carries the slug and the date added that the CSV lacks. OA anime pages are never fetched.
 - **Everything else** (covers, genres, studios, episode length, MAL score, links) comes from MyAnimeList through the keyless [Jikan API](https://jikan.moe), cached in `data/mal-cache.json`.
 - **Backup source.** When Jikan is unreachable, the sync asks [AniList](https://anilist.co) instead (also free and keyless). AniList entries carry their MAL id, so titles are still keyed by and linked to MAL. See "When Jikan is down" below.
-- **Community scores** (what everyone else rates a title, to set my score against) are the MAL score when Jikan has it. While Jikan is down, AniList's community score stands in: it is on the same 1–100 scale and every AniList entry carries its MAL id. `npm run community` keeps them in `data/community.json` for my OglądajAnime list and the titles I added by hand (read from the public `/api/entries`, else from the daily backup; eight small requests for the whole list, refreshed weekly by the daily workflow); the page always names which community a number comes from. The same file holds each cover's main color as AniList gives it.
+- **Community scores** (what everyone else rates a title, to set my score against) are the MAL score when Jikan has it. While Jikan is down, AniList's community score stands in: it is on the same 1–100 scale and every AniList entry carries its MAL id. `npm run community` keeps them in `data/community.json` for my OglądajAnime list and the titles I added by hand (read from the public `/api/entries`, else from the daily backup; eight small requests for the whole list, refreshed weekly by the daily workflow); the page always names which community a number comes from. The same file holds each cover's main color as AniList gives it, and which titles are seasons of one series (`series`, from AniList's relations; see `src/lib/series.ts`).
 - **Annotations** (refined score, review, tags, favorite character, best episode) live in a Cloudflare D1 database. The page is built with the annotations that exist at build time and re-checks the API on load, so an edit shows up without a rebuild.
 
 ## Stack
@@ -52,10 +52,10 @@ You can also run it by hand: GitHub → Actions → *Sync anime list* → *Run w
 npm run sync               # full run
 npm run sync -- --no-oa    # do not contact OglądajAnime, use the CSV
 npm run sync -- --offline  # no network at all
-npm run community          # community scores and cover colors (weekly; add -- --force to refresh now)
+npm run community          # community scores, cover colors and series (weekly; add -- --force to refresh now)
 ```
 
-Notes and hand-added titles are built into the page and the newest ones are loaded from the database after it paints (a row they change fades into its new values). So that this swap is rarely seen, the workflow "Keep the page current" compares the live page with the database every 15 minutes (`scripts/baked-check.ts`, three GETs to the site) and deploys only when they differ, so a change in the admin panel is built in within about 15–30 minutes.
+Notes and hand-added titles are built into the page and the newest ones are loaded from the database after it paints (a row they change fades into its new values). So that this swap is rarely seen, the workflow "Keep the page current" compares the live page with the database every 15 minutes (`scripts/baked-check.ts`, three GETs to the site) and deploys only when they differ, so a change in the admin panel is built in by itself. GitHub often starts such frequent runs late: a few hours is normal. Visitors see the change right away all the same, because the page loads it from the database.
 
 The daily workflow runs `npm run community` right after the sync. If AniList cannot be reached it keeps the previous file and the run still succeeds.
 
@@ -90,7 +90,7 @@ Jikan is a volunteer-run service and has outages. The sync then falls back to An
 
 ## Editing annotations
 
-Open `/admin` and sign in with GitHub. The panel has two tabs.
+Open `/admin` and sign in with GitHub. The panel has four tabs.
 
 **Notes and scores.** Search or filter the list, click a title and edit:
 
@@ -108,6 +108,8 @@ Open `/admin` and sign in with GitHub. The panel has two tabs.
 
 Save is enabled only when something changed (Ctrl+Enter also saves). "Remove all notes" asks for a second click.
 
+**Score picks.** Every favorite character and every best episode in one list, each with a score box and a slider, so they can be scored without opening the titles one by one. It starts with the ones that have no score yet; untick "Without a score only" to change the others. "Save N scores" saves them together. A character is listed once and has one score, however many titles they are picked for.
+
 **Top 10 order.** The Top 10 is sorted by final score. Where several titles share a score, this tab lets you put them in order with the arrow buttons and save. A title can never be moved above a higher score; change its score for that. "Back to automatic order" removes the manual positions, and ties fall back to date added.
 
 **Add anime.** For a title that is not on your OglądajAnime list. Type at least three letters of its name; the panel searches AniList from your browser and lists the matches (titles already on your list, or already added, are marked and cannot be added twice). Pick one, set the status, episodes watched, an optional score from 1 to 100 and the date, then "Add to my list". It appears on the public page like any other title, with its cover, genres, MAL link and AniList's community score (stored when you add it, then refreshed weekly with the rest). Under "Added by hand" you can change the status and progress of these titles later, or remove one (two clicks; your notes on it are kept). If a title you added by hand later appears on your OglądajAnime list, that entry takes over, the hand-added copy is no longer shown, and the panel says so.
@@ -120,6 +122,7 @@ Annotations are keyed by MAL id (`mal:123`) and also remember the title’s OA s
 
 What you set in the admin panel (your own scores, reviews, tags, favorite characters and best episodes with their scores, honorable mentions, Top 10 order, hand-added titles) lives only in the D1 database. Nothing in the sync, the build or a deployment writes to it.
 
+- **The panel never saves blindly.** If the notes cannot be loaded, the panel says so and saving is off, because saving empty fields would wipe them. If a title's notes changed in another tab or on another device since the panel loaded them, the server refuses the save (HTTP 409) and the panel tells you: "Discard changes" shows the newer version, "Save" replaces it with yours. Leaving the panel with unsaved changes asks first.
 - **A list update never overwrites them.** The sync only refreshes the OglądajAnime data in `data/anime.json`. Your own score always wins over the OglądajAnime score; a title without your own score shows its OglądajAnime score × 10, so changing a score on OglądajAnime updates only those titles.
 - **A change of MAL match does not lose them.** Notes are stored under the title’s MAL id and remember its OglądajAnime slug as well. If a later sync matches the title to a different MAL entry (for example when Jikan is back and finds a better match), the notes are found again through the slug. If two list rows ever end up with the same MAL id, the server refuses to overwrite one title’s notes with the other’s (HTTP 409) and the panel stores the second title’s notes under its own slug.
 - **There is a daily copy in the repository.** The sync saves all notes and hand-added titles to `data/backup/annotations.json` and `data/backup/entries.json`, so every change is in the Git history. It never replaces a good copy with an empty or much smaller one. Run it by hand with `npm run backup`.
@@ -176,14 +179,17 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 
 ## What else the page shows
 
-- **Best by genre.** My top three in each of the eight genres I watch most. A click on a card (anywhere but on a title) shows the full list filtered to that genre; the count on the card is the number of titles that list will show. A click on a title opens its details.
+- **Best by genre.** Three of my best in each of the eight genres I watch most, each title once: the genres take turns picking their best title that is still free. A click on a card (anywhere but on a title) shows the full list filtered to that genre; the count on the card is the number of titles that list will show. A click on a title opens its details.
 - **Hot takes.** The five titles I rate furthest above the community, and the five furthest below, with the gap in points. Plan to Watch entries are left out, and so is anything less than five points apart.
 - **Favorite characters.** A ranking by the score I give each character in the admin panel (same scale and tiers as the titles): the top three on large cards, the next ones as numbered rows. The characters without a score follow as round portraits, from my best-rated titles down. "Show all" opens the rest. A character picked for several titles appears once; "+1" next to the title opens a small list of all of them, each with its own details.
 - **Best episodes.** The same ranking for the best episode of each title, with the ones not scored yet below it. Only the first entries of both sections are in the page; the rest is rendered when asked for.
 - **Community column.** The list has a "Community" column with the community score and my gap to it (+17 green, −12 red), for every title that shows a score. It can be sorted by. Narrow screens leave the column out; the details panel still has it.
 - **Tier list view.** The third view button (next to list and grid) lays every title that passes the filters out as covers in one row per tier, S+ at the top. Filters, search and sorting still apply; `?view=tiers` links straight to it.
-- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, date added, genres, favorite character, best episode, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
-- **A link to one title.** While the panel is open the address says which title it is (`?anime=mal:41457`), so it can be copied, or "Copy link" in the panel used. Opening such a link opens the panel. The open panel is its own step in the browser history, so Back (the gesture on a phone) closes it instead of leaving the page.
+- **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, genres, favorite character, best episode, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
+- **A link to one title.** While the panel is open the address says which title it is (`?anime=mal:41457`), so it can be copied, or "Copy link" in the panel used. Opening such a link opens the panel. The open panel is its own step in the browser history, so Back (the gesture on a phone) closes it instead of leaving the page, and Forward opens it again.
+- **Link previews.** "Copy link" gives a shorter address, `/a/41457/`. Pasted on Discord and the like it shows the cover, my score, the status, the favorite character and the best episode; opened, it goes to the title's panel. Each title has such a page, made at build time (`src/pages/a/[id].astro`), so the preview is as fresh as the last build. The address in the address bar (`?anime=…`) works as well, but shows the general preview of the site.
+- **Group seasons.** The button above the list (list view) folds the seasons, films and specials of a series into one row: the first title in the current order, then "+9 more from this series" with the average score. Search, filters and sorting apply as usual; `?group=1` links straight to it.
+- **When the list data does not load**, the page tries twice more, then says so at the bottom with a "Try again" button.
 - **Straight to the list.** "Browse all N titles" under the name jumps to the list. On phones the section links scroll sideways, fade out at the edge while there is more, and start with "List".
 - **How I rate.** The "Scores by tier" chart names the scores each tier covers (S+ 95–100 … Z− 1–9); "the scale" next to the mean score links to it.
 - **Search** ignores dashes and other punctuation: "Eighty-Six", "eighty six" and "86: Eighty Six" find each other. When nothing on the list matches exactly, it shows close matches instead and says so ("No exact match for “atack on titan”: 4 close matches"): a word of 4–7 letters may have one typo, a longer one two, and a swap of two letters counts as one (`searchList` in `src/lib/query.ts`).
@@ -196,7 +202,7 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 - **Status tabs** count the titles each would show with the search and the other filters as they are. On phones they fade out at the right edge while more are hidden there, and in the list each row's status shrinks to its colored dot beside the episodes.
 - **Grids fill their rows:** genre cards go four, two or one to a row, and place 10 of the Top 10 sits in the middle under place 1. A jump from the menu lands on the section's title, just under the header.
 - **Header numbers** count up for the eye only: screen readers are given the final values at once.
-- **Footer date.** "Updated" is the newest of the OglądajAnime list, my notes and my hand-added titles; when the list is older, its own date is named next to it. An unknown episode count shows as "TBA". The top-genre number counts Plan to Watch too, so the header names how many of them are planned ("219 titles (4 planned)"); the genre chart counts only started titles.
+- **Footer date.** "Updated" is the newest of the OglądajAnime list, my notes and my hand-added titles; when the list is older, its own date (`listDate` in `data/sync-meta.json`: the day it was last read, or the date in the CSV's name) is named next to it. An unknown episode count shows as "TBA". The top-genre number counts Plan to Watch too, so the header names how many of them are planned ("219 titles (4 planned)"); the genre chart counts only started titles.
 - **Small screens.** Up to 800 px wide the section links are a row of pills under the name that scrolls sideways. On touch screens the small buttons of the bar take taps a little outside what is drawn.
 - **Footer.** It names the sources really in use (AniList alone while Jikan is down) and where the cover images load from.
 - **Motion.** Cards lift slightly under the pointer, the panel fades in, and the Top 10, genre cards, hot takes, characters and charts settle into place as they scroll in (movement only, never fading, so nothing is ever hidden). When the page opens, the header numbers count up from zero. The podium rises the first time it comes into view: the steps grow from the floor and carry their covers up, third place first and first place last. The highlight behind the status tabs slides to the tab that was clicked. After a change of sort, the rows on screen glide to their new places. Switching to the tier list brings its rows in one after another. Opening a title's details flies its cover from the row into the panel, and back on closing. The gold bookmark of an honorable mention swings under the pointer. All of it is off when the system asks for reduced motion; the pieces that run once live in `src/scripts/motion.ts`.

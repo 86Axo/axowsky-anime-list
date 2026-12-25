@@ -109,7 +109,8 @@ describe('best by genre', () => {
     );
     const groups = bestByGenre(view);
     expect(groups.map((g) => g.genre)).toEqual(['Action', 'Drama']);
-    expect(groups[0]!.items.map((i) => i.title)).toEqual(['A1', 'A3', 'A2']);
+    expect(groups[0]!.items.map((i) => i.title)).toEqual(['A1', 'A3', 'A4']);
+    // A2 is in both genres. It shows once: Drama had its turn first, while Action still had a better one.
     expect(groups[1]!.items.map((i) => i.title)).toEqual(['D1', 'A2']);
     // The count is what the linked list will show: Plan to Watch titles included.
     expect(groups.map((g) => g.count)).toEqual([5, 2]);

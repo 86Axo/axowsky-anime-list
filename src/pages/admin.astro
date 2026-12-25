@@ -33,6 +33,7 @@ import { STATUSES } from '../lib/types';
 
     <div class="tabs adm-tabs" role="group" aria-label="Admin sections">
       <button class="tab" type="button" data-panel="notes" aria-pressed="true">Notes and scores</button>
+      <button class="tab" type="button" data-panel="picks" aria-pressed="false">Score picks</button>
       <button class="tab" type="button" data-panel="top" aria-pressed="false">Top 10 order</button>
       <button class="tab" type="button" data-panel="add" aria-pressed="false">Add anime</button>
     </div>
@@ -67,6 +68,33 @@ import { STATUSES } from '../lib/types';
       </div>
       <ul class="adm-list" id="adm-list"></ul>
       <p class="adm-none" id="adm-none" hidden>No title matches these filters.</p>
+    </section>
+
+    <!-- Scores of favorite characters and best episodes -->
+    <section id="panel-picks" aria-label="Score picks" hidden>
+      <p class="adm-help">
+        All your favorite characters and best episodes in one list: type a score or move the slider, then save them together.
+        A character has one score, whichever titles you picked them for.
+      </p>
+      <div class="filters adm-filters">
+        <div class="tabs pk-kinds" role="group" aria-label="What to score">
+          <button class="tab" type="button" data-pick-kind="character" aria-pressed="true">Characters <span class="tab__count"></span></button>
+          <button class="tab" type="button" data-pick-kind="episode" aria-pressed="false">Episodes <span class="tab__count"></span></button>
+        </div>
+        <div class="field field--search">
+          <label class="vh" for="pk-search">Search names and titles</label>
+          <input class="input" id="pk-search" type="search" placeholder="Search names and titles" autocomplete="off" spellcheck="false" />
+        </div>
+        <label class="adm-check"><input type="checkbox" id="pk-open" checked /> Without a score only</label>
+        <span class="adm-count" id="pk-count" role="status"></span>
+      </div>
+      <ul class="adm-list" id="pk-list"></ul>
+      <p class="adm-none" id="pk-none" hidden></p>
+      <div class="adm-actions adm-actions--sticky">
+        <button class="btn btn--primary" type="button" id="pk-save" disabled>Save scores</button>
+        <button class="btn" type="button" id="pk-discard" disabled>Discard changes</button>
+        <span class="adm-status" id="pk-status" role="status"></span>
+      </div>
     </section>
 
     <!-- Top 10 order -->
@@ -131,6 +159,21 @@ import { STATUSES } from '../lib/types';
       <p class="adm-none" id="add-none">Nothing added by hand yet.</p>
     </section>
   </main>
+
+  <template id="pk-row">
+    <li class="pk-row">
+      <span class="pk-row__face" aria-hidden="true"></span>
+      <span class="pk-row__text">
+        <span class="pk-row__name"></span>
+        <span class="pk-row__titles"></span>
+      </span>
+      <span class="adm-score" data-rate>
+        <input class="input adm-score__num" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="–" />
+        <input class="adm-score__range" type="range" min="1" max="100" step="1" />
+        <span class="adm-score__preview"></span>
+      </span>
+    </li>
+  </template>
 
   <template id="adm-editor">
     <form class="adm-form" novalidate>
@@ -262,6 +305,7 @@ import { STATUSES } from '../lib/types';
     background: var(--surface-2);
   }
   .adm-tabs {
+    flex-wrap: wrap;
     margin-block-end: 1.5rem;
     padding-block-end: 1rem;
     border-block-end: 1px solid var(--border);
@@ -531,6 +575,55 @@ import { STATUSES } from '../lib/types';
     color: var(--st-dropped);
   }
 
+  /* Score picks */
+  .pk-kinds {
+    overflow: visible;
+  }
+  .pk-row {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 0.875rem;
+    align-items: center;
+    padding-block: 0.5rem;
+    border-block-end: 1px solid var(--border);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 3.75rem;
+  }
+  .pk-row[data-unsaved] {
+    background: color-mix(in oklch, var(--surface-2) 55%, transparent);
+  }
+  .pk-row__face {
+    display: grid;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+  .pk-row__face .fav__avatar {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+  .pk-row__ep {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pk-row__name,
+  .pk-row__titles {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .pk-row__name {
+    font-weight: 500;
+  }
+  .pk-row__titles {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
   /* Top 10 order */
   .top-group {
     margin-block-end: 2rem;
@@ -721,6 +814,43 @@ import { STATUSES } from '../lib/types';
     .adm-form {
       grid-template-columns: minmax(0, 1fr);
       padding-inline-start: 0;
+    }
+    /* The score next to the name, the box and the slider under them. */
+    .pk-row {
+      grid-template-columns: 2.5rem 2rem minmax(0, 1fr) auto;
+      gap: 0.5rem 0.75rem;
+      contain-intrinsic-size: auto 6.75rem;
+    }
+    .pk-row .adm-score {
+      display: contents;
+    }
+    .pk-row__text {
+      grid-column: 2 / 4;
+    }
+    .pk-row .adm-score__preview {
+      grid-area: 1 / 4;
+      min-inline-size: 0;
+    }
+    .pk-row .tier__label {
+      display: none;
+    }
+    .pk-row .adm-score__num {
+      grid-column: 1 / 3;
+    }
+    .pk-row .adm-score__range {
+      grid-column: 3 / 5;
+    }
+    /* Wrapping rows instead of the public list's three-column grid: the ticks need their own width. */
+    .adm .adm-filters {
+      display: flex;
+      gap: 0.5rem 1rem;
+    }
+    .adm-filters .field {
+      flex: 1 1 7rem;
+    }
+    .adm-filters .field--search,
+    .adm-filters .pk-kinds {
+      flex-basis: 100%;
     }
     .adm-row__marks {
       display: none;

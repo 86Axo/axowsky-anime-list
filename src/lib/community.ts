@@ -6,6 +6,8 @@
  * (already 0–100) stands in for it; `data/community.json` holds those, refreshed weekly by
  * `npm run community`.
  */
+import type { SeriesMap } from './series';
+
 export type CommunitySource = 'mal' | 'anilist';
 
 export interface Community {
@@ -22,6 +24,8 @@ export interface CommunityFile {
   scores: Record<string, number>;
   /** MAL id → the cover's main color as AniList gives it (#rrggbb). */
   colors?: Record<string, string>;
+  /** MAL id → its series, for titles with other seasons on my list (see series.ts). */
+  series?: SeriesMap;
   /** Every MAL id asked about, including those AniList has no score for. */
   checked: Record<string, true>;
 }

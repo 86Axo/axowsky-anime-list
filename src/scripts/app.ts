@@ -41,8 +41,8 @@ import {
   renderGenreChart,
   renderHotTakes,
   renderHeroCovers,
-  renderItems,
   renderOptions,
+  renderRows,
   renderStats,
   renderTierChart,
   renderTierList,
@@ -50,6 +50,8 @@ import {
   renderTypeChart,
   renderWatching,
 } from '../lib/render';
+import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
+import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { countUp, ENDLESS_EFFECTS, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import { initThemeToggle, initTitlesToggle } from './theme';
@@ -84,6 +86,40 @@ let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
 revealOnce($('top-list'));
 
+interface ListData {
+  items: ListItem[];
+  annotations: AnnotationMap;
+  entries?: unknown;
+  series?: SeriesMap;
+}
+/** The list data. A hiccup is tried again quietly; after that a note at the bottom says so and offers another try. */
+async function loadData(): Promise<ListData> {
+  const note = $('load-note');
+  for (;;) {
+    for (const wait of [0, 700, 2000]) {
+      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+      try {
+        const res = await fetch('/data.json');
+        if (res.ok) {
+          const loaded = (await res.json()) as ListData;
+          note.hidden = true;
+          return loaded;
+        }
+      } catch {
+        /* no connection right now */
+      }
+    }
+    note.hidden = false;
+    const button = $<HTMLButtonElement>('load-retry');
+    button.disabled = false;
+    await new Promise<void>((ok) => {
+      button.addEventListener('click', () => ok(), { once: true });
+      window.addEventListener('online', () => ok(), { once: true });
+    });
+    button.disabled = true;
+  }
+}
+
 // My newest notes and hand-added titles are asked for right away, alongside the list data,
 // instead of after the page is set up (see refresh()).
 const freshRequests = Promise.all([
@@ -92,7 +128,7 @@ const freshRequests = Promise.all([
 ]).catch(() => null);
 
 // The list data is a separate static file, so the HTML stays small and paints early.
-const data = (await (await fetch('/data.json')).json()) as { items: ListItem[]; annotations: AnnotationMap; entries?: unknown };
+const data = await loadData();
 let annotations = data.annotations;
 // Titles I added by hand in the admin panel join my OglądajAnime list here.
 let entries: ManualEntry[] = sanitizeEntries(data.entries);
@@ -101,7 +137,12 @@ const bakedEntries = entries;
 let items: ViewItem[] = annotate(mergeEntries(data.items, entries), annotations);
 
 const state: ListState = parseState(new URLSearchParams(location.search));
+/** Which titles are seasons of one series, by key. */
+let series = seriesOf(items, data.series ?? {});
 let results: ViewItem[] = [];
+/** The results as rows of the list: one title each, or a whole series with "Group seasons" on. */
+let rows: ViewItem[][] = [];
+/** Rows (not titles) in the page now. */
 let shown = 0;
 
 const list = $<HTMLUListElement>('anime-list');
@@ -119,6 +160,7 @@ const selTier = $<HTMLSelectElement>('filter-tier');
 const selSort = $<HTMLSelectElement>('sort');
 const sortDir = $<HTMLButtonElement>('sort-dir');
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('#status-tabs .tab')];
+const groupBtn = $<HTMLButtonElement>('group-series');
 const viewBtns = [...document.querySelectorAll<HTMLButtonElement>('.view-toggle [data-view]')];
 
 let glider: { place: () => void } | null = null;
@@ -148,6 +190,8 @@ function syncControls(): void {
   }
   sortDir.dataset.dir = state.dir;
   sortDir.setAttribute('aria-label', `Sort direction: ${state.dir === 'asc' ? 'ascending' : 'descending'}`);
+  groupBtn.hidden = state.view !== 'list' || series.size === 0;
+  groupBtn.setAttribute('aria-pressed', String(state.group));
   list.dataset.view = state.view;
   listWrap.dataset.view = state.view;
   glider?.place();
@@ -172,29 +216,30 @@ let closeMatches = false;
 
 function renderList(): void {
   ({ items: results, close: closeMatches } = searchList(items, state));
+  rows = state.group && state.view === 'list' ? groupBySeries(results, series) : results.map((i) => [i]);
   updateStatusCounts();
   const tiers = state.view === 'tiers';
   list.hidden = tiers;
   tierList.hidden = !tiers;
   if (tiers) {
     // The tier list shows every match at once: small covers, loaded lazily.
-    shown = results.length;
+    shown = rows.length;
     list.innerHTML = '';
     tierList.innerHTML = renderTierList(results);
     // Each row knows its place, so the rows can come in one after another.
     tierList.querySelectorAll<HTMLElement>('.tl__row').forEach((row, i) => row.style.setProperty('--i', String(i)));
   } else {
-    shown = Math.min(PAGE_SIZE, results.length);
+    shown = Math.min(PAGE_SIZE, rows.length);
     tierList.innerHTML = '';
-    list.innerHTML = renderItems(results.slice(0, shown));
+    list.innerHTML = renderRows(rows.slice(0, shown));
   }
   updateMeta();
 }
 
 function showMore(): void {
-  if (state.view === 'tiers' || shown >= results.length) return;
-  const next = results.slice(shown, shown + PAGE_SIZE);
-  list.insertAdjacentHTML('beforeend', renderItems(next));
+  if (state.view === 'tiers' || shown >= rows.length) return;
+  const next = rows.slice(shown, shown + PAGE_SIZE);
+  list.insertAdjacentHTML('beforeend', renderRows(next));
   shown += next.length;
   updateMeta();
 }
@@ -208,7 +253,7 @@ function updateMeta(): void {
       : `Showing all ${items.length} titles`;
   clearBtn.hidden = !filtered;
   empty.hidden = results.length > 0;
-  more.hidden = shown >= results.length;
+  more.hidden = shown >= rows.length;
   showAllBtn.textContent = `Show all ${results.length}`;
 }
 
@@ -246,6 +291,10 @@ for (const b of viewBtns) {
     commit({ animate: true });
   });
 }
+groupBtn.addEventListener('click', () => {
+  state.group = !state.group;
+  commit({ animate: true });
+});
 search.addEventListener('input', () => {
   state.q = search.value;
   commit();
@@ -281,9 +330,9 @@ $('empty-clear').addEventListener('click', clearFilters);
 $('show-more').addEventListener('click', showMore);
 // Every remaining row at once (the list otherwise grows by a page as it is scrolled).
 showAllBtn.addEventListener('click', () => {
-  if (state.view === 'tiers' || shown >= results.length) return;
-  list.insertAdjacentHTML('beforeend', renderItems(results.slice(shown)));
-  shown = results.length;
+  if (state.view === 'tiers' || shown >= rows.length) return;
+  list.insertAdjacentHTML('beforeend', renderRows(rows.slice(shown)));
+  shown = rows.length;
   updateMeta();
 });
 
@@ -369,7 +418,7 @@ document.addEventListener('click', (e) => {
   const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-status-link]');
   if (!link) return;
   e.preventDefault();
-  Object.assign(state, { ...DEFAULT_STATE, view: state.view, status: link.dataset.statusLink ?? 'all' });
+  Object.assign(state, { ...DEFAULT_STATE, view: state.view, group: state.group, status: link.dataset.statusLink ?? 'all' });
   commit();
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 });
@@ -379,7 +428,7 @@ document.addEventListener('click', (e) => {
   const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-genre-link]');
   if (!link) return;
   e.preventDefault();
-  Object.assign(state, { ...DEFAULT_STATE, view: state.view, genre: link.dataset.genreLink ?? '' });
+  Object.assign(state, { ...DEFAULT_STATE, view: state.view, group: state.group, genre: link.dataset.genreLink ?? '' });
   commit();
   holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
@@ -462,7 +511,15 @@ const panelInHistory = (): boolean => Boolean((history.state as { details?: stri
  */
 let scrollBeforePanel: number | null = null;
 window.addEventListener('popstate', () => {
-  if (panelInHistory()) return;
+  if (panelInHistory()) {
+    // Forward, back onto the panel's step: open it again, with the filters as they are now.
+    const item = findItem((history.state as { details: string }).details);
+    if (!item || dialog.open) return;
+    history.replaceState(history.state, '', location.pathname + stateToQuery(state) + location.hash);
+    scrollBeforePanel = window.scrollY;
+    showDetails(item, null);
+    return;
+  }
   if (scrollBeforePanel !== null) {
     const top = scrollBeforePanel;
     scrollBeforePanel = null;
@@ -667,11 +724,16 @@ document.addEventListener('keydown', (e) => {
 dialogBody.addEventListener('click', (e) => {
   if (!(e.target as Element).closest('[data-copy-link]')) return;
   const done = dialogBody.querySelector('.copy-link__done');
-  navigator.clipboard?.writeText(location.href).then(
+  // The address with a preview (cover and score); a title newer than the last build has no such page yet.
+  const key = (history.state as { details?: string } | null)?.details ?? '';
+  const path = shareable.has(key) ? sharePath(key) : null;
+  navigator.clipboard?.writeText(path ? new URL(path, location.origin).href : location.href).then(
     () => done && (done.textContent = 'Link copied'),
     () => done && (done.textContent = 'Copy the address from the address bar'),
   );
 });
+/** The titles that were there at the last build, each with a page of its own for link previews. */
+const shareable = new Set(mergeEntries(data.items, bakedEntries).map((i) => i.key));
 let closing = false;
 function closeDetails(): void {
   if (closing) return;
@@ -849,6 +911,7 @@ async function refresh(): Promise<void> {
     }
     if (!changed) return;
     items = annotate(mergeEntries(data.items, entries), annotations);
+    series = seriesOf(items, data.series ?? {});
     const rowsOf = () => [...document.querySelectorAll<HTMLElement>('#anime-list .item[data-key]')];
     const before = new Map(rowsOf().map((el) => [el.dataset.key, el.outerHTML]));
     renderAll();
@@ -909,11 +972,12 @@ document.querySelectorAll<HTMLImageElement>(`img.cover, ${PORTRAITS}, ${HERO_COV
 glider = tabGlider($('status-tabs'));
 syncControls();
 const untouched =
-  isDefaultFilter(state) && state.sort === DEFAULT_STATE.sort && state.dir === DEFAULT_STATE.dir && state.view !== 'tiers';
+  isDefaultFilter(state) && state.sort === DEFAULT_STATE.sort && state.dir === DEFAULT_STATE.dir && state.view !== 'tiers' && !state.group;
 if (untouched) {
   // The server already rendered this exact view; adopt it without touching the DOM.
   results = applyState(items, state);
-  shown = Math.min(PAGE_SIZE, results.length);
+  rows = results.map((i) => [i]);
+  shown = Math.min(PAGE_SIZE, rows.length);
   updateMeta();
 } else renderList();
 

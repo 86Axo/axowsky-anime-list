@@ -68,6 +68,7 @@ const imageOrigins = [...new Set(items.flatMap((i) => (i.image ? [new URL(i.imag
 // the sort option and the hot takes are left out.
 const hasCommunity = items.some((i) => communityOf(i) !== null);
 const communitySource = items.some((i) => communityOf(i)?.source === 'anilist') ? COMMUNITY_NAME.anilist : COMMUNITY_NAME.mal;
+const hasSeries = Object.keys((community as CommunityFile).series ?? {}).length > 0;
 const takes = hotTakes(items);
 const characters = favoriteCharacters(items);
 const episodes = bestEpisodes(items);
@@ -75,6 +76,11 @@ const episodes = bestEpisodes(items);
 const matched = (dataset.entries as AnimeEntry[]).flatMap((e) => (e.mal ? [e.mal] : []));
 const metaAniList = matched.some((m) => m.source === 'anilist');
 const metaMal = matched.some((m) => m.source !== 'anilist');
+/** The one most titles got their details from; the header names it. */
+const mainSource =
+  matched.filter((m) => m.source === 'anilist').length * 2 > matched.length
+    ? { name: 'AniList', url: 'https://anilist.co' }
+    : { name: 'MyAnimeList', url: 'https://myanimelist.net' };
 const imageHosts = items.flatMap((i) => (i.image ? [new URL(i.image).host] : []));
 const coversAniList = imageHosts.some((h) => h.endsWith('anilist.co'));
 const coversMal = imageHosts.some((h) => !h.endsWith('anilist.co'));
@@ -84,9 +90,9 @@ const longDate = (day: string): string =>
 // "Updated" is the newest of: my OglądajAnime list, my notes, my hand-added titles. When the list
 // itself is older, the footer says so next to its link.
 const notesUpdated = await loadNotesUpdated();
-const latestDay = notesUpdated && notesUpdated > syncMeta.lastChange ? notesUpdated : syncMeta.lastChange;
+const latestDay = notesUpdated && notesUpdated > syncMeta.listDate ? notesUpdated : syncMeta.listDate;
 const updated = longDate(latestDay);
-const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChange) : null;
+const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) : null;
 
 ---
 
@@ -137,7 +143,7 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
             <p class="profile__sub">
               Everything I have watched, rated my way. List from{' '}
               <a href={SITE.oa.listUrl} target="_blank" rel="noopener">OglądajAnime</a>, details from{' '}
-              <a href="https://myanimelist.net" target="_blank" rel="noopener">MyAnimeList</a>.
+              <a href={mainSource.url} target="_blank" rel="noopener">{mainSource.name}</a>.
             </p>
             <a class="hero__jump" href="#list">
               <span>Browse all <span id="hero-count">{items.length}</span> titles</span>
@@ -168,7 +174,7 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
     <section class="section wrap" id="genres" aria-labelledby="genres-title">
       <div class="section__head">
         <h2 class="section__title" id="genres-title">Best by genre</h2>
-        <p class="section__note">My top 3 in the genres I watch most</p>
+        <p class="section__note">My best in the genres I watch most, each title once</p>
       </div>
       <ul class="genres-best" id="genre-best" set:html={renderGenreBest(bestByGenre(items))} />
     </section>
@@ -263,7 +269,6 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
               <select class="select" id="sort">
                 <option value="score">Sort: my score</option>
                 <option value="title">Sort: title</option>
-                <option value="added">Sort: date added</option>
                 {hasCommunity && <option value="community">Sort: community score</option>}
               </select>
             </div>
@@ -301,6 +306,12 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
         <p class="result-line">
           <span id="result-count" role="status">Showing all {items.length} titles</span>
           <button class="link-btn" id="clear-filters" type="button" hidden>Clear filters</button>
+          <button class="group-btn" id="group-series" type="button" aria-pressed="false" hidden={!hasSeries}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"></path>
+            </svg>
+            Group seasons
+          </button>
         </p>
       </div>
 
@@ -367,6 +378,11 @@ const listAsOf = latestDay !== syncMeta.lastChange ? longDate(syncMeta.lastChang
       </div>
     </section>
   </main>
+
+  <div class="load-note" id="load-note" role="alert" hidden>
+    <p>The list data did not load, so search, filters and title details do not work yet.</p>
+    <button class="btn" type="button" id="load-retry">Try again</button>
+  </div>
 
   <dialog class="details-dialog" id="details" aria-labelledby="details-title">
     <div id="details-body"></div>

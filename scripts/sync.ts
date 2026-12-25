@@ -62,7 +62,10 @@ interface Cache {
 }
 
 interface SyncMeta {
+  /** The last commit of this file: at least one a month keeps GitHub's schedule running. */
   lastChange: string;
+  /** The day my OglądajAnime list was last read: from the live list, or the date in the CSV's name. */
+  listDate: string;
   lastCsv: string | null;
   listSource: string;
 }
@@ -403,7 +406,9 @@ async function main(): Promise<void> {
   const heartbeatDue = !meta || daysSince(meta.lastChange) >= HEARTBEAT_DAYS;
   const csvName = csvFile?.name ?? meta?.lastCsv ?? null;
   if (changed || heartbeatDue || csvName !== meta?.lastCsv) {
-    writeIfChanged(PATHS.meta, stableJson({ lastChange: today, lastCsv: csvName, listSource: merged.source } satisfies SyncMeta));
+    const listDate =
+      merged.source === 'html' ? today : merged.source === 'csv' ? (dateFromCsvName(csvName ?? '') ?? today) : (meta?.listDate ?? meta?.lastChange ?? today);
+    writeIfChanged(PATHS.meta, stableJson({ lastChange: today, listDate, lastCsv: csvName, listSource: merged.source } satisfies SyncMeta));
   }
 
   // ── 5. Summary ────────────────────────────────────────────────────────────

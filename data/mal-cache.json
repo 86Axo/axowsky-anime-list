@@ -159,6 +159,20 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "ano hi mita hana no namae wo bokutachi wa mada shiranai|TV": {
+      "title": "Ano Hi Mita Hana no Namae wo Bokutachi wa Mada Shiranai.",
+      "malId": 9989,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Ano Hi Mita Hana no Namae wo Bokutachi wa Mada Shiranai.",
+      "runnerUp": {
+        "malId": 15039,
+        "title": "Ano Hi Mita Hana no Namae wo Bokutachi wa Mada Shiranai. Movie",
+        "score": 0.847
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "another|TV": {
       "title": "Another",
       "malId": 11111,
@@ -225,6 +239,16 @@
       "matchedTitle": "Arknights: Reimei Zensou",
       "runnerUp": null,
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "assassins pride|TV": {
+      "title": "Assassins Pride",
+      "malId": 38572,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Assassins Pride",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "assault lily bouquet|TV": {
@@ -663,6 +687,20 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "code realize sousei no himegimi|TV": {
+      "title": "Code:Realize: Sousei no Himegimi",
+      "malId": 31456,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Code:Realize: Sousei no Himegimi",
+      "runnerUp": {
+        "malId": 37910,
+        "title": "Code:Realize: Sousei no Himegimi - Set a thief to catch a thief",
+        "score": 0.809
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "corpse party tortured souls bougyakusareta tamashii no jukyou|OVA": {
       "title": "Corpse Party: Tortured Souls - Bougyakusareta Tamashii no Jukyou",
       "malId": 15037,
@@ -715,6 +753,20 @@
       "matchedTitle": "Danganronpa: Kibou no Gakuen to Zetsubou no Koukousei - The Animation",
       "runnerUp": null,
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "dark summoner to dekiteiru|ONA": {
+      "title": "Dark Summoner to Dekiteiru",
+      "malId": 63509,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Dark Summoner to Dekiteiru",
+      "runnerUp": {
+        "malId": 65169,
+        "title": "JK Dark Summoner to Deki......Teinai!?",
+        "score": 0.8
+      },
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "darling in the franxx|TV": {
@@ -877,6 +929,16 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "demons crest|ONA": {
+      "title": "Demons Crest",
+      "malId": 63045,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Demons' Crest",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "donten ni warau|TV": {
       "title": "Donten ni Warau",
       "malId": 21743,
@@ -1013,6 +1075,20 @@
         "score": 0.749
       },
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "full metal alchemist|TV": {
+      "title": "Full Metal Alchemist",
+      "malId": 121,
+      "confidence": "exact",
+      "score": 0.97,
+      "matchedTitle": "Full Metal Alchemist",
+      "runnerUp": {
+        "malId": 5114,
+        "title": "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST",
+        "score": 0.75
+      },
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "fumetsu no anata e|TV": {
@@ -1191,6 +1267,20 @@
       "matchedTitle": "Hametsu no Oukoku",
       "runnerUp": null,
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "hanasaku iroha|TV": {
+      "title": "Hanasaku Iroha",
+      "malId": 9289,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Hanasaku Iroha",
+      "runnerUp": {
+        "malId": 14175,
+        "title": "Hanasaku Iroha: HOME SWEET HOME",
+        "score": 0.519
+      },
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "hataraku maou sama 2nd season|TV": {
@@ -1659,6 +1749,20 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "kakumeiki valvrave|TV": {
+      "title": "Kakumeiki Valvrave",
+      "malId": 16668,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Kakumeiki Valvrave",
+      "runnerUp": {
+        "malId": 18295,
+        "title": "Kakumeiki Valvrave 2",
+        "score": 0.519
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "kami no tou ouji no kikan|TV": {
       "title": "Kami no Tou: Ouji no Kikan",
       "malId": 52635,
@@ -1729,6 +1833,20 @@
       "matchedTitle": "Kanpeki Sugite Kawai-ge ga Nai to Konyaku Haki Sareta Seijo wa Ringoku ni Urareru",
       "runnerUp": null,
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "kao ni denai kashiwada san to kao ni deru oota kun|TV": {
+      "title": "Kao ni Denai Kashiwada-san to Kao ni Deru Oota-kun",
+      "malId": 61209,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Kao ni Denai Kashiwada-san to Kao ni Deru Oota-kun",
+      "runnerUp": {
+        "malId": 53368,
+        "title": "Kao ni Denai Kashiwada-san to Kao ni Deru Oota-kun CM",
+        "score": 0.87
+      },
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "kaoru hana wa rin to saku|TV": {
@@ -2028,6 +2146,16 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "kumo desu ga nani ka|TV": {
+      "title": "Kumo Desu ga, Nani ka?",
+      "malId": 37984,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Kumo desu ga, Nani ka?",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "kuroiwa medaka ni watashi no kawaii ga tsuujinai|TV": {
       "title": "Kuroiwa Medaka ni Watashi no Kawaii ga Tsuujinai",
       "malId": 58853,
@@ -2154,6 +2282,16 @@
         "score": 0.447
       },
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "mahou shoujo tokushusen asuka|TV": {
+      "title": "Mahou Shoujo Tokushusen Asuka",
+      "malId": 37979,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Mahou Shoujo Tokushusen Asuka",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "majo no tabitabi|TV": {
@@ -2603,6 +2741,30 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "neon genesis evangelion|TV": {
+      "title": "Neon Genesis Evangelion",
+      "malId": 30,
+      "confidence": "exact",
+      "score": 0.99,
+      "matchedTitle": "Neon Genesis Evangelion",
+      "runnerUp": {
+        "malId": 31,
+        "title": "Shin Seiki Evangelion Movie: Shi to Shinsei",
+        "score": 0.603
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
+    "nhk ni youkoso|TV": {
+      "title": "NHK ni Youkoso!",
+      "malId": 1210,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "NHK ni Youkoso!",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "nigashita sakana wa ookikatta ga tsuriageta sakana ga ookisugita ken|TV": {
       "title": "Nigashita Sakana wa Ookikatta ga Tsuriageta Sakana ga Ookisugita Ken",
       "malId": 62893,
@@ -2903,6 +3065,34 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "owari no seraph nagoya kessen hen|TV": {
+      "title": "Owari no Seraph: Nagoya Kessen-hen",
+      "malId": 28927,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Owari no Seraph: Nagoya Kessen-hen",
+      "runnerUp": {
+        "malId": 31918,
+        "title": "Owari no Seraph: Nagoya Kessen-hen - Owaranai Seraph Nagoya Kessen-hen",
+        "score": 0.553
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
+    "owari no seraph|TV": {
+      "title": "Owari no Seraph",
+      "malId": 26243,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Owari no Seraph",
+      "runnerUp": {
+        "malId": 31378,
+        "title": "Owari no Seraph: Kyuuketsuki Shahal",
+        "score": 0.749
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "planetarian chiisana hoshi no yume|ONA": {
       "title": "Planetarian: Chiisana Hoshi no Yume",
       "malId": 33091,
@@ -3007,6 +3197,16 @@
         "score": 0.44
       },
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "rokudenashi majutsu koushi to akashic records|TV": {
+      "title": "Rokudenashi Majutsu Koushi to Akashic Records",
+      "malId": 32951,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Rokudenashi Majutsu Koushi to Akashic Records",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "romelia senki|TV": {
@@ -3169,6 +3369,16 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "sekai saikyou no majo hajimemashita|TV": {
+      "title": "Sekai Saikyou no Majo, Hajimemashita",
+      "malId": 64084,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Sekai Saikyou no Majo, Hajimemashita",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "sentouin hakenshimasu|TV": {
       "title": "Sentouin, Hakenshimasu!",
       "malId": 41456,
@@ -3317,6 +3527,16 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "shinja zero no megami sama to hajimeru isekai kouryaku|TV": {
+      "title": "Shinja Zero no Megami-sama to Hajimeru Isekai Kouryaku",
+      "malId": 63292,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Shinja Zero no Megami-sama to Hajimeru Isekai Kouryaku",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "shinjiteita nakama tachi ni dungeon okuchi de korosarekaketa ga gift mugen gacha de level 9999 no nakama tachi wo te ni irete moto party member to sekai ni fukushuu and zamaa shimasu|TV": {
       "title": "Shinjiteita Nakama-tachi ni Dungeon Okuchi de Korosarekaketa ga Gift [Mugen Gacha] de Level 9999 no Nakama-tachi wo Te ni Irete Moto Party Member to Sekai ni Fukushuu & [Zamaa!] Shimasu!",
       "malId": 60303,
@@ -3443,6 +3663,30 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "spirit circle|TV": {
+      "title": "Spirit Circle",
+      "malId": 65323,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Spirit Circle",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
+    "steins gate|TV": {
+      "title": "Steins;Gate",
+      "malId": 9253,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Steins;Gate",
+      "runnerUp": {
+        "malId": 30484,
+        "title": "Steins;Gate 0",
+        "score": 0.909
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "sugar apple fairy tale 2023|TV": {
       "title": "Sugar Apple Fairy Tale (2023)",
       "malId": 49980,
@@ -3493,6 +3737,16 @@
         "score": 0.688
       },
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "suzumiya haruhi no shoushitsu|Movie": {
+      "title": "Suzumiya Haruhi no Shoushitsu",
+      "malId": 7311,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Suzumiya Haruhi no Shoushitsu",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "sword art online alicization war of underworld|TV": {
@@ -3593,6 +3847,16 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "tasogare otome x amnesia|TV": {
+      "title": "Tasogare Otome x Amnesia",
+      "malId": 14189,
+      "confidence": "low",
+      "score": 0.792,
+      "matchedTitle": "Tasogare Otome x Amnesia OVA",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "tate no yuusha no nariagari 2|TV": {
       "title": "Tate no Yuusha no Nariagari 2",
       "malId": 40356,
@@ -3683,6 +3947,16 @@
         "score": 0.495
       },
       "checkedAt": "2026-11-14",
+      "source": "anilist"
+    },
+    "tensei shitara ken deshita 2|TV": {
+      "title": "Tensei shitara Ken deshita 2",
+      "malId": 53913,
+      "confidence": "high",
+      "score": 0.97,
+      "matchedTitle": "Tensei Shitara Ken Deshita 2nd Season",
+      "runnerUp": null,
+      "checkedAt": "2026-12-25",
       "source": "anilist"
     },
     "tensei shitara ken deshita|TV": {
@@ -4125,6 +4399,20 @@
       "checkedAt": "2026-11-14",
       "source": "anilist"
     },
+    "white album|TV": {
+      "title": "White Album",
+      "malId": 4720,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "WHITE ALBUM",
+      "runnerUp": {
+        "malId": 6165,
+        "title": "WHITE ALBUM 2nd Season",
+        "score": 0.539
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
     "wind breaker season 2|TV": {
       "title": "Wind Breaker Season 2",
       "malId": 59160,
@@ -4488,6 +4776,34 @@
       },
       "checkedAt": "2026-11-14",
       "source": "anilist"
+    },
+    "yuusha yamemasu|TV": {
+      "title": "Yuusha, Yamemasu",
+      "malId": 50175,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Yuusha, Yamemasu",
+      "runnerUp": {
+        "malId": 52977,
+        "title": "Yuusha, Yamemasu Puchi Hiroma",
+        "score": 0.696
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
+    },
+    "zero no tsukaima|TV": {
+      "title": "Zero no Tsukaima",
+      "malId": 1195,
+      "confidence": "exact",
+      "score": 1,
+      "matchedTitle": "Zero no Tsukaima",
+      "runnerUp": {
+        "malId": 11319,
+        "title": "Zero no Tsukaima F",
+        "score": 0.938
+      },
+      "checkedAt": "2026-12-25",
+      "source": "anilist"
     }
   },
   "anime": {
@@ -4587,6 +4903,73 @@
         "demographics": [],
         "studios": [
           "Toei Animation"
+        ],
+        "source": "anilist"
+      }
+    },
+    "30": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 30,
+        "url": "https://myanimelist.net/anime/30",
+        "title": "Shin Seiki Evangelion",
+        "titleEnglish": "Neon Genesis Evangelion",
+        "titleJapanese": "新世紀エヴァンゲリオン",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx30-AI1zr74Dh4ye.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx30-AI1zr74Dh4ye.jpg",
+        "type": "TV",
+        "episodes": 26,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 1995,
+        "score": null,
+        "genres": [
+          "Action",
+          "Drama",
+          "Mecha",
+          "Mystery",
+          "Psychological",
+          "Sci-Fi"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "GAINAX",
+          "Tatsunoko Production"
+        ],
+        "source": "anilist"
+      }
+    },
+    "121": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 121,
+        "url": "https://myanimelist.net/anime/121",
+        "title": "Hagane no Renkinjutsushi",
+        "titleEnglish": "Fullmetal Alchemist",
+        "titleJapanese": "鋼の錬金術師",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx121-zjmixZ428Mwv.png",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx121-zjmixZ428Mwv.png",
+        "type": "TV",
+        "episodes": 51,
+        "durationMin": 25,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2003,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Drama",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "bones"
         ],
         "source": "anilist"
       }
@@ -4785,6 +5168,73 @@
         "demographics": [],
         "studios": [
           "Studio DEEN"
+        ],
+        "source": "anilist"
+      }
+    },
+    "1195": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 1195,
+        "url": "https://myanimelist.net/anime/1195",
+        "title": "Zero no Tsukaima",
+        "titleEnglish": "The Familiar of Zero",
+        "titleJapanese": "ゼロの使い魔",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1195-odpKgDQ7A1fV.png",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1195-odpKgDQ7A1fV.png",
+        "type": "TV",
+        "episodes": 13,
+        "durationMin": 23,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "summer",
+        "year": 2006,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Comedy",
+          "Ecchi",
+          "Fantasy",
+          "Romance"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "J.C.STAFF"
+        ],
+        "source": "anilist"
+      }
+    },
+    "1210": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 1210,
+        "url": "https://myanimelist.net/anime/1210",
+        "title": "NHK ni Youkoso!",
+        "titleEnglish": "Welcome to the N-H-K",
+        "titleJapanese": "N・H・Kにようこそ！",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1210-2XotjcgqdcaX.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1210-2XotjcgqdcaX.jpg",
+        "type": "TV",
+        "episodes": 24,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "summer",
+        "year": 2006,
+        "score": null,
+        "genres": [
+          "Comedy",
+          "Drama",
+          "Psychological",
+          "Romance",
+          "Slice of Life"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "GONZO"
         ],
         "source": "anilist"
       }
@@ -5111,6 +5561,37 @@
         "source": "anilist"
       }
     },
+    "4720": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 4720,
+        "url": "https://myanimelist.net/anime/4720",
+        "title": "WHITE ALBUM",
+        "titleEnglish": "White Album",
+        "titleJapanese": "WHITE ALBUM",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx4720-5wuPkrYXAyMV.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx4720-5wuPkrYXAyMV.jpg",
+        "type": "TV",
+        "episodes": 13,
+        "durationMin": 25,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "winter",
+        "year": 2009,
+        "score": null,
+        "genres": [
+          "Drama",
+          "Music",
+          "Romance"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "Seven Arcs"
+        ],
+        "source": "anilist"
+      }
+    },
     "6547": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -5172,6 +5653,38 @@
         "studios": [
           "Satelight",
           "A-1 Pictures"
+        ],
+        "source": "anilist"
+      }
+    },
+    "7311": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 7311,
+        "url": "https://myanimelist.net/anime/7311",
+        "title": "Suzumiya Haruhi no Shoushitsu",
+        "titleEnglish": "The Disappearance of Haruhi Suzumiya",
+        "titleJapanese": "涼宮ハルヒの消失",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx7311-9Mfc1YRHwCCW.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx7311-9Mfc1YRHwCCW.jpg",
+        "type": "Movie",
+        "episodes": 1,
+        "durationMin": 162,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "winter",
+        "year": 2010,
+        "score": null,
+        "genres": [
+          "Drama",
+          "Mystery",
+          "Sci-Fi",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "Kyoto Animation"
         ],
         "source": "anilist"
       }
@@ -5300,6 +5813,68 @@
         "source": "anilist"
       }
     },
+    "9253": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 9253,
+        "url": "https://myanimelist.net/anime/9253",
+        "title": "Steins;Gate",
+        "titleEnglish": "Steins;Gate",
+        "titleJapanese": "シュタインズ・ゲート",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9253-tIUXF2gfU8Sg.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx9253-tIUXF2gfU8Sg.jpg",
+        "type": "TV",
+        "episodes": 24,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2011,
+        "score": null,
+        "genres": [
+          "Drama",
+          "Psychological",
+          "Sci-Fi",
+          "Thriller"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "WHITE FOX"
+        ],
+        "source": "anilist"
+      }
+    },
+    "9289": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 9289,
+        "url": "https://myanimelist.net/anime/9289",
+        "title": "Hanasaku Iroha",
+        "titleEnglish": "Hanasaku Iroha ~Blossoms for Tomorrow~",
+        "titleJapanese": "花咲くいろは",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx9289-2Y14iZ2pMqeX.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx9289-2Y14iZ2pMqeX.jpg",
+        "type": "TV",
+        "episodes": 26,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2011,
+        "score": null,
+        "genres": [
+          "Drama",
+          "Slice of Life"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "P.A.WORKS"
+        ],
+        "source": "anilist"
+      }
+    },
     "9756": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -5330,6 +5905,38 @@
         "demographics": [],
         "studios": [
           "Shaft"
+        ],
+        "source": "anilist"
+      }
+    },
+    "9989": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 9989,
+        "url": "https://myanimelist.net/anime/9989",
+        "title": "Ano Hi Mita Hana no Namae wo Bokutachi wa Mada Shiranai.",
+        "titleEnglish": "Anohana: The Flower We Saw That Day",
+        "titleJapanese": "あの日見た花の名前を僕達はまだ知らない。",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9989-hImMg6kCMm6I.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx9989-hImMg6kCMm6I.jpg",
+        "type": "TV",
+        "episodes": 11,
+        "durationMin": 22,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2011,
+        "score": null,
+        "genres": [
+          "Drama",
+          "Romance",
+          "Slice of Life",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "A-1 Pictures"
         ],
         "source": "anilist"
       }
@@ -5590,6 +6197,38 @@
         "source": "anilist"
       }
     },
+    "12445": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 12445,
+        "url": "https://myanimelist.net/anime/12445",
+        "title": "Tasogare Otome × Amnesia",
+        "titleEnglish": "Dusk Maiden of Amnesia",
+        "titleJapanese": "黄昏乙女×アムネジア",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx12445-hKIXQW3vA4iz.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx12445-hKIXQW3vA4iz.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2012,
+        "score": null,
+        "genres": [
+          "Horror",
+          "Mystery",
+          "Romance",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "SILVER LINK."
+        ],
+        "source": "anilist"
+      }
+    },
     "12729": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -5713,6 +6352,36 @@
         "studios": [
           "J.C.STAFF"
         ],
+        "source": "anilist"
+      }
+    },
+    "14189": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 14189,
+        "url": "https://myanimelist.net/anime/14189",
+        "title": "Tasogare Otome × Amnesia: Taima Otome",
+        "titleEnglish": "Dusk Maiden of Amnesia: \"Ghost Girl\"",
+        "titleJapanese": "黄昏乙女×アムネジア 退魔乙女",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/14189.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/14189.jpg",
+        "type": "OVA",
+        "episodes": 1,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2012,
+        "score": null,
+        "genres": [
+          "Horror",
+          "Mystery",
+          "Romance",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [],
         "source": "anilist"
       }
     },
@@ -6034,6 +6703,36 @@
         "demographics": [],
         "studios": [
           "Lerche"
+        ],
+        "source": "anilist"
+      }
+    },
+    "16668": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 16668,
+        "url": "https://myanimelist.net/anime/16668",
+        "title": "Kakumeiki Valvrave",
+        "titleEnglish": "Valvrave the Liberator",
+        "titleJapanese": "革命機ヴァルヴレイヴ",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16668-ShG8DE2t0ryW.png",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16668-ShG8DE2t0ryW.png",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2013,
+        "score": null,
+        "genres": [
+          "Action",
+          "Mecha"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "Sunrise"
         ],
         "source": "anilist"
       }
@@ -6720,6 +7419,39 @@
         "source": "anilist"
       }
     },
+    "26243": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 26243,
+        "url": "https://myanimelist.net/anime/26243",
+        "title": "Owari no Seraph",
+        "titleEnglish": "Seraph of the End: Vampire Reign",
+        "titleJapanese": "終わりのセラフ",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20829-pgsXVjrfyI5V.png",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20829-pgsXVjrfyI5V.png",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2015,
+        "score": null,
+        "genres": [
+          "Action",
+          "Drama",
+          "Fantasy",
+          "Mystery",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "WIT STUDIO"
+        ],
+        "source": "anilist"
+      }
+    },
     "27775": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -6908,6 +7640,38 @@
         "demographics": [],
         "studios": [
           "Kyoto Animation"
+        ],
+        "source": "anilist"
+      }
+    },
+    "28927": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 28927,
+        "url": "https://myanimelist.net/anime/28927",
+        "title": "Owari no Seraph: Nagoya Kessen-hen",
+        "titleEnglish": "Seraph of the End: Battle in Nagoya",
+        "titleJapanese": "終わりのセラフ　名古屋決戦編",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20993-c34UTma2bCcv.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20993-c34UTma2bCcv.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 23,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2015,
+        "score": null,
+        "genres": [
+          "Action",
+          "Drama",
+          "Fantasy",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "WIT STUDIO"
         ],
         "source": "anilist"
       }
@@ -7198,6 +7962,38 @@
         "demographics": [],
         "studios": [
           "WHITE FOX"
+        ],
+        "source": "anilist"
+      }
+    },
+    "31456": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 31456,
+        "url": "https://myanimelist.net/anime/31456",
+        "title": "Code:Realize: Sousei no Himegimi",
+        "titleEnglish": "Code: Realize ~Guardian of Rebirth~",
+        "titleJapanese": "Code:Realize～創世の姫君～",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx98630-Wtb6TdfrayC5.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx98630-Wtb6TdfrayC5.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2017,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Fantasy",
+          "Romance"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "M.S.C"
         ],
         "source": "anilist"
       }
@@ -7518,6 +8314,37 @@
         "demographics": [],
         "studios": [
           "Studio DEEN"
+        ],
+        "source": "anilist"
+      }
+    },
+    "32951": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 32951,
+        "url": "https://myanimelist.net/anime/32951",
+        "title": "Rokudenashi Majutsu Koushi to Akashic Records",
+        "titleEnglish": "Akashic Records of Bastard Magic Instructor",
+        "titleJapanese": "ロクでなし魔術講師と禁忌教典(アカシックレコード)",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21700-HhTEXPZKxupP.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21700-HhTEXPZKxupP.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 25,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2017,
+        "score": null,
+        "genres": [
+          "Action",
+          "Comedy",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "LIDENFILMS"
         ],
         "source": "anilist"
       }
@@ -8842,6 +9669,73 @@
         "source": "anilist"
       }
     },
+    "37979": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 37979,
+        "url": "https://myanimelist.net/anime/37979",
+        "title": "Mahou Shoujo Tokushusen Asuka",
+        "titleEnglish": "Magical Girl Spec-Ops Asuka",
+        "titleJapanese": "魔法少女特殊戦あすか",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx103222-wqNFOfxscteC.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx103222-wqNFOfxscteC.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "winter",
+        "year": 2019,
+        "score": null,
+        "genres": [
+          "Action",
+          "Drama",
+          "Ecchi",
+          "Horror",
+          "Mahou Shoujo"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "LIDENFILMS"
+        ],
+        "source": "anilist"
+      }
+    },
+    "37984": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 37984,
+        "url": "https://myanimelist.net/anime/37984",
+        "title": "Kumo desu ga, Nani ka?",
+        "titleEnglish": "So I'm a Spider, So What?",
+        "titleJapanese": "蜘蛛ですが、なにか？",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx103632-2wsy9wFUdm1C.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx103632-2wsy9wFUdm1C.jpg",
+        "type": "TV",
+        "episodes": 24,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "winter",
+        "year": 2021,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Comedy",
+          "Fantasy",
+          "Mystery"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "Millepensee",
+          "exsa"
+        ],
+        "source": "anilist"
+      }
+    },
     "37987": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -9001,6 +9895,40 @@
         "demographics": [],
         "studios": [
           "WIT STUDIO"
+        ],
+        "source": "anilist"
+      }
+    },
+    "38572": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 38572,
+        "url": "https://myanimelist.net/anime/38572",
+        "title": "Assassins Pride",
+        "titleEnglish": "ASSASSINS PRIDE",
+        "titleJapanese": "アサシンズプライド",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx104722-XVscwgdGzfnO.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx104722-XVscwgdGzfnO.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2019,
+        "score": null,
+        "genres": [
+          "Action",
+          "Comedy",
+          "Drama",
+          "Fantasy",
+          "Mystery",
+          "Romance"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "EMT Squared"
         ],
         "source": "anilist"
       }
@@ -11487,6 +12415,38 @@
         "source": "anilist"
       }
     },
+    "50175": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 50175,
+        "url": "https://myanimelist.net/anime/50175",
+        "title": "Yuusha, Yamemasu",
+        "titleEnglish": "I'm Quitting Heroing",
+        "titleJapanese": "勇者、辞めます",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx140457-iC0heNEKV9q1.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx140457-iC0heNEKV9q1.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "spring",
+        "year": 2022,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Comedy",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "EMT Squared"
+        ],
+        "source": "anilist"
+      }
+    },
     "50205": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -12901,6 +13861,37 @@
         "demographics": [],
         "studios": [
           "Yostar Pictures"
+        ],
+        "source": "anilist"
+      }
+    },
+    "53913": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 53913,
+        "url": "https://myanimelist.net/anime/53913",
+        "title": "Tensei Shitara Ken Deshita 2nd Season",
+        "titleEnglish": "Reincarnated as a Sword Season 2",
+        "titleJapanese": "転生したら剣でした 第2期",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx159042-GGFwlDskc5vR.png",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx159042-GGFwlDskc5vR.png",
+        "type": "ONA",
+        "episodes": 12,
+        "durationMin": 23,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2026,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "C2C"
         ],
         "source": "anilist"
       }
@@ -15436,6 +16427,37 @@
         "source": "anilist"
       }
     },
+    "61209": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 61209,
+        "url": "https://myanimelist.net/anime/61209",
+        "title": "Kao ni Denai Kashiwada-san to Kao ni Deru Oota-kun",
+        "titleEnglish": "Inexpressive Kashiwada and Expressive Oota",
+        "titleJapanese": "顔に出ない柏田さんと顔に出る太田君",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx187940-3ugUhO9h0luh.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx187940-3ugUhO9h0luh.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2025,
+        "score": null,
+        "genres": [
+          "Comedy",
+          "Romance",
+          "Slice of Life"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "STUDIO POLON"
+        ],
+        "source": "anilist"
+      }
+    },
     "61240": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -15899,6 +16921,37 @@
         "source": "anilist"
       }
     },
+    "63045": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 63045,
+        "url": "https://myanimelist.net/anime/63045",
+        "title": "Demons' Crest",
+        "titleEnglish": "Devils' Crest",
+        "titleJapanese": "デモンズ・クレスト",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b203275-YyNHygkzIjMC.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b203275-YyNHygkzIjMC.jpg",
+        "type": "ONA",
+        "episodes": null,
+        "durationMin": null,
+        "airStatus": "Currently Airing",
+        "airing": true,
+        "season": "fall",
+        "year": 2026,
+        "score": null,
+        "genres": [
+          "Action",
+          "Adventure",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "Production I.G"
+        ],
+        "source": "anilist"
+      }
+    },
     "63120": {
       "fetchedAt": "2026-11-14",
       "data": {
@@ -15929,6 +16982,36 @@
         "demographics": [],
         "studios": [
           "PIERROT FILMS"
+        ],
+        "source": "anilist"
+      }
+    },
+    "63292": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 63292,
+        "url": "https://myanimelist.net/anime/63292",
+        "title": "Shinja Zero no Megami-sama to Hajimeru Isekai Kouryaku",
+        "titleEnglish": "Full Clearing Another World under a Goddess with Zero Believers",
+        "titleJapanese": "信者ゼロの女神サマと始める異世界攻略",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx205896-ElrV8oVAsuax.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx205896-ElrV8oVAsuax.jpg",
+        "type": "TV",
+        "episodes": null,
+        "durationMin": null,
+        "airStatus": "Currently Airing",
+        "airing": true,
+        "season": "fall",
+        "year": 2026,
+        "score": null,
+        "genres": [
+          "Adventure",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "HORNETS"
         ],
         "source": "anilist"
       }
@@ -16049,6 +17132,105 @@
         "demographics": [],
         "studios": [
           "diomedéa"
+        ],
+        "source": "anilist"
+      }
+    },
+    "63509": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 63509,
+        "url": "https://myanimelist.net/anime/63509",
+        "title": "Dark Summoner to Dekiteiru",
+        "titleEnglish": "I'm Dating a Dark Summoner",
+        "titleJapanese": "ダークサモナーとデキている",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx208025-JKvqWNr8rz8l.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx208025-JKvqWNr8rz8l.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 12,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2026,
+        "score": null,
+        "genres": [
+          "Comedy",
+          "Ecchi",
+          "Fantasy",
+          "Romance"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "AtoriE",
+          "Nyan Pollution-ω-"
+        ],
+        "source": "anilist"
+      }
+    },
+    "64084": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 64084,
+        "url": "https://myanimelist.net/anime/64084",
+        "title": "Sekai Saikyou no Majo, Hajimemashita",
+        "titleEnglish": "The World's Strongest Witch",
+        "titleJapanese": "世界最強の魔女、始めました",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx211778-0MXK5HqVFBYH.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx211778-0MXK5HqVFBYH.jpg",
+        "type": "TV",
+        "episodes": 12,
+        "durationMin": 24,
+        "airStatus": "Finished Airing",
+        "airing": false,
+        "season": "fall",
+        "year": 2026,
+        "score": null,
+        "genres": [
+          "Action",
+          "Comedy",
+          "Fantasy"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "Bridge",
+          "Aisle"
+        ],
+        "source": "anilist"
+      }
+    },
+    "65323": {
+      "fetchedAt": "2026-12-25",
+      "data": {
+        "id": 65323,
+        "url": "https://myanimelist.net/anime/65323",
+        "title": "Spirit Circle",
+        "titleEnglish": "Spirit Circle",
+        "titleJapanese": "スピリットサークル",
+        "image": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx219548-VaPHiy1b7U2X.jpg",
+        "imageLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx219548-VaPHiy1b7U2X.jpg",
+        "type": "TV",
+        "episodes": 18,
+        "durationMin": null,
+        "airStatus": "Not yet aired",
+        "airing": false,
+        "season": "winter",
+        "year": 2027,
+        "score": null,
+        "genres": [
+          "Action",
+          "Comedy",
+          "Romance",
+          "Sci-Fi",
+          "Supernatural"
+        ],
+        "themes": [],
+        "demographics": [],
+        "studios": [
+          "EOTA",
+          "NAGOMI"
         ],
         "source": "anilist"
       }

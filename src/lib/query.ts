@@ -1,7 +1,7 @@
 import { STATUSES, type Status } from './types';
 import { communityOf, type ViewItem } from './model';
 
-export type SortKey = 'score' | 'title' | 'added' | 'community';
+export type SortKey = 'score' | 'title' | 'community';
 export type SortDir = 'asc' | 'desc';
 export type ViewMode = 'list' | 'grid' | 'tiers';
 export const VIEW_MODES: readonly ViewMode[] = ['list', 'grid', 'tiers'];
@@ -18,13 +18,15 @@ export interface ListState {
   sort: SortKey;
   dir: SortDir;
   view: ViewMode;
+  /** List view only: the seasons of a series in one row. */
+  group: boolean;
 }
 
 /** Rows rendered per step; more are added as the reader scrolls. */
 export const PAGE_SIZE = 60;
 
-export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'added', 'community'];
-export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', added: 'desc', community: 'desc' };
+export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'community'];
+export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', community: 'desc' };
 
 export const DEFAULT_STATE: ListState = {
   status: 'all',
@@ -35,6 +37,7 @@ export const DEFAULT_STATE: ListState = {
   sort: 'score',
   dir: 'desc',
   view: 'list',
+  group: false,
 };
 
 export const statusSlug = (s: Status): string => s.toLowerCase().replace(/ /g, '-');
@@ -56,6 +59,7 @@ export function parseState(params: URLSearchParams): ListState {
     sort,
     dir: dirRaw === 'asc' || dirRaw === 'desc' ? dirRaw : DEFAULT_DIR[sort],
     view: (VIEW_MODES as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as ViewMode) : 'list',
+    group: params.get('group') === '1',
   };
 }
 
@@ -70,6 +74,7 @@ export function stateToQuery(state: ListState): string {
   if (state.sort !== DEFAULT_STATE.sort) p.set('sort', state.sort);
   if (state.dir !== DEFAULT_DIR[state.sort]) p.set('dir', state.dir);
   if (state.view !== 'list') p.set('view', state.view);
+  if (state.group) p.set('group', '1');
   const s = p.toString();
   return s ? `?${s}` : '';
 }
@@ -177,7 +182,6 @@ export function searchList(items: ViewItem[], state: ListState): { items: ViewIt
   const cmp: Record<SortKey, (a: ViewItem, b: ViewItem) => number> = {
     score: (a, b) => compareNullable(a.final, b.final, state.dir),
     title: (a, b) => (state.dir === 'asc' ? byTitle(a, b) : byTitle(b, a)),
-    added: (a, b) => compareNullable(a.added, b.added, state.dir),
     community: (a, b) => compareNullable(communityOf(a)?.score ?? null, communityOf(b)?.score ?? null, state.dir),
   };
   return { items: filtered.sort((a, b) => cmp[state.sort](a, b) || byTitle(a, b)), close };

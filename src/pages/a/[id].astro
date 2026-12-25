@@ -1,0 +1,69 @@
+---
+import community from '../../../data/community.json';
+import dataset from '../../../data/anime.json';
+import { PERFECT_LABEL, PERFECT_SCORE, tierFor } from '../../config/rating';
+import { SITE } from '../../config/site';
+import { loadBakedAnnotations, loadBakedEntries } from '../../lib/baked-annotations';
+import type { CommunityFile } from '../../lib/community';
+import { mergeEntries, withCommunity } from '../../lib/entries';
+import { annotate, toListItems, type ViewItem } from '../../lib/model';
+import { largeCover } from '../../lib/render';
+import { shareId, sharePath } from '../../lib/share';
+import type { AnimeEntry } from '../../lib/types';
+
+/** One page per title, for link previews only (see src/lib/share.ts). */
+export async function getStaticPaths() {
+  const file = community as CommunityFile;
+  const entries = withCommunity(await loadBakedEntries(), file);
+  const items = annotate(mergeEntries(toListItems(dataset.entries as AnimeEntry[], file), entries), await loadBakedAnnotations());
+  return items.flatMap((item) => {
+    const id = shareId(item.key);
+    return id ? [{ params: { id }, props: { item } }] : [];
+  });
+}
+
+interface Props {
+  item: ViewItem;
+}
+const { item } = Astro.props;
+const tier = tierFor(item.final);
+const title = tier ? `${item.title} · ${item.final}/100` : item.title;
+const scored = (name: string, score: number | null): string => (score === null ? name : `${name} (${score})`);
+const description = [
+  tier && `${tier.name} ${item.final === PERFECT_SCORE ? PERFECT_LABEL : tier.label}${item.highlight ? ', honorable mention' : ''}`,
+  item.status === 'Plan to Watch' ? item.status : `${item.status}, ${item.watched}${item.total ? ` of ${item.total}` : ''} episode${(item.total ?? item.watched) === 1 ? '' : 's'}`,
+  item.favoriteCharacter && `Favorite character: ${scored(item.favoriteCharacter, item.favoriteCharacterScore)}`,
+  item.bestEpisode && `Best episode: ${scored(`${item.bestEpisode}${item.bestEpisodeTitle ? ` “${item.bestEpisodeTitle}”` : ''}`, item.bestEpisodeScore)}`,
+  item.review && (item.review.length > 160 ? `${item.review.slice(0, 157).trimEnd()}…` : item.review),
+]
+  .filter(Boolean)
+  .join('\n');
+const target = `/?anime=${encodeURIComponent(item.key)}`;
+const image = item.image ? largeCover(item.image) : new URL('/og.png', SITE.url).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${title} · ${SITE.title}`}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    {item.coverColor && <meta name="theme-color" content={item.coverColor} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.title} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={new URL(sharePath(item.key)!, SITE.url).href} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:alt" content={`${item.title} cover`} />
+    <meta name="twitter:card" content="summary" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+  </head>
+  <body>
+    <p><a href={target}>{item.title}</a></p>
+  </body>
+</html>

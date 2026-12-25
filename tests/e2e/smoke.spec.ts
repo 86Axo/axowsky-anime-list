@@ -453,7 +453,17 @@ test('a title has its own link: opening it puts it in the address, the link open
   await row.locator('.item__title').click();
   await expect(page.locator('#details')).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get('anime')).toBe(key);
-  await expect(page.locator('#details [data-copy-link]')).toBeVisible();
+  // "Copy link" gives the address that shows the cover and my score where it is pasted.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void (document.title = t) } });
+  });
+  await page.locator('#details [data-copy-link]').click();
+  await expect(page.locator('#details .copy-link__done')).toHaveText('Link copied');
+  const shared = await page.title();
+  expect(new URL(shared).pathname).toMatch(/^\/a\/[\w-]+\/$/);
+  const html = await (await page.request.get(shared)).text();
+  expect(html).toMatch(/<meta property="og:title" content="[^"]+ · \d+\/100">/);
+  expect(html).toMatch(/<meta property="og:image" content="https:\/\/(s4\.anilist\.co|cdn\.myanimelist\.net)\//);
   const link = page.url();
   await page.keyboard.press('Escape');
   await expect.poll(() => new URL(page.url()).searchParams.has('anime')).toBe(false);
@@ -461,6 +471,10 @@ test('a title has its own link: opening it puts it in the address, the link open
   await page.goto(link);
   await expect(page.locator('#details')).toBeVisible();
   await expect(page.locator('#details-title')).toHaveText(await row.locator('.item__title').innerText(), { useInnerText: true });
+  // So does the shared address.
+  await page.goto(shared);
+  await expect(page.locator('#details')).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get('anime')).toBe(key);
   // An unknown title just leaves the page as it is, with a clean address.
   await page.goto('/?anime=mal%3A1');
   await expect(page.locator('#result-count')).toContainText(/titles/);
@@ -520,6 +534,15 @@ test('Back closes the details panel and keeps the visitor on the page', async ({
   await expect(page.locator('#details')).toBeHidden();
   expect(new URL(page.url()).pathname).toBe('/');
   expect(new URL(page.url()).searchParams.has('anime')).toBe(false);
+  // Forward opens it again, and Back still closes it.
+  const name = await row.locator('.item__title').innerText();
+  await page.goForward();
+  await expect(page.locator('#details')).toBeVisible();
+  await expect(page.locator('#details-title')).toHaveText(name, { useInnerText: true });
+  expect(new URL(page.url()).searchParams.has('anime')).toBe(true);
+  await page.goBack();
+  await expect(page.locator('#details')).toBeHidden();
+  expect(new URL(page.url()).searchParams.has('anime')).toBe(false);
 
   // Opened from a link: Back closes it too, instead of leaving the site.
   const key = (await row.getAttribute('data-key'))!;
@@ -569,6 +592,55 @@ test('closing a panel leaves the page where it was, even after a jump to an earl
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(5);
 });
 
+test('"Group seasons" folds a series into one row, and the link keeps it', async ({ page }) => {
+  await ready(page);
+  const data = await (await page.request.get('/data.json')).json();
+  const total = data.items.length + data.entries.length;
+  const inSeries = new Set(Object.values(data.series)).size;
+  expect(inSeries).toBeGreaterThan(5);
+  const button = page.locator('#group-series');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => new URL(page.url()).searchParams.get('group')).toBe('1');
+  await page.locator('#search').fill('naruto');
+  const rows = page.locator('#anime-list > .item');
+  await expect(rows).toHaveCount(1);
+  const folded = page.locator('#anime-list > .series .item');
+  await expect(folded.first()).toBeHidden();
+  await page.locator('#anime-list > .series summary').click();
+  await expect(folded.first()).toBeVisible();
+  expect(1 + (await folded.count())).toBe(Number(await page.locator('#status-tabs .tab[data-status="all"] .tab__count').innerText()));
+  // A folded title opens like any other.
+  await folded.first().locator('.item__title').click();
+  await expect(page.locator('#details')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#details')).toBeHidden();
+  // Every title is still there, and the button is for the list view only.
+  await page.goto('/?group=1');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#show-all').click();
+  await expect(page.locator('#anime-list .item')).toHaveCount(total);
+  expect(await rows.count()).toBeLessThan(total - 50);
+  await page.locator('.view-toggle [data-view="grid"]').click();
+  await expect(button).toBeHidden();
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator('#anime-list .series')).toHaveCount(0);
+});
+
+test('when the list data cannot be loaded, the page says so and tries again', async ({ page }) => {
+  let down = true;
+  await page.route('**/data.json', (route) => (down ? route.abort() : route.continue()));
+  await page.goto('/');
+  const note = page.locator('#load-note');
+  await expect(note).toBeVisible({ timeout: 10_000 });
+  down = false;
+  await page.locator('#load-retry').click();
+  await expect(note).toBeHidden();
+  await page.locator('#search').fill('naruto');
+  await expect(page.locator('#result-count')).toContainText(/^\d+ of \d+ titles/);
+});
+
 test('the status tabs count what the other filters leave', async ({ page }) => {
   await ready(page);
   const watching = page.locator('#status-tabs .tab[data-status="watching"] .tab__count');
@@ -612,7 +684,7 @@ test('endless effects pause off screen and pick up in step when back', async ({ 
 
 test('the page never scrolls sideways, and the section links stay on one line, at any width', async ({ page }) => {
   await ready(page);
-  for (const width of [375, 640, 768, 800, 840, 960, 1100, 1280]) {
+  for (const width of [320, 344, 375, 640, 768, 800, 840, 960, 1100, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.locator('#top-list').scrollIntoViewIfNeeded();
     // The rings of perfect covers turn, so look over a good part of a turn (a quarter takes 1.25 s).

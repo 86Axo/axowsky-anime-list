@@ -45,14 +45,19 @@ function showBanner(message: string): void {
   banner.hidden = false;
 }
 
+/** Null when it cannot be loaded; a hiccup is tried again first (not a 404: that server has no API at all). */
 async function getJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+  for (let tries = 0; tries < 3; tries++) {
+    if (tries > 0) await new Promise((r) => setTimeout(r, 600 * tries));
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) return (await res.json()) as T;
+      if (res.ok || res.status === 404) return null;
+    } catch {
+      /* no connection right now */
+    }
   }
+  return null;
 }
 
 const [data, me, annRes, entRes] = await Promise.all([
@@ -69,10 +74,19 @@ let items: ListItem[] = mergeEntries(baseItems, entries);
 const annotations: AnnotationMap = sanitizeAnnotationMap(annRes?.annotations);
 const EMPTY: Annotation = sanitizeAnnotation({});
 
-if (baseItems.length === 0) showBanner('Could not load the list data.');
-else if (!me) showBanner('The API is not reachable here (it only runs on Cloudflare Pages or `npm run pages:dev`). Saving is disabled.');
-else if (!me.authenticated) showBanner('You are not signed in. Saving is disabled.');
-else {
+/** Why nothing can be saved here, or null. Saving without having seen the stored notes would wipe them. */
+const blocked: string | null =
+  baseItems.length === 0
+    ? 'The list could not be loaded, so saving is turned off. Reload the page to try again.'
+    : !me
+      ? 'The API is not reachable here (it only runs on Cloudflare Pages or `npm run pages:dev`). Saving is disabled.'
+      : !me.authenticated
+        ? 'You are not signed in. Saving is disabled.'
+        : !annRes?.annotations || !Array.isArray(entRes?.entries)
+          ? 'Your notes could not be loaded, so they are missing below and saving is turned off to keep them safe. Reload the page to try again.'
+          : null;
+if (blocked) showBanner(blocked);
+if (me?.authenticated) {
   $('adm-user').textContent = `Signed in as ${me.user ?? 'admin'}`;
   if (me.mode === 'github') {
     const logout = $<HTMLButtonElement>('adm-logout');
@@ -83,7 +97,7 @@ else {
     });
   }
 }
-const canSave = me?.authenticated === true;
+const canSave = blocked === null;
 
 // ── Annotation store ─────────────────────────────────────────────────────────
 
@@ -110,6 +124,9 @@ const progressInEffect = (item: ListItem): boolean => {
 const withCharacter = (name: string): Annotation[] =>
   Object.values(annotations).filter((a) => a.favoriteCharacter !== null && characterKey(a.favoriteCharacter) === characterKey(name));
 
+/** The stored notes are newer than the ones this page worked with. The newer ones are in `annotations` now. */
+class ChangedElsewhereError extends Error {}
+
 /** Save one annotation. Returns what the server stored, or throws with a readable message. */
 async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotation> {
   const was = storedKey(item);
@@ -124,13 +141,19 @@ async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotati
   const res = await fetch(`/api/annotations/${encodeURIComponent(target)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...next, aliases: aliasesFor(item, target) }),
+    body: JSON.stringify({ ...next, aliases: aliasesFor(item, target), baseUpdatedAt: annotations[target]?.updatedAt ?? null }),
   });
   if (!res.ok) {
-    const err = (await res.json().catch(() => null)) as { error?: string } | null;
+    const err = (await res.json().catch(() => null)) as { error?: string; current?: unknown } | null;
+    if (err?.current !== undefined) {
+      if (err.current === null) delete annotations[target];
+      else annotations[target] = sanitizeAnnotation(err.current);
+      throw new ChangedElsewhereError(err.error);
+    }
     throw new Error(err?.error ?? `HTTP ${res.status}`);
   }
-  const saved = sanitizeAnnotation(((await res.json()) as { annotation?: unknown }).annotation);
+  const answer = (await res.json()) as { annotation?: unknown; also?: string[] };
+  const saved = sanitizeAnnotation(answer.annotation);
   // Notes found under an older key (OA slug, or a previous MAL match) move to the new one.
   if (was && was !== target) {
     await fetch(`/api/annotations/${encodeURIComponent(was)}`, { method: 'DELETE' });
@@ -139,11 +162,33 @@ async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotati
   if (isEmptyAnnotation(saved)) delete annotations[target];
   else annotations[target] = saved;
   // The server gave the character this score in every other title, too.
-  if (saved.favoriteCharacter) {
-    for (const a of withCharacter(saved.favoriteCharacter)) a.favoriteCharacterScore = saved.favoriteCharacterScore;
+  for (const key of answer.also ?? []) {
+    const a = annotations[key];
+    if (!a) continue;
+    a.favoriteCharacterScore = saved.favoriteCharacterScore;
+    a.updatedAt = saved.updatedAt;
   }
   return saved;
 }
+
+/**
+ * Change one or two fields of a title's notes, keeping whatever else is stored, even if it is newer
+ * than this page. `fits` says whether the change still makes sense for the newer notes.
+ */
+async function patchAnnotation(item: ListItem, change: Partial<Annotation>, fits: (now: Annotation) => boolean = () => true): Promise<Annotation> {
+  try {
+    return await putAnnotation(item, { ...current(item), ...change });
+  } catch (err) {
+    if (!(err instanceof ChangedElsewhereError)) throw err;
+    if (!fits(current(item))) throw new Error(`The notes of “${item.title}” were changed in another tab or on another device.`);
+    return putAnnotation(item, { ...current(item), ...change });
+  }
+}
+
+// Leaving with unsaved changes asks first.
+window.addEventListener('beforeunload', (e) => {
+  if (list.querySelector('.adm-row[data-unsaved]') || touched.size > 0 || picked || pickEdits.size > 0) e.preventDefault();
+});
 
 function setStatus(node: HTMLElement, text: string, kind: 'ok' | 'error' | 'dirty' | '' = ''): void {
   node.textContent = text;
@@ -158,8 +203,10 @@ function showPanel(name: string): void {
   for (const b of tabButtons) b.setAttribute('aria-pressed', String(b.dataset.panel === name));
   $('panel-notes').hidden = name !== 'notes';
   $('panel-top').hidden = name !== 'top';
+  $('panel-picks').hidden = name !== 'picks';
   $('panel-add').hidden = name !== 'add';
   if (name === 'add') renderAddList();
+  if (name === 'picks') renderPicks();
   if (name === 'top') {
     if (touched.size === 0) loadGroups(); // pick up scores changed in the other tab
     renderTopPanel();
@@ -194,8 +241,11 @@ const picksToScore = (a: Annotation): boolean =>
   (a.favoriteCharacter !== null && a.favoriteCharacterScore === null) || (a.bestEpisode !== null && a.bestEpisodeScore === null);
 
 const rows = new Map<string, HTMLLIElement>();
-/** For each open or once-opened editor: take over a character's score that was saved in another title. */
-const followSavedScore = new Map<string, (key: string, was: number | null, score: number | null) => void>();
+/** For each open or once-opened editor: take over a score that was saved outside of it. */
+const followSavedScore = new Map<
+  string,
+  { character: (key: string, was: number | null, score: number | null) => void; episode: (was: number | null, score: number | null) => void }
+>();
 /** The list item each row (and its editor) was built for; hand-added ones are updated in place. */
 const rowItems = new Map<string, ListItem>();
 
@@ -287,12 +337,12 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   const episodeTitle = q<HTMLInputElement>('[name="bestEpisodeTitle"]');
   const episodeList = q<HTMLSelectElement>('[data-episode-list]');
   const characterHint = q<HTMLElement>('[data-character-hint]');
-  const edited = () => {
+  const changed = () => {
     delete status.dataset.kind;
     refresh();
   };
-  const characterScore = scoreField(q('[data-rate="character"]'), edited);
-  const episodeScore = scoreField(q('[data-rate="episode"]'), edited);
+  const characterScore = scoreField(q('[data-rate="character"]'), changed);
+  const episodeScore = scoreField(q('[data-rate="episode"]'), changed);
   const highlightBox = q<HTMLInputElement>('[data-highlight]');
   const noScoreBox = q<HTMLInputElement>('[data-noscore]');
   const scoreHint = q<HTMLElement>('[data-score-hint]');
@@ -397,7 +447,12 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     const shown = shownProgress(item);
     return p === null || p.status !== shown.status || p.watched !== shown.watched;
   };
-  const dirty = (): boolean => {
+  /** A picture that became available for an unchanged name is worth saving, but is no change of mine. */
+  const newPicture = (): boolean => {
+    const n = read();
+    return n.favoriteCharacterImage !== null && n.favoriteCharacterImage !== current(item).favoriteCharacterImage;
+  };
+  const edited = (): boolean => {
     const a = current(item);
     const n = read();
     return (
@@ -413,8 +468,6 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       n.noScore !== a.noScore ||
       n.review !== a.review ||
       n.favoriteCharacter !== a.favoriteCharacter ||
-      // A picture that became available for an unchanged name is worth saving too.
-      (n.favoriteCharacterImage !== null && n.favoriteCharacterImage !== a.favoriteCharacterImage) ||
       n.highlight !== a.highlight ||
       n.quote !== a.quote ||
       n.quoteBy !== a.quoteBy ||
@@ -504,10 +557,17 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     if (next !== null || characterScore.value() === known(scoredCharacter) || key === '') characterScore.set(next);
     scoredCharacter = key;
   }
-  followSavedScore.set(item.key, (key, was, score) => {
-    if (key !== scoredCharacter || characterScore.value() !== was) return;
-    characterScore.set(score);
-    refresh();
+  followSavedScore.set(item.key, {
+    character(key, was, score) {
+      if (key !== scoredCharacter || characterScore.value() !== was) return;
+      characterScore.set(score);
+      refresh();
+    },
+    episode(was, score) {
+      if (scoredEpisode !== current(item).bestEpisode || episodeScore.value() !== was) return;
+      episodeScore.set(score);
+      refresh();
+    },
   });
   /** A score belongs to its episode: another episode starts without one, the saved one gets its own back. */
   let scoredEpisode: number | null = null;
@@ -556,7 +616,8 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     renderCast();
     episodeList.value = episodeNames.has(n.bestEpisode ?? 0) ? String(n.bestEpisode) : '';
 
-    const isDirty = dirty();
+    const mine = edited();
+    const isDirty = mine || newPicture();
     const wrongEpisode = episodeProblem();
     saveBtn.disabled = !canSave || !isDirty || progressInvalid() || wrongEpisode !== null || pickScoreInvalid();
     discardBtn.disabled = !isDirty;
@@ -567,13 +628,15 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
         (progressInEffect(item)
           ? 'The page shows your change until your list there says something new for this title.'
           : 'A change here shows on the page until your list there says something new for this title.');
-    if (scoreInvalid() || pickScoreInvalid()) setStatus(status, 'The score must be a whole number from 1 to 100.', 'error');
+    if (blocked) setStatus(status, me?.authenticated ? 'Saving is turned off: see the note at the top of the page.' : 'Saving is disabled.', 'error');
+    else if (scoreInvalid() || pickScoreInvalid()) setStatus(status, 'The score must be a whole number from 1 to 100.', 'error');
     else if (progressInvalid())
       setStatus(status, total ? `Episodes watched must be a whole number from 0 to ${total}.` : 'Episodes watched must be 0 or more.', 'error');
     else if (wrongEpisode) setStatus(status, wrongEpisode, 'error');
     else if (isDirty) setStatus(status, 'Unsaved changes', 'dirty');
     else if (status.dataset.kind !== 'ok') setStatus(status, '');
     row.toggleAttribute('data-dirty', isDirty);
+    row.toggleAttribute('data-unsaved', mine);
   }
 
   function fill(): void {
@@ -617,15 +680,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       const saved = await putAnnotation(item, next);
       fill();
       updateHead(item);
-      // One score per character: the other titles with them follow, in their rows and open editors.
-      if (name && was !== saved.favoriteCharacterScore) {
-        const key = characterKey(name);
-        for (const other of items) {
-          const theirs = current(other).favoriteCharacter;
-          if (other !== item && rows.has(other.key) && theirs && characterKey(theirs) === key) updateHead(other);
-        }
-        for (const [k, follow] of followSavedScore) if (k !== item.key) follow(key, was, saved.favoriteCharacterScore);
-      }
+      if (name && was !== saved.favoriteCharacterScore) spreadCharacterScore(name, was, saved.favoriteCharacterScore, item);
       applyFilter();
       setStatus(
         status,
@@ -633,8 +688,15 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
         'ok',
       );
     } catch (err) {
-      setStatus(status, `Not saved: ${(err as Error).message}`, 'error');
       refresh();
+      if (err instanceof ChangedElsewhereError) {
+        updateHead(item);
+        setStatus(
+          status,
+          'Not saved: these notes were changed in another tab or on another device. “Discard changes” shows the newer version, “Save” replaces it with yours.',
+          'error',
+        );
+      } else setStatus(status, `Not saved: ${(err as Error).message}`, 'error');
     }
   }
 
@@ -749,6 +811,16 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     });
   }
   return form;
+}
+
+/** One score per character: the other titles with them follow, in their rows and open editors. */
+function spreadCharacterScore(name: string, was: number | null, score: number | null, except?: ListItem): void {
+  const key = characterKey(name);
+  for (const other of items) {
+    const theirs = current(other).favoriteCharacter;
+    if (other !== except && theirs && characterKey(theirs) === key) updateHead(other);
+  }
+  for (const [k, follow] of followSavedScore) if (k !== except?.key) follow.character(key, was, score);
 }
 
 /** A small cover, or the first letter when there is none. */
@@ -940,13 +1012,12 @@ function renderTopPanel(focus?: { key: string; up: boolean }): void {
 
 /** Write the given position (or none) for every title of the listed groups whose stored value differs. */
 async function saveOrder(scores: number[], position: (index: number) => number | null, done: string): Promise<void> {
-  const jobs: { item: ListItem; next: Annotation }[] = [];
+  const jobs: { item: ListItem; topOrder: number | null }[] = [];
   for (const group of groups.filter((g) => scores.includes(g.score))) {
     group.keys.forEach((key, idx) => {
       const item = byKey.get(key)!;
-      const a = current(item);
       const topOrder = position(idx);
-      if (a.topOrder !== topOrder) jobs.push({ item, next: { ...a, topOrder } });
+      if (current(item).topOrder !== topOrder) jobs.push({ item, topOrder });
     });
   }
   topSave.disabled = true;
@@ -955,7 +1026,7 @@ async function saveOrder(scores: number[], position: (index: number) => number |
     let n = 0;
     for (const job of jobs) {
       setStatus(topStatus, `Saving ${++n} of ${jobs.length}…`);
-      await putAnnotation(job.item, job.next);
+      await patchAnnotation(job.item, { topOrder: job.topOrder });
     }
     loadGroups();
     renderTopPanel();
@@ -978,6 +1049,179 @@ topReset.addEventListener('click', () =>
 );
 topReset.disabled = !canSave;
 loadGroups();
+
+// ── Score picks ──────────────────────────────────────────────────────────────
+
+const pickList = $<HTMLUListElement>('pk-list');
+const pickKinds = [...document.querySelectorAll<HTMLButtonElement>('[data-pick-kind]')];
+const pickSearch = $<HTMLInputElement>('pk-search');
+const pickOpenOnly = $<HTMLInputElement>('pk-open');
+const pickSave = $<HTMLButtonElement>('pk-save');
+const pickDiscard = $<HTMLButtonElement>('pk-discard');
+const pickStatus = $('pk-status');
+const pickTemplate = $<HTMLTemplateElement>('pk-row');
+
+type PickKind = 'character' | 'episode';
+interface ToScore {
+  id: string;
+  kind: PickKind;
+  name: string;
+  image: string | null;
+  episode: number | null;
+  /** The titles it was picked for, best rated first. The score is saved with the first one. */
+  titles: ListItem[];
+  score: number | null;
+}
+let pickKind: PickKind = 'character';
+/** Scores typed or moved here and not saved yet; NaN while what is typed is no score. */
+const pickEdits = new Map<string, { pick: ToScore; score: number | null }>();
+
+/** Every favorite character (once, whatever the number of titles) and every best episode, in the order of my scores for the titles. */
+function allPicks(): ToScore[] {
+  const found = new Map<string, ToScore>();
+  const ranked = annotate(items, annotations).sort((a, b) => (b.final ?? -1) - (a.final ?? -1) || a.title.localeCompare(b.title));
+  for (const { key } of ranked) {
+    const item = byKey.get(key)!;
+    const a = current(item);
+    if (a.favoriteCharacter) {
+      const id = `character ${characterKey(a.favoriteCharacter)}`;
+      const known = found.get(id);
+      if (known) {
+        known.titles.push(item);
+        known.image ??= a.favoriteCharacterImage;
+      } else {
+        found.set(id, { id, kind: 'character', name: a.favoriteCharacter, image: a.favoriteCharacterImage, episode: null, titles: [item], score: a.favoriteCharacterScore });
+      }
+    }
+    if (a.bestEpisode) {
+      const id = `episode ${key} ${a.bestEpisode}`;
+      found.set(id, { id, kind: 'episode', name: a.bestEpisodeTitle ?? `Episode ${a.bestEpisode}`, image: null, episode: a.bestEpisode, titles: [item], score: a.bestEpisodeScore });
+    }
+  }
+  return [...found.values()];
+}
+
+function pickRow(pick: ToScore): HTMLLIElement {
+  const li = (pickTemplate.content.cloneNode(true) as DocumentFragment).querySelector('li')!;
+  const face = li.querySelector<HTMLElement>('.pk-row__face')!;
+  if (pick.episode) face.append(el('span', 'pk-row__ep', String(pick.episode)));
+  else if (pick.image) {
+    const img = el('img', 'fav__avatar');
+    img.src = pick.image;
+    img.alt = '';
+    img.width = img.height = 40;
+    img.loading = 'lazy';
+    face.append(img);
+  } else face.append(el('span', 'pk-row__ep', pick.name.slice(0, 1).toUpperCase()));
+  li.querySelector('.pk-row__name')!.textContent = pick.name;
+  const where = li.querySelector('.pk-row__titles')!;
+  where.append(titleEl('', pick.titles[0]!));
+  if (pick.titles.length > 1) where.append(` +${pick.titles.length - 1} more`);
+
+  const field = scoreField(li.querySelector<HTMLElement>('[data-rate]')!, () => {
+    const score = field.value();
+    if (score === pick.score) pickEdits.delete(pick.id);
+    else pickEdits.set(pick.id, { pick, score });
+    show();
+    refreshPickActions();
+  });
+  const show = () => {
+    field.show(true);
+    li.toggleAttribute('data-unsaved', pickEdits.has(pick.id));
+  };
+  for (const input of li.querySelectorAll('input')) {
+    input.setAttribute('aria-label', `Score of ${pick.name}, 1 to 100${input.type === 'range' ? ' (slider)' : ''}`);
+  }
+  const edit = pickEdits.get(pick.id);
+  field.set(edit && !Number.isNaN(edit.score) ? edit.score : pick.score);
+  show();
+  return li;
+}
+
+function refreshPickActions(): void {
+  const wrong = [...pickEdits.values()].filter((e) => Number.isNaN(e.score)).length;
+  const n = pickEdits.size;
+  pickSave.textContent = n > 0 ? `Save ${n} score${n === 1 ? '' : 's'}` : 'Save scores';
+  pickSave.disabled = !canSave || n === 0 || wrong > 0;
+  pickDiscard.disabled = n === 0;
+  if (wrong > 0) setStatus(pickStatus, 'The score must be a whole number from 1 to 100.', 'error');
+  else if (n > 0) setStatus(pickStatus, 'Unsaved scores', 'dirty');
+  else if (pickStatus.dataset.kind !== 'ok') setStatus(pickStatus, '');
+}
+
+function renderPicks(): void {
+  // What is typed but no score has nowhere to be shown again.
+  for (const [id, e] of pickEdits) if (Number.isNaN(e.score)) pickEdits.delete(id);
+  const picks = allPicks();
+  const tokens = pickSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
+  for (const b of pickKinds) {
+    const kind = b.dataset.pickKind as PickKind;
+    b.setAttribute('aria-pressed', String(kind === pickKind));
+    b.querySelector('.tab__count')!.textContent = String(picks.filter((p) => p.kind === kind).length);
+  }
+  const ofKind = picks.filter((p) => p.kind === pickKind);
+  const shown = ofKind.filter((p) => {
+    const hay = [p.name, ...p.titles.flatMap((t) => [t.title, t.titleEn ?? ''])].join(' ').toLowerCase();
+    return (!pickOpenOnly.checked || p.score === null || pickEdits.has(p.id)) && tokens.every((t) => hay.includes(t));
+  });
+  pickList.replaceChildren(...shown.map(pickRow));
+  const none = $('pk-none');
+  none.hidden = shown.length > 0;
+  const what = pickKind === 'character' ? 'favorite character' : 'best episode';
+  none.textContent =
+    ofKind.length === 0
+      ? `No ${what} picked yet. Pick one in “Notes and scores”.`
+      : tokens.length > 0
+        ? 'Nothing matches this search.'
+        : `Every ${what} has a score. Untick “Without a score only” to change one.`;
+  $('pk-count').textContent = `${ofKind.filter((p) => p.score !== null).length} of ${ofKind.length} scored`;
+  refreshPickActions();
+}
+
+for (const b of pickKinds) {
+  b.addEventListener('click', () => {
+    pickKind = b.dataset.pickKind as PickKind;
+    renderPicks();
+  });
+}
+pickSearch.addEventListener('input', renderPicks);
+pickOpenOnly.addEventListener('change', renderPicks);
+pickDiscard.addEventListener('click', () => {
+  pickEdits.clear();
+  setStatus(pickStatus, '');
+  renderPicks();
+});
+pickSave.addEventListener('click', async () => {
+  const jobs = [...pickEdits];
+  pickSave.disabled = pickDiscard.disabled = true;
+  pickList.inert = true;
+  let n = 0;
+  let problem = '';
+  try {
+    for (const [id, { pick, score }] of jobs) {
+      setStatus(pickStatus, `Saving ${n + 1} of ${jobs.length}…`);
+      const item = pick.titles[0]!;
+      if (pick.kind === 'character') {
+        const key = characterKey(pick.name);
+        await patchAnnotation(item, { favoriteCharacterScore: score }, (now) => characterKey(now.favoriteCharacter ?? '') === key);
+        spreadCharacterScore(pick.name, pick.score, score);
+      } else {
+        await patchAnnotation(item, { bestEpisodeScore: score }, (now) => now.bestEpisode === pick.episode);
+        followSavedScore.get(item.key)?.episode(pick.score, score);
+        updateHead(item);
+      }
+      pickEdits.delete(id);
+      n++;
+    }
+  } catch (err) {
+    problem = (err as Error).message;
+  }
+  pickList.inert = false;
+  applyFilter();
+  renderPicks();
+  if (problem) setStatus(pickStatus, `${n > 0 ? `Saved ${n}, the rest not` : 'Not saved'}: ${problem}`, 'error');
+  else setStatus(pickStatus, n === 1 ? 'Score saved.' : `${n} scores saved.`, 'ok');
+});
 
 // ── Add anime ────────────────────────────────────────────────────────────────
 
@@ -1151,7 +1395,7 @@ addForm.addEventListener('submit', async (e) => {
     setEntries([...entries.filter((x) => x.malId !== saved.malId), saved]);
     const item = byKey.get(`mal:${saved.malId}`);
     if (item && typeof score === 'number') {
-      await putAnnotation(item, { ...current(item), refinedScore: score });
+      await patchAnnotation(item, { refinedScore: score });
       updateHead(item);
     }
     const title = saved.title;

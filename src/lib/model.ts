@@ -319,19 +319,25 @@ export function hotTakes(items: ViewItem[], n = 5, min = 5): HotTakes {
 
 /**
  * My best-rated titles in each of the most common genres (most common among titles I have
- * started). Genres with nothing rated are left out. `count` is every title in the genre, Plan
- * to Watch included, so it matches the list the card links to.
+ * started). Every title shows once: the genres take turns, each picking its best title still
+ * free, so a strong title in five genres does not fill five cards. Genres with nothing rated are
+ * left out. `count` is every title in the genre, Plan to Watch included, so it matches the list
+ * the card links to.
  */
 export function bestByGenre(items: ViewItem[], genres = 8, per = 3): { genre: string; count: number; items: ViewItem[] }[] {
-  const ranked = rankRated(items);
-  return genreCounts(items)
+  const free = new Set(rankRated(items)); // a Set keeps the order: best first
+  const cards = genreCounts(items)
     .slice(0, genres)
-    .map((g) => ({
-      genre: g.name,
-      count: items.filter((i) => i.genres.includes(g.name)).length,
-      items: ranked.filter((i) => i.genres.includes(g.name)).slice(0, per),
-    }))
-    .filter((g) => g.items.length > 0);
+    .map((g) => ({ genre: g.name, count: items.filter((i) => i.genres.includes(g.name)).length, items: [] as ViewItem[] }));
+  for (let turn = 0; turn < per; turn++) {
+    for (const card of cards) {
+      const pick = [...free].find((i) => i.genres.includes(card.genre));
+      if (!pick) continue;
+      card.items.push(pick);
+      free.delete(pick);
+    }
+  }
+  return cards.filter((g) => g.items.length > 0);
 }
 
 // ── Favorite characters ──────────────────────────────────────────────────────
