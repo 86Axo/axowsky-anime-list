@@ -17,6 +17,7 @@ import {
   bestEpisodes,
   communityOf,
   computeStats,
+  drawPool,
   favoriteCharacters,
   hotTakes,
   inProgress,
@@ -132,7 +133,9 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
 
   <main id="top-of-page">
     <section class="hero" aria-labelledby="profile-name">
-      <div class="hero__covers" id="hero-covers" aria-hidden="true" set:html={renderHeroCovers(top)} />
+      <div class="hero__covers" aria-hidden="true">
+        <div class="hero__wall" id="hero-covers" set:html={renderHeroCovers(top)} />
+      </div>
       <div class="wrap hero__inner">
         <div class="profile">
           <img class="avatar" src="/avatar.webp" width="64" height="64" alt="" decoding="async" fetchpriority="high" />
@@ -143,10 +146,16 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
               <a href={SITE.oa.listUrl} target="_blank" rel="noopener">OglądajAnime</a>, details from{' '}
               <a href={mainSource.url} target="_blank" rel="noopener">{mainSource.name}</a>.
             </p>
-            <a class="hero__jump" href="#list">
-              <span>Browse all <span id="hero-count">{items.length}</span> titles</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
-            </a>
+            <p class="hero__actions">
+              <a class="hero__jump" href="#list">
+                <span>Browse all <span id="hero-count">{items.length}</span> titles</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
+              </a>
+              <button class="hero__draw" id="hero-draw" type="button" title="A random title from my best, A+ and up" hidden={drawPool(items).length < 5}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="11" height="15" rx="2" transform="rotate(-10 9 13.5)"></rect><path d="M12.5 3.6l5.6 1.2a2 2 0 0 1 1.5 2.4l-2.3 10.6"></path></svg>
+                <span>Draw an anime</span>
+              </button>
+            </p>
           </div>
         </div>
         <dl class="stats" id="stats" set:html={renderStats(stats)} />

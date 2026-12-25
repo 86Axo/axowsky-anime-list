@@ -76,7 +76,8 @@ test('follows the system theme when no choice was made', async ({ page }) => {
 
 test('the header backdrop drifts in a seamless loop, and stands still when motion is reduced', async ({ page }) => {
   await ready(page);
-  const track = page.locator('#hero-covers .hero__track');
+  // The row that comes with the page; a wide window adds one above and one below.
+  const track = page.locator('#hero-covers .hero__track:not(.hero__track--above, .hero__track--below)');
   await expect(page.locator('#hero-covers')).toBeVisible();
   expect(await track.evaluate((el) => getComputedStyle(el).animationName)).toBe('hero-drift');
   // It really moves, and to the right.
@@ -864,4 +865,115 @@ test('on a touch screen the bar’s small buttons take taps a little outside wha
     page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest<HTMLElement>('[data-titles]:not(html)')?.dataset.titles, [x, y]);
   expect(await titlesAt(en.x + en.width + 8, en.y + en.height / 2)).toBe('en');
   expect(await titlesAt(en.x - 3, en.y + en.height / 2)).toBe('romaji');
+});
+
+/** Notes of our own: sixty titles from 100 down to 91, the rest without a score, whatever the data. */
+async function goodScores(page: Page): Promise<void> {
+  const { items } = (await (await page.request.get('/data.json')).json()) as { items: { key: string; malId: number | null; image: string | null }[] };
+  const good = items.filter((i) => i.malId && i.image).slice(0, 60);
+  const annotations = Object.fromEntries([
+    ...items.map((i) => [i.key, { noScore: true }] as const),
+    ...good.map((i, n) => [i.key, { refinedScore: 100 - Math.floor(n / 6), favoriteCharacter: `Hero ${n}`, favoriteCharacterScore: 90, bestEpisode: 3 }] as const),
+  ]);
+  await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
+}
+
+test('on a computer the header becomes a wall of covers; a phone keeps the strip', async ({ page, isMobile }) => {
+  await goodScores(page);
+  await ready(page);
+  const rows = page.locator('#hero-covers .hero__track');
+  if (isMobile) {
+    await expect(rows).toHaveCount(1);
+    return;
+  }
+  await expect(rows).toHaveCount(3);
+  // No cover twice within the wall, apart from the second half of each row, which closes the loop.
+  const covers = await rows.evaluateAll((all) =>
+    all.map((r) => {
+      const src = [...r.querySelectorAll('img')].map((i) => i.src);
+      return { same: src.slice(0, src.length / 2).join() === src.slice(src.length / 2).join(), titles: [...new Set(src)], width: r.scrollWidth / 2 };
+    }),
+  );
+  expect(covers.every((r) => r.same)).toBe(true);
+  expect(new Set(covers.flatMap((r) => r.titles)).size).toBe(10 + 12 + 12);
+  expect(Math.min(...covers.map((r) => r.width))).toBeGreaterThan(page.viewportSize()!.width);
+  // The outer rows flow against the middle one.
+  const directions = await rows.evaluateAll((all) => all.map((r) => getComputedStyle(r).animationDirection));
+  expect(directions).toEqual(['reverse', 'normal', 'reverse']);
+  // It leans after the mouse and comes back to rest.
+  const lean = () => page.locator('#hero-covers').evaluate((el) => (el as HTMLElement).style.rotate);
+  await expect(async () => {
+    await page.mouse.move(200, 200);
+    await page.mouse.move(1000, 300);
+    await expect.poll(lean, { timeout: 300 }).toContain('deg');
+  }).toPass({ timeout: 8000 });
+  await page.locator('#list').scrollIntoViewIfNeeded();
+  await page.mouse.move(600, 400);
+  await expect.poll(lean).toBe('');
+  // Out of sight, all three rows stand still.
+  await expect.poll(() => rows.evaluateAll((all) => all.every((r) => r.getAnimations().every((a) => a.playState === 'paused')))).toBe(true);
+});
+
+test('drawing an anime: a card from my best titles, its other side, another one, its details', async ({ page }) => {
+  await goodScores(page);
+  await ready(page);
+  await page.locator('#hero-draw').click();
+  const stage = page.locator('dialog.draw');
+  const title = stage.locator('.draw__title');
+  await expect(stage).toHaveAttribute('data-open', '', { timeout: 15_000 });
+  await expect(stage).toHaveAttribute('data-tier', /^(sp|s)$/);
+  const first = (await title.textContent())!;
+  expect(first.length).toBeGreaterThan(0);
+  await expect(stage.locator('[role=status]')).toContainText(`${first}. My score`);
+  // The side under the cover: the score, the character, the episode.
+  const info = stage.locator('.draw__info');
+  await stage.locator('.draw__card').click();
+  await expect(info.locator('.draw__score strong')).toHaveText(/^(100|9\d)$/);
+  await expect(info).toContainText('Favorite character');
+  await expect(info).toContainText('Best episode');
+  // Another card; a click while it is being dealt skips the show.
+  await stage.getByRole('button', { name: 'Draw again' }).click();
+  await expect(stage).not.toHaveAttribute('data-open', '');
+  await expect(async () => {
+    if ((await stage.getAttribute('data-open')) === null) await page.mouse.click(5, 300);
+    await expect(stage).toHaveAttribute('data-open', '', { timeout: 100 });
+  }).toPass({ timeout: 15_000 });
+  await expect(title).not.toHaveText(first);
+  const second = (await title.textContent())!;
+  await stage.getByRole('button', { name: 'Details' }).click();
+  await expect(stage).not.toBeVisible();
+  await expect(page.locator('.details__title')).toContainText(second);
+});
+
+test('drawing an anime with reduced motion shows the card at once; Escape closes it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await goodScores(page);
+  await ready(page);
+  await page.locator('#hero-draw').click();
+  const stage = page.locator('dialog.draw');
+  await expect(stage).toHaveAttribute('data-open', '', { timeout: 6000 });
+  const results = await new AxeBuilder({ page }).include('dialog.draw').analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(stage).not.toBeVisible();
+  await expect(page.locator('#hero-draw')).toBeFocused();
+});
+
+test('an S+ cover in the Top 10 tilts under the mouse like a foil card, and lies flat again', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'mouse only');
+  await goodScores(page);
+  await ready(page);
+  const cover = page.locator('#top-list .top-item--top .top-item__cover').first();
+  await cover.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200); // the podium rises first
+  const box = (await cover.boundingBox())!;
+  await expect(async () => {
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6);
+    await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.2);
+    await expect(cover.locator('.foil')).toHaveCount(1, { timeout: 200 });
+    expect(await cover.evaluate((el) => (el as HTMLElement).style.rotate)).toContain('deg');
+  }).toPass({ timeout: 5000 });
+  await page.mouse.move(2, 2);
+  await expect(cover.locator('.foil')).toHaveCount(0);
+  expect(await cover.evaluate((el) => (el as HTMLElement).style.rotate)).toBe('');
 });

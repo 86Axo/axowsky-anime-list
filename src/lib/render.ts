@@ -82,7 +82,7 @@ export function renderHeroCovers(items: ViewItem[]): string {
 const STAR = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>`;
 
 /** My score for a character or an episode: just the number, on a small chip in its tier's color. */
-function scoreChip(score: number | null): string {
+export function scoreChip(score: number | null): string {
   const tier = tierFor(score);
   return tier
     ? `<span class="score-chip" data-tier="${tier.id}" title="${esc(`My score: ${score} · ${score === PERFECT_SCORE ? PERFECT_LABEL : tier.label}`)}"><span class="vh">My score </span>${score}</span>`

@@ -94,8 +94,8 @@ textarea {
   position: sticky;
   inset-block-start: 0;
   z-index: 10;
-  /* Nearly solid instead of blurred: a blur is worked out anew on every frame of scrolling. */
-  background: color-mix(in oklch, var(--bg) 97%, transparent);
+  /* Solid instead of blurred: a blur is worked out anew on every frame of scrolling. */
+  background: var(--bg);
   border-block-end: 1px solid var(--border);
 }
 .topbar__inner {
@@ -342,12 +342,37 @@ html[data-titles='en'] .t-en {
 .profile__sub a:hover {
   text-decoration-color: currentColor;
 }
-/* The list is far down the page: a way straight to it, right under the name. */
+/* The list is far down the page: a way straight to it, right under the name; and a card to draw. */
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
+}
+.hero__draw {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--bg) 70%, transparent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.hero__draw:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.hero__draw svg {
+  color: var(--accent);
+}
 .hero__jump {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  margin-block-start: 0.75rem;
   padding: 0.4375rem 0.875rem;
   background: var(--text);
   border-radius: 999px;
@@ -414,6 +439,14 @@ html[data-titles='en'] .t-en {
     inline-size: 3.25rem;
     block-size: 3.25rem;
     font-size: 1.375rem;
+  }
+  /* Under the avatar as well, so both buttons fit on one line; the avatar moves up beside the name. */
+  .hero__actions {
+    margin-block-start: 1rem;
+    margin-inline-start: -4.5rem;
+  }
+  .profile {
+    align-items: flex-start;
   }
 }
 
@@ -1741,7 +1774,7 @@ a.bars__label:hover .bars__name {
   place-items: center;
   inline-size: 2.75rem;
   block-size: 2.75rem;
-  background: color-mix(in oklch, var(--surface) 97%, transparent);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 50%;
   box-shadow: 0 6px 20px oklch(0 0 0 / 0.25);
@@ -2077,11 +2110,100 @@ a.bars__label:hover .bars__name {
     margin-inline-end: 0.5rem;
   }
 }
+/*
+ * A computer: the covers make a tilted wall behind the whole first screen. The middle row is the
+ * same track as above; the rows above and below come from src/scripts/wall.ts. The text keeps a
+ * calm background: faint covers on its side, and nearly none behind the stats at the bottom.
+ */
+@media (min-width: 60rem) {
+  .hero {
+    display: flex;
+    min-block-size: min(calc(100svh - 3.25rem), 58rem);
+  }
+  .hero__inner {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .hero__inner .profile {
+    margin-block: auto;
+  }
+  .hero__covers {
+    --cover: calc(max(13vw, 12rem) * 1.4133);
+    display: grid;
+    /* One column as wide as the header, whatever the rows measure: the wall turns round its middle. */
+    grid-template-columns: 100%;
+    align-content: center;
+    padding: 0;
+    opacity: 0.62;
+    perspective: 70rem;
+    mask-image: linear-gradient(to right, oklch(0 0 0 / 0.2) 0, oklch(0 0 0 / 0.2) var(--text-end), #000 calc(var(--text-end) + 16rem)),
+      linear-gradient(to bottom, #000 calc(100% - 21rem), oklch(0 0 0 / 0.09) calc(100% - 12.5rem));
+  }
+  .hero__wall {
+    position: relative;
+    /* The mouse moves translate and rotate (wall.ts); this tilt stays. */
+    transform: rotateX(18deg) rotateZ(-7deg) scale(1.16);
+    transition: translate 0.7s ease-out, rotate 0.7s ease-out;
+  }
+  .hero__track img {
+    margin-inline-end: 1rem;
+  }
+  /* They hang on the middle row, outside the layout: adding them moves nothing on the page. */
+  .hero__track--above,
+  .hero__track--below {
+    position: absolute;
+    inset-inline-start: 0;
+    animation-duration: 84s;
+    animation-direction: reverse;
+  }
+  .hero__track--above {
+    inset-block-end: calc(100% + 1rem);
+  }
+  .hero__track--below {
+    inset-block-start: calc(100% + 1rem);
+    animation-duration: 72s;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .hero__track {
     animation: none;
     transform: translateX(-25%);
   }
+}
+
+/* ── Holographic foil on S+ covers (src/scripts/holo.ts): it follows the mouse ── */
+@property --foil-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --foil-y {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+.foil {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  transition: opacity 0.3s ease-out;
+  background:
+    radial-gradient(farthest-corner at var(--foil-x) var(--foil-y), oklch(1 0 0 / 0.32), transparent 55%),
+    repeating-linear-gradient(
+        115deg,
+        oklch(0.55 0.2 340 / 0.5) 0%,
+        oklch(0.6 0.17 60 / 0.5) 7%,
+        oklch(0.62 0.17 140 / 0.5) 14%,
+        oklch(0.6 0.15 220 / 0.5) 21%,
+        oklch(0.5 0.22 300 / 0.5) 28%,
+        oklch(0.55 0.2 340 / 0.5) 35%
+      )
+      var(--foil-x) var(--foil-y) / 260% 260%;
 }
 
 /* ── List rows: room around the cover, so rings and tints are never cut off ── */

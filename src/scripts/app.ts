@@ -4,6 +4,7 @@ import {
   annotate,
   bestByGenre,
   computeStats,
+  drawPool,
   bestEpisodes,
   favoriteCharacters,
   hotTakes,
@@ -53,6 +54,7 @@ import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import type { TierTiles } from './tier-tiles';
+import type { Wall } from './wall';
 import { initThemeToggle, initTitlesToggle } from './theme';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -475,6 +477,49 @@ document.addEventListener('click', (e) => {
   commit();
   holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
+// ── Draw an anime ────────────────────────────────────────────────────────────
+const drawBtn = $<HTMLButtonElement>('hero-draw');
+drawBtn.addEventListener('pointerenter', () => void import('./draw').catch(() => undefined), { once: true });
+drawBtn.addEventListener('click', () => {
+  const pool = drawPool(items);
+  import('./draw').then(
+    (m) => m.openDraw(pool, (item) => showDetails(item, null)),
+    // The show could not be fetched: at least the title.
+    () => showDetails(pool[Math.floor(Math.random() * pool.length)]!, null),
+  );
+});
+
+// ── The wall of covers in the header (wide screens) ──────────────────────────
+let wall: Wall | null = null;
+{
+  const wide = window.matchMedia('(min-width: 60rem)');
+  const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  const build = () => {
+    if (!wide.matches || saving) return;
+    wide.removeEventListener('change', build);
+    // After everything the page needs first.
+    const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
+    idle(() =>
+      import('./wall').then(
+        (m) => (wall = m.buildWall(document.querySelector<HTMLElement>('.hero')!, $('hero-covers'), items)),
+        () => undefined, // the middle row alone is a header as well
+      ),
+    );
+  };
+  wide.addEventListener('change', build);
+  if (document.readyState === 'complete') build();
+  else window.addEventListener('load', build, { once: true });
+}
+
+// ── Holographic S+ covers in the Top 10 (mouse only) ─────────────────────────
+$('top-list').addEventListener('pointerover', (e) => {
+  // The whole card reacts, like the lift does: its title's button lies over the cover.
+  const card = (e.target as Element).closest<HTMLElement>('.top-item--top');
+  const box = card?.querySelector<HTMLElement>('.top-item__cover');
+  if (!card || !box || e.pointerType !== 'mouse' || reducedMotion.matches) return;
+  import('./holo').then((m) => card.matches(':hover') && m.holo(box, card), () => undefined);
 });
 
 // ── Scores by tier: a tile for every title ───────────────────────────────────
@@ -913,6 +958,8 @@ function renderAll(): void {
   $('top-list').innerHTML = renderTop(top);
   pictureBtn.hidden = top.length === 0;
   $('hero-covers').innerHTML = renderHeroCovers(top);
+  wall?.fill(items);
+  drawBtn.hidden = drawPool(items).length < 5;
   tierChart.innerHTML = renderTierChart(tierCounts(items));
   tiles?.draw(items);
   $('type-chart').innerHTML = renderTypeChart(items);

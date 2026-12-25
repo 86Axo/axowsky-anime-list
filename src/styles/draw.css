@@ -1,0 +1,273 @@
+/* The stage for drawing a card (src/scripts/draw.ts, which brings this stylesheet along). */
+.draw {
+  /* Dark in both themes: the light is the point. */
+  color-scheme: dark;
+  --w: min(18.75rem, 74vw, calc((100dvh - 15.5rem) * 0.7077));
+  --glow: var(--tier-solid, oklch(0.6 0.03 295));
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: oklch(0.12 0.015 295 / 0.96);
+  color: var(--text);
+}
+.draw::backdrop {
+  background: none;
+}
+.draw__stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  /* The first row at least as high as the close button, so the card never slides under it. */
+  grid-template-rows: minmax(2.75rem, 1fr) auto auto minmax(0, 1fr);
+  justify-items: center;
+  gap: 1.25rem;
+  overflow: auto;
+}
+/* The light behind the card: a glow, and rays that turn. */
+.draw__light {
+  position: absolute;
+  inset-block-start: 45%;
+  inset-inline-start: 50%;
+  inline-size: 120vmax;
+  aspect-ratio: 1;
+  margin: -60vmax 0 0 -60vmax;
+  opacity: 0;
+  pointer-events: none;
+}
+.draw__light::before,
+.draw__light::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.draw__light::before {
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--glow) 55%, transparent), color-mix(in oklch, var(--glow) 18%, transparent) 32%, transparent 62%);
+}
+.draw__light::after {
+  background: repeating-conic-gradient(color-mix(in oklch, var(--glow) 34%, transparent) 0deg 5deg, transparent 9deg 18deg, color-mix(in oklch, var(--glow) 20%, transparent) 22deg 24deg, transparent 27deg 36deg);
+  mask-image: radial-gradient(closest-side, transparent 12%, #000 24%, transparent 78%);
+  animation: draw-rays 40s linear infinite;
+}
+@keyframes draw-rays {
+  to {
+    transform: rotate(1turn);
+  }
+}
+/* The streak that falls on the card and tells the tier before the card does. */
+.draw__streak {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  inline-size: 22rem;
+  margin-inline-start: -11rem;
+  background: radial-gradient(closest-side, oklch(1 0 0 / 0.9), color-mix(in oklch, var(--glow) 90%, white) 14%, color-mix(in oklch, var(--glow) 40%, transparent) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.draw__ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid color-mix(in oklch, var(--glow) 60%, white);
+  border-radius: 1.125rem;
+  opacity: 0;
+  pointer-events: none;
+}
+.draw__place {
+  position: relative;
+  grid-row: 2;
+  perspective: 1200px;
+}
+.draw__card {
+  position: relative;
+  display: block;
+  inline-size: var(--w);
+  aspect-ratio: 460 / 650;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transform-style: preserve-3d;
+}
+.draw__card:focus-visible {
+  outline-offset: 8px;
+  border-radius: 1rem;
+}
+.draw__turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.draw__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  backface-visibility: hidden;
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--glow) 85%, white), 0 0 3.5rem -0.5rem color-mix(in oklch, var(--glow) 80%, transparent), 0 2rem 4rem -2rem #000;
+}
+.draw__face--cover {
+  transform: rotateY(180deg);
+  background: var(--surface-2);
+}
+.draw__face--cover img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+/* Before it is known: the card's back, with the page's sign. */
+.draw__face--back {
+  background:
+    radial-gradient(circle at 50% 50%, oklch(0.42 0.13 305), transparent 62%),
+    repeating-linear-gradient(45deg, oklch(0.27 0.06 300) 0 2px, transparent 2px 12px),
+    repeating-linear-gradient(-45deg, oklch(0.27 0.06 300) 0 2px, transparent 2px 12px),
+    oklch(0.2 0.045 300);
+}
+.draw__sign {
+  position: absolute;
+  inset: 0.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid oklch(0.62 0.12 305 / 0.7);
+  border-radius: 0.625rem;
+  color: oklch(0.86 0.09 305);
+}
+.draw__sign svg {
+  inline-size: 42%;
+  block-size: auto;
+}
+/* Turned over: my score, the character, the episode. */
+.draw__info {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+  background: linear-gradient(160deg, color-mix(in oklch, var(--glow) 26%, var(--bg)), var(--bg) 55%);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+.draw__score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  color: var(--tier-fg);
+}
+.draw__score strong {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+.draw__meta {
+  color: var(--text-2);
+}
+.draw__picks {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: auto;
+}
+.draw__pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  padding: 0.625rem;
+  border-radius: var(--radius-sm);
+  background: oklch(1 0 0 / 0.06);
+}
+.draw__pick img,
+.draw__ep {
+  grid-row: span 2;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  object-position: 50% 15%;
+}
+.draw__ep {
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--glow) 30%, transparent);
+  font-weight: 700;
+}
+.draw__pick > :nth-child(2) {
+  align-self: end;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.draw__pick > :nth-child(3) {
+  grid-column: 2;
+  align-self: start;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.draw__pick .score-chip {
+  grid-area: 1 / 3 / span 2;
+}
+.draw__under {
+  position: relative; /* over the rays */
+  grid-row: 3;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  max-inline-size: min(32rem, 100vw - 2rem);
+  min-block-size: 8.5rem;
+  align-content: start;
+  text-align: center;
+}
+.draw__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 650;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.draw__buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+.draw__btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid oklch(1 0 0 / 0.28);
+  border-radius: 999px;
+  background: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.draw__btn:hover {
+  background: oklch(1 0 0 / 0.1);
+}
+.draw__btn--main {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+.draw__btn--main:hover {
+  background: #fff;
+}
+.draw__close {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-end: 1rem;
+  z-index: 1;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-color: oklch(1 0 0 / 0.25);
+  color: var(--text);
+}
+/* Under the card only once it is open. */
+.draw:not([data-open]) .draw__under {
+  visibility: hidden;
+}

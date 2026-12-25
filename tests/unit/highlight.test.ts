@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isEmptyAnnotation, sanitizeAnnotation } from '../../src/lib/annotations';
-import { annotate, type ListItem } from '../../src/lib/model';
+import { annotate, drawPool, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE } from '../../src/lib/query';
 import { renderHeroCovers, renderItem, renderTop, renderWatching, tierBadge } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
@@ -170,5 +170,16 @@ describe('pieces the S+ effects are drawn on', () => {
   it('gives S+ badges a glint layer and perfect covers a turning ring, nothing else', () => {
     expect(tierBadge(97)).toContain('<span class="tier__glint" aria-hidden="true"></span>');
     expect(tierBadge(80)).not.toContain('tier__glint');
+  });
+});
+
+describe('the titles behind "Draw an anime"', () => {
+  it('are the ones I rate A+ or better, with a cover', () => {
+    const image = 'https://cdn.myanimelist.net/images/anime/1/1.webp';
+    const items = annotate(
+      [item('Perfect', { image, score: 10 }), item('Good', { image, score: 9 }), item('Fine', { image, score: 8 }), item('No cover', { score: 10 }), item('Not scored', { image, score: null })],
+      {},
+    );
+    expect(drawPool(items).map((i) => i.title)).toEqual(['Perfect', 'Good']);
   });
 });

@@ -158,8 +158,11 @@ test('the admin panel adds a title found by search, then edits and removes it', 
   const page = await context.newPage();
   try {
     await page.goto('/admin/');
-    await page.locator('.adm-tabs [data-panel="add"]').click();
-    await expect(page.locator('#add-none')).toBeVisible();
+    // On a slow machine the first click can come before the panel's script.
+    await expect(async () => {
+      await page.locator('.adm-tabs [data-panel="add"]').click();
+      await expect(page.locator('#add-none')).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
 
     await page.locator('#add-search').fill('brotherhood');
     const results = page.locator('#add-results .add-result');

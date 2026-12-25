@@ -213,6 +213,9 @@ export function tierCounts(items: ViewItem[]): { id: string; name: string; label
 
 const cmpAddedDesc = (a: ViewItem, b: ViewItem): number => (b.added ?? '').localeCompare(a.added ?? '');
 
+/** The titles behind "Draw an anime": everything I rate A+ or better, with a cover to show. */
+export const drawPool = (items: ViewItem[]): ViewItem[] => items.filter((i) => i.image && i.tierId !== null && ['sp', 's', 'ap'].includes(i.tierId));
+
 /**
  * Rated titles, best first. Within one final score the manual order decides (titles I placed
  * by hand come first, in that order), then the most recently added, then the title.
