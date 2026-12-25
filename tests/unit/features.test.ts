@@ -152,7 +152,7 @@ describe('best by genre', () => {
     expect(groups.map((g) => g.count)).toEqual([5, 2]);
     const html = renderGenreBest(groups);
     // The genre name links to the list filtered by that genre.
-    expect(html).toContain('<a class="gbest__open" href="#list" data-genre-link="Action">Action<span class="vh">: show all 5 in the list</span></a>');
+    expect(html).toContain('<a class="gbest__open" href="?genre=Action#list" data-genre-link="Action">Action<span class="vh">: show all 5 in the list</span></a>');
     expect(html).toContain('<span class="gbest__count" aria-hidden="true">5 titles');
     expect(html).not.toContain('>P<');
     // My mean score, from the four Action titles I rated (90, 80, 70, 60), and how they spread.

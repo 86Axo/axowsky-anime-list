@@ -9,7 +9,9 @@ import { SITE } from '../config/site';
 import Layout from '../layouts/Layout.astro';
 import { loadBakedAnnotations, loadBakedEntries, loadNotesUpdated } from '../lib/baked-annotations';
 import { COMMUNITY_NAME, type CommunityFile } from '../lib/community';
+import { renderCharts } from '../lib/charts';
 import { mergeEntries, withCommunity } from '../lib/entries';
+import { seriesOf } from '../lib/series';
 import {
   annotate,
   bestByGenre,
@@ -21,7 +23,6 @@ import {
   gapStats,
   hotTakes,
   statusCounts,
-  tierCounts,
   toListItems,
   topRated,
   watchGroups,
@@ -34,15 +35,12 @@ import {
   renderCharacters,
   renderEpisodes,
   renderGenreBest,
-  renderGenreChart,
   renderHeroCovers,
   renderHotTakes,
   renderRows,
   renderSpread,
   renderStats,
-  renderTierChart,
   renderTop,
-  renderTypeChart,
   renderWatching,
   watchNote,
 } from '../lib/render';
@@ -57,6 +55,7 @@ const annotations = await loadBakedAnnotations();
 const items = annotate(listItems, annotations);
 
 const stats = computeStats(items);
+const charts = renderCharts(items, seriesOf(items, (community as CommunityFile).series ?? {}));
 const watching = watchGroups(items);
 const watchTab: WatchTab = watching.going.length > 0 ? 'going' : 'fresh';
 const WATCH_TABS: [WatchTab, string, string][] = [
@@ -286,7 +285,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         <div class="filters">
           <div class="field field--search">
             <label class="vh" for="search">Search titles</label>
-            <input class="input" id="search" type="search" placeholder="Search titles, studios, tags" autocomplete="off" spellcheck="false" />
+            <input class="input" id="search" type="search" placeholder="Search titles, studios, years, tags" autocomplete="off" spellcheck="false" />
             <kbd class="kbd" aria-hidden="true">/</kbd>
           </div>
           <div class="field">
@@ -400,30 +399,66 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
     <section class="section wrap" id="charts" aria-labelledby="charts-title">
       <div class="section__head">
         <h2 class="section__title" id="charts-title">Charts</h2>
+        <p class="section__note" id="charts-note">{charts['charts-note']}</p>
       </div>
-      <div class="charts">
-        <figure class="chart" id="tier-scale">
+      <div class="lens" id="lens">
+        <p class="lens__text" aria-live="polite">
+          <span id="lens-hint">Pick a tier, a genre, a year or a studio, and every chart shows where its titles are.</span>
+          <span class="lens__sum" id="lens-text"></span>
+        </p>
+        <span class="lens__tools" id="lens-tools" hidden>
+          <a class="lens__list" id="lens-list" href="#list" data-list-link>Show in the list</a>
+          <button class="icon-btn lens__clear" id="lens-clear" type="button" aria-label="Show all titles again" title="Show all titles again">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </span>
+      </div>
+      <div class="charts" id="chart-grid">
+        <figure class="chart chart--tiers" id="tier-scale">
           <figcaption>
             <h3 class="chart__title">Scores by tier</h3>
-            <p class="chart__sub">How I rate, from 1 to 100. Every tile is a title, in the color of its cover</p>
+            <p class="chart__sub" id="tier-note">{charts['tier-note']}</p>
           </figcaption>
-          <ul class="bars bars--tiers" id="tier-chart" set:html={renderTierChart(tierCounts(items))} />
-        </figure>
-
-        <figure class="chart">
-          <figcaption>
-            <h3 class="chart__title">Types</h3>
-            <p class="chart__sub">Titles by format</p>
-          </figcaption>
-          <div id="type-chart" set:html={renderTypeChart(items)} />
+          <div class="chart__body" id="tier-chart" set:html={charts['tier-chart']} />
         </figure>
 
         <figure class="chart">
           <figcaption>
             <h3 class="chart__title">Genres</h3>
-            <p class="chart__sub">Most common genres among titles I have started (Plan to Watch not counted)</p>
+            <p class="chart__sub">A title counts in each of its genres</p>
           </figcaption>
-          <div id="genre-chart" set:html={renderGenreChart(items)} />
+          <div class="chart__body" id="genre-chart" set:html={charts['genre-chart']} />
+        </figure>
+
+        <figure class="chart">
+          <figcaption>
+            <h3 class="chart__title">Formats</h3>
+          </figcaption>
+          <div class="chart__body" id="type-chart" set:html={charts['type-chart']} />
+        </figure>
+
+        <figure class="chart chart--years">
+          <figcaption>
+            <h3 class="chart__title">Years</h3>
+            <p class="chart__sub" id="year-note">{charts['year-note']}</p>
+          </figcaption>
+          <div class="chart__body" id="year-chart" set:html={charts['year-chart']} />
+        </figure>
+
+        <figure class="chart">
+          <figcaption>
+            <h3 class="chart__title">Studios</h3>
+            <p class="chart__sub">Who made what I watch</p>
+          </figcaption>
+          <div class="chart__body" id="studio-chart" set:html={charts['studio-chart']} />
+        </figure>
+
+        <figure class="chart">
+          <figcaption>
+            <h3 class="chart__title">Where the time went</h3>
+            <p class="chart__sub" id="time-note">{charts['time-note']}</p>
+          </figcaption>
+          <ol class="time" id="time-chart" set:html={charts['time-chart']} />
         </figure>
       </div>
     </section>

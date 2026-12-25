@@ -1982,41 +1982,171 @@ html[data-titles='en'] .t-en {
 }
 
 /* ── Charts ───────────────────────────────────────────────────────────────── */
-.charts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3rem 4rem;
-}
-/* The tiers are the tallest chart: they fill one side, the other two share the other. */
-#tier-scale {
-  position: relative;
-  grid-row: span 2;
-}
-.chart__title {
-  font-size: var(--fs-base);
-  font-weight: 600;
-}
-.chart__sub {
-  margin-block-end: 1.25rem;
+/*
+ * What is picked in one chart is the lens for all of them. Its line keeps its height with nothing
+ * picked, so the charts stay where they are, and then stays in sight under the top bar.
+ */
+.lens {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 3rem;
+  margin: -0.75rem -0.625rem 1.25rem;
+  padding: 0.375rem 0.625rem;
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
-.bars {
-  display: grid;
-  gap: 0.5rem;
+#charts[data-lens] .lens {
+  position: sticky;
+  inset-block-start: calc(var(--bar) - 1px);
+  z-index: 3;
+  border-block-end: 1px solid color-mix(in oklab, var(--chart) 55%, var(--bg));
+  background: linear-gradient(90deg, color-mix(in oklab, var(--chart) 16%, var(--bg)), var(--surface) 70%);
 }
-.bars__row {
-  display: grid;
-  grid-template-columns: minmax(5.5rem, 34%) minmax(0, 1fr);
-  gap: 0.75rem;
+.lens__text {
+  flex: 1;
+  min-inline-size: 0;
+}
+.lens__sum {
+  display: flex;
   align-items: center;
+  gap: 0.125rem 1rem;
+  white-space: nowrap;
+}
+.lens__sum:empty {
+  display: none;
+}
+.lens__name {
+  overflow: hidden;
+  color: var(--tier-fg, var(--text));
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.lens__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+}
+.lens__list {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.2em;
+}
+.lens__list:hover {
+  text-decoration-color: currentColor;
+}
+
+.charts {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem 4rem;
+  /* The last section of a long page: no work for the browser until it comes near the screen. The
+     page is as long as it will be from the start, and the padding keeps the focus rings whole. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88.5rem;
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  padding-block-end: 0.5rem;
+}
+/* The tiers are the tallest chart: they fill one side, the genres and formats share the other. */
+.chart--tiers {
+  display: flex;
+  flex-direction: column;
+  grid-row: span 2;
+}
+.chart--tiers .chart__body {
+  display: grid;
+  flex: 1;
+}
+.chart--years {
+  grid-column: 1 / -1;
+}
+.chart {
+  position: relative;
+}
+.chart__sub {
+  color: var(--text-2);
   font-size: var(--fs-sm);
 }
-/* Scores by tier: a tile for every title. */
-.bars--tiers .bars__row {
+.chart__body,
+.time {
+  margin-block-start: 0.875rem;
+}
+/* The names of the two columns of numbers are the buttons that choose the order. */
+.bars__head {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  gap: 0.125rem;
+}
+.bars__head button {
+  padding: 0.25rem 0 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.bars__head button:hover {
+  background: var(--surface-2);
+}
+.bars__head [aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 700;
+}
+/* Its room is kept, so the names stay over their columns. */
+.bars__head button::before {
+  content: '↓ ';
+  visibility: hidden;
+}
+.bars__head [aria-pressed='true']::before {
+  visibility: visible;
+}
+.bars__head :disabled {
+  display: none;
+}
+
+.bars {
+  display: grid;
+}
+.bars__row {
   position: relative;
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 2.25rem 2.25rem;
+  gap: 0.75rem;
+  align-items: center;
+  min-block-size: 1.75rem;
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.bars--tiers .bars__row {
   grid-template-columns: 12.5rem minmax(0, 1fr);
   gap: 0.5rem;
+}
+:is(.bars__row, .years__col):has(:disabled) {
+  cursor: default;
+}
+:is(.bars__row, .years__col):not(:has(:disabled)):hover {
+  background: var(--surface-2);
+}
+:is(.bars__row, .years__col):has(:checked) {
+  background: color-mix(in oklab, var(--tier-solid, var(--chart)) 16%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--tier-solid, var(--chart));
+}
+:is(.bars__row, .years__col):has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 .bars__label {
   overflow: hidden;
@@ -2044,10 +2174,6 @@ html[data-titles='en'] .t-en {
   border-radius: 2px;
   background: var(--tier-solid);
 }
-a.bars__label:hover .bars__name {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
 .bars__range {
   margin-inline-start: auto;
   padding-inline-end: 0.25rem;
@@ -2064,23 +2190,38 @@ a.bars__label:hover .bars__name {
 .stat__link:hover {
   text-decoration-color: currentColor;
 }
+.bars__value {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.bars__row > :is(.bars__value, .bars__mean) {
+  text-align: end;
+}
+.bars__none {
+  padding-inline-end: 0.375rem;
+  color: var(--text-3);
+}
+/* Nothing of the lens in here. */
+.is-none :is(.bars__label, .bars__sub, .bars__value, .years__name) {
+  color: var(--text-3);
+}
+.is-none .bars__name::before {
+  opacity: 0.5;
+}
+/* The whole bar is all there is; the full color, the part that is in the lens. */
+.bars__bar {
+  inline-size: calc(var(--v) * 100%);
+  min-inline-size: 2px;
+  block-size: 0.625rem;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(var(--chart) 0 0) no-repeat 0 0 / calc(var(--part, 1) * 100%) 100% color-mix(in oklab, var(--chart) 26%, transparent);
+}
+
+/* A tile for every title: in a row for a tier, piled up for a year. */
 .bars__plot {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-.bars__bar {
-  inline-size: calc(var(--v) * (100% - 3.5ch));
-  min-inline-size: 2px;
-  block-size: 0.625rem;
-  border-radius: 0 4px 4px 0;
-  background: var(--tier-solid, var(--chart));
-  transition: filter var(--fast) var(--ease);
-}
-.bars__row:hover .bars__bar {
-  filter: brightness(1.12);
-}
-.bars--tiers .bars__plot {
   container-type: inline-size;
 }
 /* One step is as wide as the longest row allows. Until each tile has its color, the bar is cut
@@ -2094,16 +2235,64 @@ a.bars__label:hover .bars__name {
   flex: none;
   inline-size: calc(var(--n) * var(--step));
   min-inline-size: 0;
-  block-size: 1rem;
+  block-size: 1.125rem;
   border-radius: 0;
-  filter: none;
+  background: var(--tier-solid);
   mask-image: repeating-linear-gradient(to right, #000 0 calc(var(--step) - var(--cut)), transparent 0 var(--step));
 }
-.bars--tiles .bars__bar {
+.years {
+  --tall: 14rem;
+  --step: calc(var(--tall) / var(--most));
+  display: flex;
+}
+.years__col {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  min-inline-size: 0;
+  padding-block-start: 0.125rem;
+  border-radius: 0.375rem;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+.years__name {
+  padding-block: 0.25rem;
+  border-block-start: 1px solid var(--border-strong);
+  color: var(--text-2);
+}
+.years__col:has(:checked) .years__name {
+  color: var(--text);
+  font-weight: 700;
+}
+.years__plot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  block-size: calc(var(--tall) + 1.25rem);
+}
+.years__value {
+  color: var(--text-2);
+}
+.years__bar {
+  --cut: 1px;
+  display: flex;
+  flex: none;
+  /* The first tile lies at the bottom. */
+  flex-direction: column-reverse;
+  block-size: calc(var(--n) * var(--step));
+  margin-inline: 2px;
+  background: var(--chart);
+  mask-image: repeating-linear-gradient(to top, #000 0 calc(var(--step) - var(--cut)), transparent 0 var(--step));
+}
+.has-tiles :is(.bars--tiers .bars__bar, .years__bar) {
   background: none;
   mask-image: none;
 }
-.bars__bar i {
+:is(.bars__bar, .years__bar) i {
   margin-inline-end: var(--cut);
   border-radius: 1px;
   /* 17 covers have no known color: a neutral tile. */
@@ -2112,7 +2301,20 @@ a.bars__label:hover .bars__name {
   box-shadow: inset 0 0 0 0.5px color-mix(in oklch, var(--text) 30%, transparent);
   forced-color-adjust: none;
 }
-.bars__bar i.is-lit {
+.years__bar i {
+  flex: none;
+  block-size: calc(var(--step) - var(--cut));
+  margin: var(--cut) 0 0;
+}
+/* Titles that are not in the lens step back, behind the ones that are. A color mixed into the page
+   and no opacity: hundreds of those would each be work of its own for every frame of a scroll. */
+:is(.bars__bar, .years__bar) i.is-out {
+  order: 1;
+  background: color-mix(in oklab, var(--c, var(--text-3)) 16%, var(--bg));
+  /* So that a pale one is still there on a white page. */
+  box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--text) 14%, var(--bg));
+}
+:is(.bars__bar, .years__bar) i.is-lit {
   outline: 2px solid var(--text);
   outline-offset: 1px;
 }
@@ -2124,24 +2326,134 @@ a.bars__label:hover .bars__name {
     border-radius: 2px;
   }
 }
-/* A finger cannot hit a tile, so on touch screens the whole row is the link to the tier. */
-@media not ((hover: hover) and (pointer: fine)) {
-  .bars--tiers a.bars__label::after {
-    content: '';
-    position: absolute;
-    inset: 0;
+/* Too narrow for the name of every year: every fifth one. */
+@media (max-width: 68rem) {
+  .years__name {
+    white-space: nowrap;
   }
-  .bars--tiers .bars__row:has(a:active) {
-    background: var(--surface-2);
+  .years__col:not(.years__col--five, :has(:checked)) .years__name {
+    color: transparent;
+  }
+  .years__col > .years__name {
+    display: grid;
+    justify-content: center;
+  }
+  /* The picked year is named as well, so the names next to it make room. */
+  .years__col:has(:checked) + .years__col .years__name,
+  .years__col:has(:checked) + .years__col + .years__col .years__name,
+  .years__col:has(:checked) + .years__col + .years__col + .years__col .years__name,
+  .years__col:has(+ .years__col :checked) .years__name,
+  .years__col:has(+ .years__col + .years__col :checked) .years__name,
+  .years__col:has(+ .years__col + .years__col + .years__col :checked) .years__name {
+    color: transparent;
   }
 }
-.motion .bars--tiers .bars__bar {
+@media (max-width: 48rem) {
+  /* Room for the number of the picked year and the highest column only. */
+  .years {
+    --tall: 11rem;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .years__col:not(:has(:checked)) .years__value {
+    visibility: hidden;
+  }
+  /* A column is thinner than its number, so there is no frame around the two. */
+  .years__col:has(:checked) {
+    background: none;
+    box-shadow: none;
+  }
+  .years__value {
+    display: grid;
+    justify-content: center;
+  }
+  .years__bar {
+    margin-inline: 0.5px;
+  }
+}
+/* Once they have grown (`is-grown`), nothing is clipped any more. */
+.motion #tier-chart:not(.is-grown) .bars__bar {
   clip-path: inset(-4px 100% -4px -4px);
 }
-.motion .bars--tiers.is-in .bars__bar {
+.motion #tier-chart.is-in:not(.is-grown) .bars__bar {
   clip-path: inset(-4px);
   transition: clip-path 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 14ms);
 }
+.motion #year-chart:not(.is-grown) .years__bar {
+  clip-path: inset(100% -4px -4px);
+}
+.motion #year-chart.is-in:not(.is-grown) .years__bar {
+  clip-path: inset(-4px);
+  transition: clip-path 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 10ms);
+}
+
+/* Where the time went: the series that took the most hours. */
+.time {
+  display: grid;
+  gap: 0.25rem;
+}
+.time__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: center;
+  margin-inline: -0.5rem;
+  padding: 0.3125rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.time__row:hover {
+  background: var(--surface-2);
+}
+.time__row .cover {
+  grid-row: span 2;
+  inline-size: 2rem;
+  block-size: 2.625rem;
+  border-radius: 0.25rem;
+  object-fit: cover;
+}
+.time__title {
+  overflow: hidden;
+  font-weight: 550;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.time__title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.time__name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  min-inline-size: 0;
+}
+.time__sub {
+  flex: 1 1000 auto;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.time__value {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.time__bar {
+  grid-column: 2 / -1;
+  inline-size: calc(var(--v) * 100%);
+  min-inline-size: 3px;
+  block-size: 0.5rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--cover-tint, var(--text-3));
+  box-shadow: inset 0 0 0 0.5px color-mix(in oklch, var(--text) 30%, transparent);
+}
+
 .tile-tip {
   position: absolute;
   inset-block-start: 0;
@@ -2165,10 +2477,6 @@ a.bars__label:hover .bars__name {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.bars__value {
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
 .chart-empty {
   color: var(--text-2);
   font-size: var(--fs-sm);
@@ -2176,6 +2484,24 @@ a.bars__label:hover .bars__name {
 @media (max-width: 52rem) {
   .charts {
     grid-template-columns: minmax(0, 1fr);
+    contain-intrinsic-size: auto 158rem;
+  }
+  /* What is picked over its numbers. */
+  .lens__sum {
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    font-size: var(--fs-xs);
+  }
+  .lens__name {
+    flex: 1 0 100%;
+    font-size: var(--fs-base);
+    line-height: 1.3;
+  }
+  .lens__tools {
+    gap: 0.625rem;
+  }
+  .bars__row {
+    min-block-size: 2rem;
   }
 }
 

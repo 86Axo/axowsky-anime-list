@@ -9,7 +9,6 @@ import {
   gapStats,
   hotTakes,
   statusCounts,
-  tierCounts,
   topRated,
   type ListItem,
   type CharacterOrder,
@@ -38,7 +37,6 @@ import {
   renderPortraits,
   renderEpisodes,
   renderDetails,
-  renderGenreChart,
   renderHotTakes,
   renderHeroCovers,
   renderOptions,
@@ -46,16 +44,14 @@ import {
   spreadHeight,
   tierSpread,
   renderStats,
-  renderTierChart,
   renderTierList,
   renderTop,
-  renderTypeChart,
 } from '../lib/render';
 import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
 import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
-import type { TierTiles } from './tier-tiles';
+import type { Charts } from './charts';
 import { genreSection } from './genres';
 import type { Wall } from './wall';
 import { watchingSection } from './watching';
@@ -520,34 +516,14 @@ document.addEventListener('click', (e) => {
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 });
 
-// A genre card in "Best by genre" shows the whole list filtered to that genre.
+// Links that show a part of the list: the genre cards, "All 179" of the hot takes, the charts.
 document.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-genre-link]');
-  if (!link) return;
-  e.preventDefault();
-  Object.assign(state, { ...DEFAULT_STATE, view: state.view, group: state.group, genre: link.dataset.genreLink ?? '' });
-  commit();
-  holdLoadingUntilAt($('list'));
-  $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-});
-
-// The name of a tier in the chart does the same for that tier.
-document.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-tier-link]');
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a:is([data-genre-link], [data-gap-link], [data-list-link])');
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
-  Object.assign(state, { ...DEFAULT_STATE, view: state.view, group: state.group, tier: link.dataset.tierLink ?? '' });
-  commit();
-  holdLoadingUntilAt($('list'));
-  $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-});
-
-// "All 179" in the hot takes shows the list by how far my score is from the community's.
-document.addEventListener('click', (e) => {
-  const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-gap-link]');
-  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault();
-  Object.assign(state, { ...DEFAULT_STATE, view: state.view, sort: 'gap', dir: link.dataset.gapLink === 'asc' ? 'asc' : 'desc' });
+  const to = parseState(new URLSearchParams(link.search));
+  // Sorted by the gap, a series folded into one row would hide most of what the link promises.
+  Object.assign(state, { ...to, view: state.view, group: to.sort !== 'gap' && state.group });
   commit();
   holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
@@ -603,26 +579,29 @@ for (const [list, area, tilts, foil] of [
   });
 }
 
-// ── Scores by tier: a tile for every title ───────────────────────────────────
-const tierChart = $('tier-chart');
-let tiles: TierTiles | null = null;
+// ── Charts ───────────────────────────────────────────────────────────────────
+let charts: Charts | null = null;
+/** My notes or titles are newer than the ones the page was built with. */
+let chartsOld = false;
 {
-  revealOnce(tierChart, 0.2);
+  for (const [id, part] of [['tier-chart', 0.2], ['year-chart', 0.3]] as const) {
+    revealOnce($(id), part, () => setTimeout(() => $(id).classList.add('is-grown'), 1200));
+  }
   const near = new IntersectionObserver(
     (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       near.disconnect();
-      import('./tier-tiles').then(
+      import('./charts').then(
         (m) => {
-          tiles = m.tierTiles(tierChart, (item) => showDetails(item, null));
-          tiles.draw(items);
+          charts = m.chartsSection($('charts'), (item) => showDetails(item, null));
+          charts.draw(items, series, chartsOld);
         },
-        () => undefined, // the bars stay in the color of their tier
+        () => undefined, // the bars stay plain
       );
     },
     { rootMargin: '600px' },
   );
-  near.observe(tierChart);
+  near.observe($('charts'));
 }
 
 // ── The Top 10 as a picture ──────────────────────────────────────────────────
@@ -1063,10 +1042,8 @@ function renderAll(): void {
   $('hero-covers').innerHTML = renderHeroCovers(top);
   wall?.fill(items);
   drawBtn.hidden = drawPool(items).length < 5;
-  tierChart.innerHTML = renderTierChart(tierCounts(items));
-  tiles?.draw(items);
-  $('type-chart').innerHTML = renderTypeChart(items);
-  $('genre-chart').innerHTML = renderGenreChart(items);
+  chartsOld = true;
+  charts?.draw(items, series, true);
   genreCards.render();
   const takes = document.getElementById('hot-takes');
   if (takes) takes.innerHTML = renderHotTakes(hotTakes(items), gapStats(items));

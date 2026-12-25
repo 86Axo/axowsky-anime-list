@@ -99,10 +99,30 @@ const fold = (s: string): string =>
 
 const searchText = (item: ViewItem): string => fold([item.title, item.titleEn ?? '', item.studio ?? '', ...item.tags].join(' \n '));
 
+interface Search {
+  words: string[];
+  /** `studio:MAPPA`, `studio:"A-1 Pictures"`: exactly this one, unlike a word that may be in a title as well. */
+  studio: string | null;
+  /** `year:2016` */
+  year: string | null;
+}
+function parseSearch(q: string): Search {
+  const search: Search = { words: [], studio: null, year: null };
+  const rest = q.replace(/(?<!\S)(studio|year):(?:"([^"]*)"|(\S+))/gi, (_, key: string, quoted?: string, word?: string) => {
+    search[key.toLowerCase() as 'studio' | 'year'] = fold(quoted ?? word ?? '').trim() || null;
+    return ' ';
+  });
+  search.words = fold(rest).split(/\s+/).filter(Boolean);
+  return search;
+}
+
+/** The year a title came out is found as well, but only once it is written out. */
+const has = (item: ViewItem, hay: string, word: string): boolean => hay.includes(word) || word === String(item.year);
+
 function matchesSearch(item: ViewItem, tokens: string[]): boolean {
   if (tokens.length === 0) return true;
   const hay = searchText(item);
-  return tokens.every((t) => hay.includes(t));
+  return tokens.every((t) => has(item, hay, t));
 }
 
 /**
@@ -141,7 +161,7 @@ function matchesClosely(item: ViewItem, tokens: string[]): boolean {
   const hay = searchText(item);
   const words = hay.split(/\s+/).filter(Boolean);
   return tokens.every((t) => {
-    if (hay.includes(t)) return true;
+    if (has(item, hay, t)) return true;
     const max = typosAllowed(t);
     if (max === 0) return false;
     return words.some(
@@ -219,7 +239,7 @@ export function applyState(items: ViewItem[], state: ListState, english = false)
  */
 export function searchList(items: ViewItem[], state: ListState, english = false): { items: ViewItem[]; close: boolean } {
   const status = STATUS_BY_SLUG[state.status];
-  const tokens = fold(state.q).split(/\s+/).filter(Boolean);
+  const { words: tokens, studio, year } = parseSearch(state.q);
   // Decided over the whole list, so every status tab agrees on exact or close.
   const close = tokens.length > 0 && !items.some((i) => matchesSearch(i, tokens));
   const search = close ? matchesClosely : matchesSearch;
@@ -230,6 +250,8 @@ export function searchList(items: ViewItem[], state: ListState, english = false)
       (!state.type || i.type === state.type) &&
       (!state.tier ||
         (state.tier === 'none' ? i.tierId === null : state.tier === 'highlighted' ? i.highlight : i.tierId === state.tier)) &&
+      (!studio || fold(i.studio ?? '').trim() === studio) &&
+      (!year || String(i.year) === year) &&
       search(i, tokens),
   );
   const byTitle = (a: ViewItem, b: ViewItem) => shownTitle(a, english).localeCompare(shownTitle(b, english), 'en', { sensitivity: 'base' });

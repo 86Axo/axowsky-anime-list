@@ -195,10 +195,6 @@ export function genreCounts(items: ViewItem[]): { name: string; count: number }[
   return tally(items.filter((i) => i.status !== 'Plan to Watch').flatMap((i) => i.genres));
 }
 
-export function typeCounts(items: ViewItem[]): { name: string; count: number }[] {
-  return tally(items.map((i) => i.type));
-}
-
 export function statusCounts(items: ViewItem[]): Record<Status, number> {
   const out = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<Status, number>;
   for (const i of items) out[i.status]++;

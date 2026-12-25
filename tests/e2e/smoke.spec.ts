@@ -11,6 +11,11 @@ async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => document.querySelector('#theme-toggle')?.getAttribute('aria-label')?.startsWith('Switch to'));
   await page.waitForLoadState('networkidle');
 }
+/** Go to the charts and wait for their script, which is fetched on the way there. */
+async function openCharts(page: Page): Promise<void> {
+  await page.locator('#charts').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect(page.locator('#charts')).toHaveClass(/has-tiles/);
+}
 
 test('loads the profile page with every section', async ({ page }) => {
   const errors: string[] = [];
@@ -288,8 +293,7 @@ test('the shows I am watching: the same card for every one, tabs, and pages to t
 test('scores by tier: a tile for every rated title, which leads to the title or to its tier', async ({ page }, info) => {
   await ready(page);
   const chart = page.locator('#tier-chart');
-  await chart.scrollIntoViewIfNeeded();
-  await expect(chart).toHaveClass(/bars--tiles/);
+  await openCharts(page);
   const row = chart.locator('[data-tier="s"]');
   const count = Number(await row.locator('.bars__value').innerText());
   await expect(row.locator('.bars__bar i')).toHaveCount(count);
@@ -305,13 +309,95 @@ test('scores by tier: a tile for every rated title, which leads to the title or 
     await expect(tip).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(page.locator('#details')).toBeHidden();
-    await row.locator('a').click();
+    await row.locator('.bars__name').click();
   } else {
     // Anywhere on the row: a tile is too thin for a finger.
-    await row.locator('.bars__value').click({ force: true });
+    await row.locator('.bars__bar').tap();
   }
+  await expect(page.locator('#lens-text')).toContainText(`${count} titles`);
+  await page.locator('#lens-list').click();
   await expect(page.locator('#result-count')).toContainText(String(count));
   expect(new URL(page.url()).searchParams.get('tier')).toBe('s');
+});
+
+test('what is picked in one chart is lit up in all of them, and leads to its titles in the list', async ({ page }) => {
+  await ready(page);
+  await openCharts(page);
+  const row = (id: string, value: string) => page.locator(`#${id} label`, { has: page.locator(`input[value="${value}"]`) });
+  const number = async (id: string, value: string) => Number(await row(id, value).locator('.bars__value, .years__value').innerText());
+  const lit = (id: string) => page.locator(`#${id} i:not(.is-out)`).count();
+  const all = await lit('year-chart');
+  const drama = await number('genre-chart', 'Drama');
+  const action = await number('genre-chart', 'Action');
+
+  await row('genre-chart', 'Action').click();
+  await expect(page.locator('#lens-text')).toContainText(`${action} titles`);
+  // Every number counts the titles of the lens only, and as many tiles are lit.
+  expect(await number('genre-chart', 'Action')).toBe(action);
+  expect(await number('genre-chart', 'Drama')).toBeLessThan(drama);
+  const years = await page.locator('#year-chart .years__value').allTextContents();
+  expect(years.reduce((sum, n) => sum + Number(n), 0)).toBe(await lit('year-chart'));
+  expect(await lit('year-chart')).toBeLessThan(all);
+
+  // Another chart takes over; what is picked stays in sight while its line is under the top bar.
+  await row('studio-chart', 'MAPPA').scrollIntoViewIfNeeded();
+  const mappa = Number((await row('studio-chart', 'MAPPA').getAttribute('title'))!.match(/: (\d+) titles/)![1]);
+  await row('studio-chart', 'MAPPA').click();
+  await expect(page.locator('#charts input:checked')).toHaveCount(1);
+  await expect(page.locator('#lens-text')).toContainText('MAPPA');
+  await expect(page.locator('#lens')).toBeInViewport();
+  // The same row again lets go of it.
+  await row('studio-chart', 'MAPPA').click();
+  await expect(page.locator('#lens-hint')).toBeVisible();
+  await expect(page.locator('#charts i.is-out')).toHaveCount(0);
+  expect(await number('genre-chart', 'Drama')).toBe(drama);
+
+  await row('studio-chart', 'MAPPA').click();
+  await page.locator('#lens-list').click();
+  await expect(page.locator('#search')).toHaveValue('studio:"MAPPA"');
+  expect(Number((await page.locator('#result-count').innerText()).split(' ')[0])).toBeGreaterThanOrEqual(mappa);
+  await expect(page.locator('#search')).toBeInViewport();
+});
+
+test('the charts by keyboard: one stop each, arrows pick, and the line above lets go', async ({ page }) => {
+  await ready(page);
+  await openCharts(page);
+  await page.locator('#year-chart input:not(:disabled)').first().focus();
+  await page.keyboard.press('ArrowRight');
+  const picked = page.locator('#year-chart input:checked');
+  await expect(picked).toHaveCount(1);
+  const year = await picked.inputValue();
+  await expect(page.locator('#lens-text')).toContainText(year);
+  await page.locator('#lens-clear').press('Enter');
+  await expect(page.locator('#charts input:checked')).toHaveCount(0);
+  // The keyboard goes on from where it was.
+  await expect(page.locator(`#year-chart input[value="${year}"]`)).toBeFocused();
+
+  // The studios I rate highest first: the order of the means.
+  await page.locator('#studio-chart [data-order="mean"]').click();
+  await expect(page.locator('#studio-chart [data-order="mean"]')).toHaveAttribute('aria-pressed', 'true');
+  const means = (await page.locator('#studio-chart .score-chip').allTextContents()).map((t) => Number(t.replace(/\D/g, '')));
+  expect(means.length).toBeGreaterThan(3);
+  expect(means).toEqual([...means].sort((a, b) => b - a));
+});
+
+test('a finger drawn along the years runs through them', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a finger');
+  await ready(page);
+  await openCharts(page);
+  await page.locator('#year-chart').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const box = (await page.locator('.years').boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  const at = (part: number) => [{ x: box.x + box.width * part, y: box.y + box.height / 2 }];
+  const seen = new Set<string>();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.6) });
+  for (const part of [0.65, 0.7, 0.75, 0.8, 0.85, 0.9]) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(part) });
+    seen.add(await page.locator('#lens-text').innerText());
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(seen.size).toBeGreaterThan(3);
+  await expect(page.locator('#year-chart input:checked')).toHaveCount(1);
 });
 
 test('changing the view flies the covers that stay to their new places', async ({ page }) => {

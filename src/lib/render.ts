@@ -10,9 +10,7 @@ import {
   communityOf,
   episodesLeft,
   GAP_STEP,
-  genreCounts,
   scoreGap,
-  typeCounts,
   episodesByPlace,
   SEASON_PLACES,
   unscoredCharacters,
@@ -289,7 +287,7 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
  * place; the rest follow as compact rows. DOM order stays 1 → 10 for screen readers.
  */
 /** A podium step takes the main color of its cover. Only a checked #rrggbb value gets into the markup. */
-const tintOf = (item: ViewItem): string => (item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? `--cover-tint:${item.coverColor}` : '');
+export const tintOf = (item: ViewItem): string => (item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? `--cover-tint:${item.coverColor}` : '');
 const tintStyle = (item: ViewItem): string => (tintOf(item) ? ` style="${tintOf(item)}"` : '');
 
 /** Why it is up here: my favorite character of the title and its best episode, as two small pills. */
@@ -462,46 +460,6 @@ function renderSeason(lead: ViewItem, rest: ViewItem[]): string {
   );
 }
 
-// ── Charts ───────────────────────────────────────────────────────────────────
-
-export interface BarRow {
-  label: string;
-  value: number;
-}
-
-/**
- * Ranked horizontal bars: label, thin bar on a shared baseline, value at the tip.
- * Every value is printed, so the list is its own table view.
- */
-export function barList(rows: BarRow[], total: number): string {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return rows
-    .map((r) => {
-      const share = total > 0 ? Math.round((r.value / total) * 100) : 0;
-      return (
-        `<li class="bars__row" title="${esc(`${r.label}: ${r.value} (${share}%)`)}">` +
-        `<span class="bars__label">${esc(r.label)}</span>` +
-        `<span class="bars__plot"><span class="bars__bar" style="--v:${(r.value / max).toFixed(4)}"></span>` +
-        `<span class="bars__value">${fmt(r.value)}</span></span>` +
-        `</li>`
-      );
-    })
-    .join('');
-}
-
-/** Titles by format. */
-export function renderTypeChart(items: ViewItem[]): string {
-  return `<ul class="bars">${barList(typeCounts(items).map((t) => ({ label: t.name, value: t.count })), items.length)}</ul>`;
-}
-
-/** Most common genres among titles I have started. */
-export function renderGenreChart(items: ViewItem[]): string {
-  const genres = genreCounts(items);
-  if (genres.length === 0) return '<p class="chart-empty">Genre data is not available yet.</p>';
-  const started = items.filter((i) => i.status !== 'Plan to Watch').length;
-  return `<ul class="bars">${barList(genres.slice(0, 12).map((g) => ({ label: g.name, value: g.count })), started)}</ul>`;
-}
-
 /** `<option>`s for a filter select, keeping the first "all" option. */
 export const renderOptions = (allLabel: string, values: string[]): string =>
   `<option value="">${esc(allLabel)}</option>` + values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
@@ -513,29 +471,6 @@ export function tierRange(id: string): string | null {
   const top = i === 0 ? 100 : TIERS[i - 1]!.min - 1;
   const min = TIERS[i]!.min;
   return min === top ? String(min) : `${min}–${top}`;
-}
-
-export function renderTierChart(counts: { id: string; name: string; label: string; count: number }[]): string {
-  const total = Math.max(1, counts.reduce((s, c) => s + c.count, 0));
-  const max = Math.max(1, ...counts.map((c) => c.count));
-  return counts
-    .map((c, i) => {
-      const range = tierRange(c.id);
-      const label =
-        `<span class="bars__name">${esc(c.name)}</span><span class="bars__sub"> ${esc(tierById(c.id)?.label ?? c.label)}</span>` +
-        (range ? `<span class="bars__range"><span class="vh">, scores </span>${esc(range)}</span>` : '');
-      const title = `${c.name}${range ? ` (${range})` : ''}: ${c.count} (${Math.round((c.count / total) * 100)}%)`;
-      return (
-        `<li class="bars__row" data-tier="${esc(c.id)}" style="--n:${c.count};--most:${max};--i:${i}">` +
-        // An empty tier has nothing to show in the list, so its name is no link.
-        (c.count > 0
-          ? `<a class="bars__label" href="/?tier=${esc(c.id)}#list" data-tier-link="${esc(c.id)}" title="${esc(title)}">${label}</a>`
-          : `<span class="bars__label" title="${esc(title)}">${label}</span>`) +
-        `<span class="bars__plot"><span class="bars__bar"></span><span class="bars__value">${fmt(c.count)}</span></span>` +
-        `</li>`
-      );
-    })
-    .join('');
 }
 
 // ── My score against the community's ────────────────────────────────────────
@@ -644,7 +579,7 @@ export function renderGenreBest(groups: GenreBest[]): string {
       return (
         `<li class="gbest" style="--i:${n}${tint && /^#[0-9a-f]{6}$/.test(tint) ? `;--cover-tint:${tint}` : ''}">` +
         // The genre name is a link whose hit area covers the card; the titles inside stay above it.
-        `<h3 class="gbest__name"><a class="gbest__open" href="#list" data-genre-link="${esc(g.genre)}">${esc(g.genre)}<span class="vh">: show all ${g.count} in the list</span></a>` +
+        `<h3 class="gbest__name"><a class="gbest__open" href="?genre=${encodeURIComponent(g.genre)}#list" data-genre-link="${esc(g.genre)}">${esc(g.genre)}<span class="vh">: show all ${g.count} in the list</span></a>` +
         `<span class="gbest__count" aria-hidden="true">${g.count} titles<span class="gbest__arrow">→</span></span></h3>` +
         `<p class="gbest__mean" title="${esc(`${g.rated} rated · ${spread}`)}"><span>Mean score <strong>${g.mean.toFixed(1)}</strong></span>` +
         `<span class="gbest__spread" role="img" aria-label="${esc(`Scores of ${g.rated} titles by tier: ${spread}`)}">` +
