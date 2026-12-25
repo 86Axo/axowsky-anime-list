@@ -19,6 +19,7 @@ import {
   computeStats,
   drawPool,
   favoriteCharacters,
+  gapStats,
   hotTakes,
   statusCounts,
   tierCounts,
@@ -231,9 +232,9 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         <section class="section wrap" id="takes" aria-labelledby="takes-title">
           <div class="section__head">
             <h2 class="section__title" id="takes-title">Hot takes</h2>
-            <p class="section__note" id="takes-note">Where my score is furthest from the {communitySource} community's</p>
+            <p class="section__note" id="takes-note">Where {communitySource} and I disagree most</p>
           </div>
-          <div class="takes" id="hot-takes" set:html={renderHotTakes(takes)} />
+          <div class="takes" id="hot-takes" set:html={renderHotTakes(takes, gapStats(items))} />
         </section>
       )
     }
@@ -317,6 +318,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
                 <option value="score">Sort: my score</option>
                 <option value="title">Sort: title</option>
                 {hasCommunity && <option value="community">Sort: community score</option>}
+                {hasCommunity && <option value="gap">{`Sort: me vs ${communitySource}`}</option>}
               </select>
             </div>
             <button class="icon-btn" id="sort-dir" type="button" data-dir="desc" aria-label="Sort direction: descending">

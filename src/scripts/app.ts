@@ -6,6 +6,7 @@ import {
   drawPool,
   bestEpisodes,
   favoriteCharacters,
+  gapStats,
   hotTakes,
   statusCounts,
   tierCounts,
@@ -91,6 +92,7 @@ countUp($('stats'));
 // A quarter of it, so that a phone held sideways can show that much as well.
 revealOnce($('top-list'), 0.25);
 revealOnce($('genre-best'), 0.15, genreCards.deal);
+revealOnce(document.getElementById('hot-takes'), 0.2);
 // First place comes up last. From then on the floor need not cut anything off (see global.css).
 $('top-list').addEventListener('transitionend', (e) => {
   if (e.propertyName === 'translate' && (e.target as Element).matches('.top-item--p1')) $('top-list').classList.add('is-up');
@@ -209,6 +211,9 @@ function syncControls(): void {
   groupBtn.setAttribute('aria-pressed', String(state.group));
   list.dataset.view = state.view;
   listWrap.dataset.view = state.view;
+  // Only the sorts that show a column more on narrow lists: any change here restyles every row.
+  if (state.sort === 'gap' || state.sort === 'community') listWrap.dataset.sort = state.sort;
+  else delete listWrap.dataset.sort;
   glider?.place();
 }
 
@@ -461,6 +466,17 @@ document.addEventListener('click', (e) => {
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   Object.assign(state, { ...DEFAULT_STATE, view: state.view, group: state.group, tier: link.dataset.tierLink ?? '' });
+  commit();
+  holdLoadingUntilAt($('list'));
+  $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
+// "All 179" in the hot takes shows the list by how far my score is from the community's.
+document.addEventListener('click', (e) => {
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-gap-link]');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  Object.assign(state, { ...DEFAULT_STATE, view: state.view, sort: 'gap', dir: link.dataset.gapLink === 'asc' ? 'asc' : 'desc' });
   commit();
   holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
@@ -951,7 +967,7 @@ function renderAll(): void {
   $('genre-chart').innerHTML = renderGenreChart(items);
   genreCards.render();
   const takes = document.getElementById('hot-takes');
-  if (takes) takes.innerHTML = renderHotTakes(hotTakes(items));
+  if (takes) takes.innerHTML = renderHotTakes(hotTakes(items), gapStats(items));
   characters = favoriteCharacters(items);
   episodes = bestEpisodes(items);
   picksSections.forEach(renderPicks);

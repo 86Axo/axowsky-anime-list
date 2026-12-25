@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeAnnotation } from '../../src/lib/annotations';
 import { communityScore, type CommunityFile } from '../../src/lib/community';
-import { annotate, bestByGenre, canRankGenres, communityOf, computeStats, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
+import { annotate, bestByGenre, canRankGenres, communityOf, computeStats, favoriteCharacters, gapStats, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
 import { editDistance, parseState, searchList, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
 import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderStats, renderTierList } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
@@ -83,14 +83,50 @@ describe('hot takes', () => {
   });
 
   it('renders both columns with the gap', () => {
-    const html = renderHotTakes(hotTakes(view));
+    const html = renderHotTakes(hotTakes(view), gapStats(view));
     expect(html).toContain('I rate higher');
     expect(html).toContain('I rate lower');
     expect(html).toContain('<span class="gap gap--up"');
     expect(html).toContain('>+30</span>');
     expect(html).toContain('>−45</span>');
-    expect(html).toContain('vs AniList 60');
+    expect(html).toContain('<span class="vh">AniList score </span>60');
     expect(html).toContain('data-open="oa:loved"');
+    // Where both scores stand on the scale from 0 to 100.
+    expect(html).toContain('--me:90;--them:60');
+    expect(html).toContain('--me:30;--them:75');
+  });
+
+  it('sums up all the gaps: how many each way, the mean, and steps of five points', () => {
+    const same = annotate([item('Same', { score: 7, community: { score: 70, source: 'anilist' } }), item('Unknown', { score: 9 })], {});
+    const stats = gapStats([...view, ...same]);
+    // Gaps: +30, +10, +2, -45, -10 and 0; a title without a community score does not count.
+    expect(stats).toMatchObject({ rated: 6, higher: 3, same: 1, lower: 2 });
+    expect(stats.mean).toBeCloseTo(-13 / 6);
+    expect(stats.steps[0]).toEqual({ at: -45, count: 1 });
+    expect(stats.steps.at(-1)).toEqual({ at: 30, count: 1 });
+    expect(stats.steps).toHaveLength(16); // no step is left out, also when it is empty
+    expect(stats.steps.find((s) => s.at === 0)?.count).toBe(2); // 0 and +2
+    expect(stats.steps.reduce((n, s) => n + s.count, 0)).toBe(6);
+    const html = renderHotTakes(hotTakes(view), stats);
+    expect(html).toContain('<strong class="tilt__num tilt__num--down">2.2</strong> <span>points below AniList on average</span>');
+    expect(html).toContain('Of 6 titles I score <strong>2</strong> lower, <strong>3</strong> higher and <strong>1</strong> the same.');
+    expect(html).toContain('title="1 title: 43 to 47 points below"');
+    expect(html).toContain('data-gap-link="asc">All 2<');
+  });
+
+  it('shows no chart while no title has both scores', () => {
+    const none = annotate([item('Alone')], {});
+    expect(gapStats(none)).toMatchObject({ rated: 0, mean: 0, steps: [] });
+    expect(renderHotTakes(hotTakes(none), gapStats(none))).not.toContain('tilt');
+  });
+
+  it('sorts the list by my distance from the community, titles without one last', () => {
+    const more = annotate([item('Unknown', { score: 9 }), item('Planned', { score: 10, status: 'Plan to Watch', community: { score: 50, source: 'anilist' } })], {});
+    const names = (dir: 'asc' | 'desc') => searchList([...view, ...more], { ...DEFAULT_STATE, sort: 'gap', dir }).items.map((i) => i.title);
+    expect(names('desc')).toEqual(['Loved', 'Liked', 'Close', 'Meh', 'Hated', 'Planned', 'Unknown']);
+    expect(names('asc')).toEqual(['Hated', 'Meh', 'Close', 'Liked', 'Loved', 'Planned', 'Unknown']);
+    expect(parseState(new URLSearchParams('sort=gap'))).toMatchObject({ sort: 'gap', dir: 'desc' });
+    expect(stateToQuery({ ...DEFAULT_STATE, sort: 'gap', dir: 'asc' })).toBe('?sort=gap&dir=asc');
   });
 });
 

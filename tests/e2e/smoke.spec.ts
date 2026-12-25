@@ -357,6 +357,60 @@ test('best by genre, hot takes and the community column are filled in', async ({
   await expect(page.locator('#sort option[value="community"]')).toHaveCount(1);
 });
 
+test('a hot take shows both scores in their places on the scale, and a click on it opens the title', async ({ page }) => {
+  await ready(page);
+  const box = page.locator('#hot-takes');
+  test.skip((await box.locator('.take').count()) === 0, 'no community scores in the data');
+  await box.locator('.takes__cols').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(box).toHaveClass(/is-in/);
+  // Wait for my score to arrive at its place.
+  await expect.poll(() => box.locator('.take__me').first().evaluate((el) => el.getAnimations().length)).toBe(0);
+  for (const take of await box.locator('.take').all()) {
+    const at = await take.evaluate((el) => {
+      const track = el.querySelector('.take__track')!.getBoundingClientRect();
+      const place = (cls: string) => ((el.querySelector(cls)!.getBoundingClientRect().left - track.left) / track.width) * 100;
+      const bar = el.querySelector('.take__bar')!.getBoundingClientRect();
+      const scale = el.querySelector('.take__scale')!.getBoundingClientRect();
+      const labels = [...el.querySelectorAll('.take__score')].map((l) => l.getBoundingClientRect());
+      return {
+        me: place('.take__me'), them: place('.take__them'), bar: (bar.width / track.width) * 100,
+        scores: [...el.querySelectorAll('.take__score')].map((l) => Number(l.textContent!.match(/\d+$/)![0])),
+        inside: labels.every((l) => l.left >= scale.left && l.right <= scale.right),
+      };
+    });
+    const [them, me] = at.scores as [number, number];
+    expect(at.them).toBeCloseTo(them, 0);
+    expect(at.me).toBeCloseTo(me, 0);
+    expect(at.bar).toBeCloseTo(Math.abs(me - them), 0);
+    expect(at.inside).toBe(true);
+  }
+  const first = box.locator('.take').first();
+  await first.locator('.take__scale').click({ force: true });
+  await expect(page.locator('#details')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('anime')).toBe(await first.locator('[data-open]').getAttribute('data-open'));
+});
+
+test('"All" in the hot takes sorts the list by how far my score is from the community', async ({ page }) => {
+  await ready(page);
+  const links = page.locator('.takes__all');
+  test.skip((await links.count()) < 2, 'no community scores in the data');
+  const gaps = async () => (await page.locator('#anime-list .item .gap').allTextContents()).slice(0, 12).map((t) => Number(t.replace('−', '-').replace('±', '')));
+  await links.last().click();
+  await expect(page).toHaveURL(/[?&]sort=gap&dir=asc/);
+  await expect(page.locator('#sort')).toHaveValue('gap');
+  await expect(page.locator('#list')).toBeInViewport();
+  const low = await gaps();
+  expect(low[0]).toBeLessThan(0);
+  expect(low).toEqual([...low].sort((a, b) => a - b));
+  // The gap it is sorted by is on every row, on a phone as well.
+  await expect(page.locator('#anime-list .item .gap').first()).toBeVisible();
+  await links.first().click();
+  await expect(page).toHaveURL(/[?&]sort=gap(?!&dir)/);
+  const high = await gaps();
+  expect(high[0]).toBeGreaterThan(0);
+  expect(high).toEqual([...high].sort((a, b) => b - a));
+});
+
 for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const) {
   test(`the ${id} section shows whole rows and expands to everything`, async ({ page }) => {
     // Notes of our own, so the test has a ranking and enough picks in any data.

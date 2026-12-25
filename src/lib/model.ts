@@ -298,6 +298,44 @@ export function hotTakes(items: ViewItem[], n = 5, min = 5): HotTakes {
   };
 }
 
+/** How my scores compare with the community's over every title both of us rated. */
+export interface GapStats {
+  /** Titles with both scores. */
+  rated: number;
+  /** My mean distance from the community, in points; negative when I am the harsher one. */
+  mean: number;
+  higher: number;
+  same: number;
+  lower: number;
+  /** The gaps in steps of five points, lowest first, empty steps included. `at` is the middle of a step. */
+  steps: { at: number; count: number }[];
+}
+/** Half a step on either side of its middle: 20 stands for the gaps from 18 to 22. */
+export const GAP_STEP = 5;
+
+export function gapStats(items: ViewItem[]): GapStats {
+  const gaps = items.filter(isRated).flatMap((i) => scoreGap(i) ?? []);
+  const counts = new Map<number, number>();
+  for (const g of gaps) {
+    const at = Math.round(g / GAP_STEP) * GAP_STEP || 0; // no "-0"
+    counts.set(at, (counts.get(at) ?? 0) + 1);
+  }
+  const steps: GapStats['steps'] = [];
+  if (gaps.length > 0) {
+    // At least ten points to each side, so that the middle is never at the very edge.
+    const [from, to] = [Math.min(-2 * GAP_STEP, ...counts.keys()), Math.max(2 * GAP_STEP, ...counts.keys())];
+    for (let at = from; at <= to; at += GAP_STEP) steps.push({ at, count: counts.get(at) ?? 0 });
+  }
+  return {
+    rated: gaps.length,
+    mean: gaps.length ? gaps.reduce((sum, g) => sum + g, 0) / gaps.length : 0,
+    higher: gaps.filter((g) => g > 0).length,
+    same: gaps.filter((g) => g === 0).length,
+    lower: gaps.filter((g) => g < 0).length,
+    steps,
+  };
+}
+
 // ── Best titles per genre ────────────────────────────────────────────────────
 
 /** The genres I watch most, or the ones I give the highest scores on average. */

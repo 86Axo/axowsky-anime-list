@@ -9,10 +9,12 @@ import { COMMUNITY_NAME } from './community';
 import {
   communityOf,
   episodesLeft,
+  GAP_STEP,
   genreCounts,
   scoreGap,
   typeCounts,
   type FavoriteCharacter,
+  type GapStats,
   type GenreBest,
   type HotTakes,
   type Stats,
@@ -492,28 +494,73 @@ function communityCell(item: ViewItem): string {
   );
 }
 
-/** Hot takes: where I rate a title far above or far below the community. */
-export function renderHotTakes(takes: HotTakes): string {
-  const row = (item: ViewItem): string => {
+/** "18 to 22 points below", for one bar of the chart. */
+function gapRange(at: number): string {
+  const near = Math.abs(at) - Math.floor(GAP_STEP / 2);
+  return at === 0 ? `within ${Math.floor(GAP_STEP / 2)} points` : `${near} to ${near + GAP_STEP - 1} points ${at > 0 ? 'above' : 'below'}`;
+}
+
+/** All my gaps as one small chart, with my mean: am I the harsher or the kinder critic? */
+function renderTilt(stats: GapStats, source: string): string {
+  const most = Math.max(...stats.steps.map((s) => s.count));
+  const mean = Math.round(stats.mean * 10) / 10;
+  const dir = mean > 0 ? 'up' : mean < 0 ? 'down' : 'even';
+  const verdict = mean === 0 ? `points: on average I score just like ${source}` : `points ${mean > 0 ? 'above' : 'below'} ${source} on average`;
+  const bars = stats.steps
+    .map(
+      (s, i) =>
+        `<span class="tilt__step tilt__step--${s.at > 0 ? 'up' : s.at < 0 ? 'down' : 'even'}" style="--i:${i}" title="${s.count} ${s.count === 1 ? 'title' : 'titles'}: ${gapRange(s.at)}">` +
+        `<i style="block-size:${s.count === 0 ? 0 : Math.max(3, Math.round((s.count / most) * 100))}%"></i>` +
+        (s.at % 25 === 0 ? `<b>${signed(s.at).replace('±', '')}</b>` : '') +
+        `</span>`,
+    )
+    .join('');
+  return (
+    `<div class="tilt"><div class="tilt__sum">` +
+    `<p class="tilt__mean"><strong class="tilt__num tilt__num--${dir}">${Math.abs(mean)}</strong> <span>${esc(verdict)}</span></p>` +
+    `<p class="tilt__split">Of ${stats.rated} titles I score <strong>${stats.lower}</strong> lower, <strong>${stats.higher}</strong> higher and <strong>${stats.same}</strong> the same.</p></div>` +
+    `<div class="tilt__chart" role="img" aria-label="${esc(
+      `How far my scores are from ${source}'s. ${stats.steps.filter((s) => s.count > 0).map((s) => `${gapRange(s.at)}: ${s.count}`).join(', ')}.`,
+    )}">${bars}</div></div>`
+  );
+}
+
+/** A score as a place on a scale from 0 to 100. */
+const onScale = (score: number): number => Math.min(100, Math.max(0, score));
+
+/** Hot takes: how my scores compare as a whole, then where I rate a title far above or far below the community. */
+export function renderHotTakes(takes: HotTakes, stats: GapStats): string {
+  const first = [...takes.higher, ...takes.lower][0];
+  const source = COMMUNITY_NAME[first ? communityOf(first)!.source : 'anilist'];
+  const row = (item: ViewItem, i: number): string => {
     const c = communityOf(item)!;
     return (
-      `<li class="${marks(item, 'take')}">` +
+      `<li class="${marks(item, 'take')}" style="--i:${i};--me:${onScale(item.final!)};--them:${onScale(c.score)}">` +
       `<div class="take__cover">${cover(item)}${ribbon(item)}</div>` +
-      `<div class="take__body">` +
       `<button class="take__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
-      `<span class="take__scores">${tierBadge(item.final, true)}<span class="take__vs">vs ${esc(COMMUNITY_NAME[c.source])} ${c.score}</span></span>` +
-      `</div>` +
       `<span class="take__gap">${gapChip(item)}</span>` +
+      `<div class="take__scale"><div class="take__track"><span class="take__bar"></span>` +
+      `<span class="take__them"><span class="take__score"><span class="vh">${esc(COMMUNITY_NAME[c.source])} score </span>${c.score}</span></span>` +
+      `<span class="take__me"><span class="take__score">${scoreChip(item.final)}</span></span></div></div>` +
       `</li>`
     );
   };
-  const col = (title: string, note: string, list: ViewItem[]): string =>
-    `<div class="takes__col"><h3 class="takes__title">${esc(title)}</h3><p class="takes__note">${esc(note)}</p>` +
+  const col = (dir: 'up' | 'down', title: string, note: string, list: ViewItem[], count: number): string =>
+    `<div class="takes__col takes__col--${dir}"><h3 class="takes__title">${esc(title)}` +
+    (list.length
+      ? `<a class="takes__all" href="?sort=gap${dir === 'up' ? '' : '&amp;dir=asc'}#list" data-gap-link="${dir === 'up' ? 'desc' : 'asc'}">` +
+        `All ${count}<span class="vh"> in the list, biggest gap first</span><span class="takes__arrow" aria-hidden="true">→</span></a>`
+      : '') +
+    `</h3><p class="takes__note">${esc(note)}</p>` +
     (list.length ? `<ol class="takes__list">${list.map(row).join('')}</ol>` : `<p class="chart-empty">None yet.</p>`) +
     `</div>`;
   return (
-    col('I rate higher', 'Titles I like far more than most people', takes.higher) +
-    col('I rate lower', 'Titles most people like far more than I do', takes.lower)
+    (stats.rated > 0 ? renderTilt(stats, source) : '') +
+    `<div class="takes__cols">` +
+    col('up', 'I rate higher', 'Titles I like far more than most people', takes.higher, stats.higher) +
+    col('down', 'I rate lower', 'Titles most people like far more than I do', takes.lower, stats.lower) +
+    `</div>` +
+    `<p class="takes__key" aria-hidden="true"><span class="takes__dot takes__dot--them"></span>${esc(source)}'s score<span class="takes__dot takes__dot--me"></span>My score<span class="takes__range">on a scale from 0 to 100</span></p>`
   );
 }
 

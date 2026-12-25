@@ -1,7 +1,8 @@
 import { STATUSES, type Status } from './types';
-import { communityOf, type ViewItem } from './model';
+import { communityOf, isRated, scoreGap, type ViewItem } from './model';
 
-export type SortKey = 'score' | 'title' | 'community';
+/** `gap` is how far my score is above the community's. */
+export type SortKey = 'score' | 'title' | 'community' | 'gap';
 export type SortDir = 'asc' | 'desc';
 export type ViewMode = 'list' | 'grid' | 'tiers';
 export const VIEW_MODES: readonly ViewMode[] = ['list', 'grid', 'tiers'];
@@ -25,8 +26,8 @@ export interface ListState {
 /** Rows rendered per step; more are added as the reader scrolls. */
 export const PAGE_SIZE = 60;
 
-export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'community'];
-export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', community: 'desc' };
+export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'community', 'gap'];
+export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', community: 'desc', gap: 'desc' };
 
 export const DEFAULT_STATE: ListState = {
   status: 'all',
@@ -183,6 +184,7 @@ export function searchList(items: ViewItem[], state: ListState): { items: ViewIt
     score: (a, b) => compareNullable(a.final, b.final, state.dir),
     title: (a, b) => (state.dir === 'asc' ? byTitle(a, b) : byTitle(b, a)),
     community: (a, b) => compareNullable(communityOf(a)?.score ?? null, communityOf(b)?.score ?? null, state.dir),
+    gap: (a, b) => compareNullable(isRated(a) ? scoreGap(a) : null, isRated(b) ? scoreGap(b) : null, state.dir),
   };
   return { items: filtered.sort((a, b) => cmp[state.sort](a, b) || byTitle(a, b)), close };
 }
