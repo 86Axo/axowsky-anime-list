@@ -217,7 +217,11 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
     <section class="section wrap" id="genres" aria-labelledby="genres-title">
       <div class="section__head">
         <h2 class="section__title" id="genres-title">Best by genre</h2>
-        <p class="section__note">My best in the genres I watch most, each title once</p>
+        <p class="section__note">My three best in each, every title once</p>
+        <div class="tabs genre-tabs" role="group" aria-label="Which genres" id="genre-tabs">
+          <button class="tab" type="button" data-order="watched" aria-pressed="true" title="The genres with the most titles I have started">Most watched</button>
+          <button class="tab" type="button" data-order="rated" aria-pressed="false" title="The genres with my highest mean score, from at least 10 rated titles">Rated highest</button>
+        </div>
       </div>
       <ul class="genres-best" id="genre-best" set:html={renderGenreBest(bestByGenre(items))} />
     </section>

@@ -2719,7 +2719,7 @@ a.bars__label:hover .bars__name {
   position: relative;
   z-index: 1;
 }
-:is(.take, .gbest-item, .char) {
+:is(.take, .char) {
   position: relative;
 }
 
@@ -2857,35 +2857,60 @@ a.bars__label:hover .bars__name {
 }
 
 /* ── Best by genre ── */
+/*
+ * A card per genre: my three best as a hand of cards, my mean score with the spread of all scores,
+ * and the titles. Four to a row on a computer, a row to swipe on a phone. The parts of the cards
+ * share rows (subgrid), so names, scores and titles line up whatever wraps.
+ */
+.section__head:has(.genre-tabs) {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+.genre-tabs {
+  flex-basis: 100%;
+  margin-block-start: 0.375rem;
+}
+.genre-tabs[hidden] {
+  display: none;
+}
 .genres-best {
   display: grid;
-  /* Four, two or one to a row: the eight cards always fill their rows. */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: min(80%, 18.5rem);
+  gap: 0 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  margin: -0.375rem calc(-1 * var(--gutter));
+  padding: 0.375rem var(--gutter);
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
   list-style: none;
 }
-@media (max-width: 70rem) {
-  .genres-best {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 36rem) {
-  .genres-best {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.genres-best::-webkit-scrollbar {
+  display: none;
 }
 .gbest {
-  padding: 1rem 1.125rem 0.5rem;
-  border: 1px solid var(--border);
+  position: relative;
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 1.125rem 1rem 0.5rem;
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: 1px solid color-mix(in oklab, var(--cover-tint, var(--accent)) 22%, var(--border));
   border-radius: var(--radius);
-  background: var(--surface);
+  background: radial-gradient(130% 65% at 50% 0, color-mix(in oklab, var(--cover-tint, var(--accent)) 26%, var(--surface)), var(--surface));
 }
 .gbest__name {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-block-end: 0.375rem;
+  /* Under the covers: the height of the front one, which is 44% as wide as the card, and a gap. */
+  margin-block-start: calc(62% + 2.25rem);
   font-size: var(--fs-md);
   font-weight: 650;
 }
@@ -2896,10 +2921,6 @@ a.bars__label:hover .bars__name {
   white-space: nowrap;
 }
 /* The whole card links to the list filtered by its genre; the titles in it open their details. */
-.gbest {
-  position: relative;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
 .gbest__open {
   color: inherit;
   text-decoration: none;
@@ -2917,9 +2938,8 @@ a.bars__label:hover .bars__name {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.gbest:has(.gbest__open:hover) {
-  border-color: color-mix(in oklch, var(--accent) 55%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent) 25%, transparent);
+.gbest:hover {
+  border-color: color-mix(in oklab, var(--cover-tint, var(--accent)) 60%, var(--border));
 }
 .gbest__arrow {
   display: inline-block;
@@ -2932,41 +2952,67 @@ a.bars__label:hover .bars__name {
 .gbest:has(.gbest__open:hover) .gbest__arrow {
   transform: translateX(2px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .gbest,
-  .gbest__arrow {
-    transition: none;
-  }
+/* My mean score in the genre, and a strip of all scores in the colors of their tiers, best first. */
+/* Above the hit area of the card, for its tooltip; genres.ts passes its clicks on to the link. */
+.gbest__mean {
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.25rem 0.625rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.gbest__mean strong {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.gbest__spread {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  block-size: 6px;
+}
+.gbest__spread i {
+  flex: 1 0 2px;
+  background: var(--tier-solid);
+}
+.gbest__spread i:first-child {
+  border-start-start-radius: 3px;
+  border-end-start-radius: 3px;
+}
+.gbest__spread i:last-child {
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
 }
 .gbest__list {
+  display: grid;
+  grid-row: 3 / -1;
+  grid-template-rows: subgrid;
   list-style: none;
 }
+/* The item is not positioned, so that its cover can take its place in the hand at the top of the card. */
 .gbest-item {
   display: grid;
-  grid-template-columns: 0.875rem 2.5rem minmax(0, 1fr);
+}
+.gbest-item__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 0.75rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.625rem;
-  padding-block: 0.5rem;
+  padding-block: 0.4375rem;
   border-block-start: 1px solid var(--border);
-}
-.gbest-item:first-child {
-  border-block-start: 0;
 }
 .gbest-item__rank {
   color: var(--text-2);
   font-size: var(--fs-sm);
   font-weight: 650;
   text-align: center;
-}
-.gbest-item__cover {
-  position: relative;
-}
-.gbest-item__body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.3rem;
-  min-inline-size: 0;
 }
 .gbest-item__title {
   display: -webkit-box;
@@ -2977,6 +3023,98 @@ a.bars__label:hover .bars__name {
   font-size: var(--fs-sm);
   font-weight: 550;
   line-height: 1.3;
+}
+/*
+ * The hand: the best title in front, the other two behind it to the left and right. --x and --turn
+ * say where a cover lies; the pointer on a title (or its cover) brings that cover forward.
+ */
+.gbest-item__cover {
+  --x: 0%;
+  --turn: 0deg;
+  --y: 0%;
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 1.125rem;
+  inset-inline-start: 28%;
+  inline-size: 44%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--surface), 0 10px 22px -8px rgb(0 0 0 / 0.55);
+  cursor: pointer;
+  translate: var(--x) var(--y);
+  rotate: var(--turn);
+}
+.gbest-item:nth-child(n + 2) .gbest-item__cover {
+  --y: 4%;
+  z-index: 2;
+  scale: 0.86;
+}
+.gbest-item:nth-child(2) .gbest-item__cover {
+  --x: -52%;
+  --turn: -8deg;
+}
+.gbest-item:nth-child(3) .gbest-item__cover {
+  --x: 52%;
+  --turn: 8deg;
+}
+@media (hover: hover) {
+  /* A layer each, so that bringing one forward does not paint the whole card again. */
+  .gbest-item__cover {
+    will-change: transform;
+  }
+  .gbest-item:hover .gbest-item__cover {
+    --y: -1%;
+    --turn: 0deg;
+    z-index: 4;
+    /* Large enough to cover the corners of the turned cover: the pointer never falls off it. */
+    scale: 1.03;
+  }
+}
+/* A narrow window with a mouse has nothing to swipe: the cards break into rows. */
+@media (max-width: 55.99rem) and (hover: hover) and (pointer: fine) {
+  .genres-best {
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  }
+  .gbest {
+    margin-block-end: 0.75rem;
+  }
+}
+@media (min-width: 45rem) {
+  .genre-tabs {
+    flex-basis: auto;
+    margin-block-start: -0.25rem;
+    margin-inline-start: auto;
+  }
+}
+@media (min-width: 56rem) {
+  .genres-best {
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .gbest {
+    margin-block-end: 0.75rem;
+  }
+}
+/* The narrowest of the four columns: a third line, so that the season at the end of a title shows. */
+@media (min-width: 56rem) and (max-width: 69.99rem) {
+  .gbest-item__title {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+@media (min-width: 70rem) {
+  .genres-best {
+    column-gap: 1rem;
+  }
+  .gbest {
+    margin-block-end: 1rem;
+  }
 }
 
 /* ── Hot takes ── */
@@ -3653,11 +3791,11 @@ a.bars__label:hover .bars__name {
 
 /* ── Motion: covers lift under the pointer; cards settle into place as they scroll in ── */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.top-item__cover, .watch-card__cover, .gbest-item__cover, .take__cover, .char__img, .tl-item__open),
+  :is(.top-item__cover, .watch-card__cover, .take__cover, .char__img, .tl-item__open),
   .list[data-view='grid'] .item__cover {
     transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
   }
-  :is(.top-item, .watch-card, .gbest-item, .take):hover :is(.top-item__cover, .watch-card__cover, .gbest-item__cover, .take__cover),
+  :is(.top-item, .watch-card, .take):hover :is(.top-item__cover, .watch-card__cover, .take__cover),
   .list[data-view='grid'] .item:hover .item__cover,
   .char:hover .char__img,
   .tl-item__open:hover {
@@ -3821,6 +3959,19 @@ body::after {
       /* The steps take up to half the height of the podium. */
       translate: 0 55%;
     }
+  }
+
+  /* The covers of a genre lie in a pile until the cards are dealt, then spread, card after card. */
+  .motion .genres-best:not(.is-in) .gbest-item .gbest-item__cover {
+    --x: 0%;
+    --y: 6%;
+    --turn: 0deg;
+  }
+  .motion .is-in .gbest-item__cover {
+    transition: translate 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.1), rotate 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.1), scale 0.25s var(--ease);
+  }
+  .motion .is-dealing .gbest-item__cover {
+    transition-delay: calc(var(--i) * 60ms);
   }
 
   /* Tier list: right after switching to it, the rows come in one after another, top tier first. */

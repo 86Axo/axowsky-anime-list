@@ -13,6 +13,7 @@ import {
   scoreGap,
   typeCounts,
   type FavoriteCharacter,
+  type GenreBest,
   type HotTakes,
   type Stats,
   type ViewItem,
@@ -518,29 +519,35 @@ export function renderHotTakes(takes: HotTakes): string {
 
 // ── Best titles per genre ────────────────────────────────────────────────────
 
-export function renderGenreBest(groups: { genre: string; count: number; items: ViewItem[] }[]): string {
+/** One card per genre: my three best as a hand of cards, my mean score, how the scores spread, and the titles. */
+export function renderGenreBest(groups: GenreBest[]): string {
   if (groups.length === 0) return `<li class="chart-empty">Genre data is not available yet.</li>`;
   return groups
-    .map(
-      (g) =>
-        `<li class="gbest">` +
+    .map((g, n) => {
+      const tint = g.items[0]!.coverColor;
+      const spread = g.spread.map((b) => `${b.name}: ${b.count}`).join(' · ');
+      return (
+        `<li class="gbest" style="--i:${n}${tint && /^#[0-9a-f]{6}$/.test(tint) ? `;--cover-tint:${tint}` : ''}">` +
         // The genre name is a link whose hit area covers the card; the titles inside stay above it.
         `<h3 class="gbest__name"><a class="gbest__open" href="#list" data-genre-link="${esc(g.genre)}">${esc(g.genre)}<span class="vh">: show all ${g.count} in the list</span></a>` +
         `<span class="gbest__count" aria-hidden="true">${g.count} titles<span class="gbest__arrow">→</span></span></h3>` +
+        `<p class="gbest__mean" title="${esc(`${g.rated} rated · ${spread}`)}"><span>Mean score <strong>${g.mean.toFixed(1)}</strong></span>` +
+        `<span class="gbest__spread" role="img" aria-label="${esc(`Scores of ${g.rated} titles by tier: ${spread}`)}">` +
+        `${g.spread.map((b) => `<i data-tier="${b.id}" style="flex-grow:${b.count}"></i>`).join('')}</span></p>` +
         `<ol class="gbest__list">` +
         g.items
           .map(
             (item, i) =>
               `<li class="${marks(item, 'gbest-item')}">` +
-              `<span class="gbest-item__rank" aria-hidden="true">${i + 1}</span>` +
               `<div class="gbest-item__cover">${cover(item)}${ribbon(item)}</div>` +
-              `<div class="gbest-item__body"><button class="gbest-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
-              `${tierBadge(item.final, true)}</div>` +
-              `</li>`,
+              `<div class="gbest-item__row"><span class="gbest-item__rank" aria-hidden="true">${i + 1}</span>` +
+              `<button class="gbest-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
+              `${scoreChip(item.final)}</div></li>`,
           )
           .join('') +
-        `</ol></li>`,
-    )
+        `</ol></li>`
+      );
+    })
     .join('');
 }
 

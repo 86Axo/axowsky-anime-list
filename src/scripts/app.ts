@@ -2,7 +2,6 @@ import { annotationsFingerprint, sanitizeAnnotationMap } from '../lib/annotation
 import { entriesFingerprint, keepCommunity, mergeEntries, sanitizeEntries, type ManualEntry } from '../lib/entries';
 import {
   annotate,
-  bestByGenre,
   computeStats,
   drawPool,
   bestEpisodes,
@@ -35,7 +34,6 @@ import {
   renderCharacters,
   renderEpisodes,
   renderDetails,
-  renderGenreBest,
   renderGenreChart,
   renderHotTakes,
   renderHeroCovers,
@@ -52,6 +50,7 @@ import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import type { TierTiles } from './tier-tiles';
+import { genreSection } from './genres';
 import type { Wall } from './wall';
 import { watchingSection } from './watching';
 import { initThemeToggle, initTitlesToggle } from './theme';
@@ -81,15 +80,17 @@ if (sectionNav) {
   if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(statusTabs);
   hasMore();
 }
-// The arrows of "Currently watching" work at once; its tabs need the list.
+// The arrows of "Currently watching" work at once; its tabs, and those of the genres, need the list.
 let listReady = false;
 const watching = watchingSection(() => (listReady ? items : []));
+const genreCards = genreSection(() => (listReady ? items : []));
 
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
 // A quarter of it, so that a phone held sideways can show that much as well.
 revealOnce($('top-list'), 0.25);
+revealOnce($('genre-best'), 0.15, genreCards.deal);
 // First place comes up last. From then on the floor need not cut anything off (see global.css).
 $('top-list').addEventListener('transitionend', (e) => {
   if (e.propertyName === 'translate' && (e.target as Element).matches('.top-item--p1')) $('top-list').classList.add('is-up');
@@ -948,7 +949,7 @@ function renderAll(): void {
   tiles?.draw(items);
   $('type-chart').innerHTML = renderTypeChart(items);
   $('genre-chart').innerHTML = renderGenreChart(items);
-  $('genre-best').innerHTML = renderGenreBest(bestByGenre(items));
+  genreCards.render();
   const takes = document.getElementById('hot-takes');
   if (takes) takes.innerHTML = renderHotTakes(hotTakes(items));
   characters = favoriteCharacters(items);

@@ -59,13 +59,14 @@ export function countUp(container: HTMLElement, duration = 900): void {
  * Adds `is-in` to the element the first time enough of it is on screen. The styles that wait for
  * it apply only under `html.motion`, which this sets, so without script nothing is held back.
  */
-export function revealOnce(el: Element | null, threshold = 0.35): void {
+export function revealOnce(el: Element | null, threshold = 0.35, then?: () => void): void {
   if (!el || reducedMotion.matches || !('IntersectionObserver' in window)) return;
   document.documentElement.classList.add('motion');
   const io = new IntersectionObserver(
     (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       el.classList.add('is-in');
+      then?.();
       io.disconnect();
     },
     { threshold },
@@ -95,15 +96,16 @@ export function tabGlider(container: HTMLElement): { place: () => void } {
     glider.style.transform = `translate(${tab.offsetLeft}px, ${tab.offsetTop}px)`;
     first = false;
   };
-  // Counts arrive later and fonts swap in: keep it on the tab when the tabs change size.
+  // Counts arrive later and fonts swap in: keep it on the tab when the tabs change size. The observer
+  // also reports once at the start, before the first paint, when the layout is known anyway;
+  // measuring here would make the browser work it out an extra time while the page starts.
   if ('ResizeObserver' in window) {
     const ro = new ResizeObserver(() => {
       first = true;
       place();
     });
     for (const t of container.querySelectorAll('.tab')) ro.observe(t);
-  }
-  place();
+  } else place();
   return { place };
 }
 

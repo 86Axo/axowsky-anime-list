@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeAnnotation } from '../../src/lib/annotations';
 import { communityScore, type CommunityFile } from '../../src/lib/community';
-import { annotate, bestByGenre, communityOf, computeStats, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
+import { annotate, bestByGenre, canRankGenres, communityOf, computeStats, favoriteCharacters, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
 import { editDistance, parseState, searchList, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
 import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderStats, renderTierList } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
@@ -119,6 +119,26 @@ describe('best by genre', () => {
     expect(html).toContain('<a class="gbest__open" href="#list" data-genre-link="Action">Action<span class="vh">: show all 5 in the list</span></a>');
     expect(html).toContain('<span class="gbest__count" aria-hidden="true">5 titles');
     expect(html).not.toContain('>P<');
+    // My mean score, from the four Action titles I rated (90, 80, 70, 60), and how they spread.
+    expect(groups[0]).toMatchObject({ mean: 75, rated: 4 });
+    expect(html).toContain('Mean score <strong>75.0</strong>');
+    expect(html).toContain('aria-label="Scores of 4 titles by tier: S: 1 · A: 1 · B: 1 · C: 1"');
+  });
+
+  it('puts the tiers of the scores into bands: S+ alone, then a letter each, the low ones together', () => {
+    const view = annotate([9.8, 9, 8.7, 8, 7, 5, 4, 2, 1].map((score, n) => item(`T${n}`, { score, genres: ['Action'] })), {});
+    const [action] = bestByGenre(view);
+    expect(action!.spread.map((b) => `${b.name} ${b.count}`)).toEqual(['S+ 1', 'S 1', 'A 2', 'B 1', 'D 1', 'E or lower 3']);
+    expect(action!.spread.reduce((n, b) => n + b.count, 0)).toBe(action!.rated);
+  });
+
+  it('can go by my mean score instead, leaving out genres with few rated titles', () => {
+    const many = (genre: string, score: number, n: number) => Array.from({ length: n }, (_, i) => item(`${genre}${i}`, { score, genres: [genre] }));
+    const view = annotate([...many('Common', 6, 12), ...many('Loved', 9, 10), ...many('Tiny', 10, 9)], {});
+    expect(bestByGenre(view).map((g) => g.genre)).toEqual(['Common', 'Loved', 'Tiny']);
+    expect(bestByGenre(view, 'rated').map((g) => g.genre)).toEqual(['Loved', 'Common']);
+    expect(canRankGenres(view)).toBe(true);
+    expect(canRankGenres(view.filter((i) => i.genres[0] === 'Tiny'))).toBe(false);
   });
 });
 

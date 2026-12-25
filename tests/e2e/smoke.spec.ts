@@ -345,6 +345,7 @@ test('best by genre, hot takes and the community column are filled in', async ({
   const genres = page.locator('#genre-best .gbest');
   expect(await genres.count()).toBeGreaterThan(0);
   for (const card of (await genres.all()).slice(0, 3)) expect(await card.locator('li').count()).toBeLessThanOrEqual(3);
+  await expect(genres.first().locator('.gbest__mean')).toContainText(/Mean score \d+\.\d/);
 
   // Community scores come from data/community.json; without it the page leaves all of this out.
   const takes = page.locator('#takes');
@@ -438,6 +439,52 @@ test('a genre card shows the whole list filtered to that genre', async ({ page }
   // A title inside a card still opens its details instead.
   await page.locator('#genre-best .gbest-item__title').first().click();
   await expect(page.locator('#details')).toBeVisible();
+});
+
+test('the covers of a genre are spread when it comes into view, and open their titles', async ({ page }) => {
+  await ready(page);
+  const box = page.locator('#genre-best');
+  await expect(box).not.toHaveClass(/is-in/);
+  await page.locator('#genres').scrollIntoViewIfNeeded();
+  await box.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(box).toHaveClass(/is-in/);
+  await expect(box).not.toHaveClass(/is-dealing/);
+  const card = box.locator('.gbest').first();
+  const covers = card.locator('.gbest-item__cover');
+  test.skip((await covers.count()) < 3, 'the first genre has fewer than three rated titles');
+  const [front, left, right] = await covers.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  expect(left!.left).toBeLessThan(front!.left);
+  expect(right!.right).toBeGreaterThan(front!.right);
+  // All three stay inside the card and above its name.
+  const edge = (await card.boundingBox())!;
+  expect(left!.left).toBeGreaterThanOrEqual(edge.x);
+  expect(right!.right).toBeLessThanOrEqual(edge.x + edge.width);
+  expect(front!.bottom).toBeLessThan((await card.locator('.gbest__name').boundingBox())!.y);
+  // The part of the second cover that shows beside the front one opens the second title.
+  const second = await card.locator('[data-open]').nth(1).getAttribute('data-open');
+  await page.mouse.click((left!.left + front!.left) / 2 + 4, front!.top + front!.height / 2);
+  await expect(page.locator('#details')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('anime')).toBe(second);
+});
+
+test('best by genre can show the genres I rate highest', async ({ page }) => {
+  await ready(page);
+  const tabs = page.locator('#genre-tabs');
+  test.skip(await tabs.isHidden(), 'no genre has ten rated titles');
+  const means = async () => (await page.locator('#genre-best .gbest__mean strong').allInnerTexts()).map(Number);
+  const names = async () => (await page.locator('#genre-best .gbest__open').evaluateAll((all) => all.map((a) => (a as HTMLElement).dataset.genreLink))).join();
+  const before = await names();
+  await tabs.getByRole('button', { name: 'Rated highest' }).click();
+  await expect(tabs.getByRole('button', { name: 'Rated highest' })).toHaveAttribute('aria-pressed', 'true');
+  const sorted = await means();
+  expect(sorted.length).toBeGreaterThan(0);
+  expect(sorted).toEqual([...sorted].sort((a, b) => b - a));
+  await tabs.getByRole('button', { name: 'Most watched' }).click();
+  expect(await names()).toBe(before);
+  // The mean score is part of the card too: it leads to the list like the rest of it.
+  const card = page.locator('#genre-best .gbest').first();
+  await card.locator('.gbest__mean').click();
+  await expect(page.locator('#filter-genre')).toHaveValue((await card.locator('.gbest__open').getAttribute('data-genre-link'))!);
 });
 
 test('the Charts link lands on the charts even while the page is still scrolling', async ({ page }) => {

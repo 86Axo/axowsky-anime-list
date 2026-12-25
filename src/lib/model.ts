@@ -1,4 +1,4 @@
-import { finalScore, tierFor, TIERS } from '../config/rating';
+import { finalScore, tierFor, TIERS, TOP_TIER_ID } from '../config/rating';
 import { applyProgress, characterKey, findAnnotation, indexAnnotations, settleStatus } from './annotations';
 import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
@@ -300,18 +300,56 @@ export function hotTakes(items: ViewItem[], n = 5, min = 5): HotTakes {
 
 // ── Best titles per genre ────────────────────────────────────────────────────
 
+/** The genres I watch most, or the ones I give the highest scores on average. */
+export type GenreOrder = 'watched' | 'rated';
+/** A genre with fewer rated titles than this says too little to stand among the best rated. */
+const GENRE_MIN_RATED = 10;
+
+export interface GenreBest {
+  genre: string;
+  /** Every title in the genre, Plan to Watch included, so it matches the list the card links to. */
+  count: number;
+  /** My mean score in the genre and how many titles it comes from. */
+  mean: number;
+  rated: number;
+  /** How those scores spread, best first: S+, S, then a letter at a time, the last one for the rest. */
+  spread: { id: string; name: string; count: number }[];
+  items: ViewItem[];
+}
+
+/** Whether any genre has enough rated titles for the order by my mean score. */
+export const canRankGenres = (items: ViewItem[]): boolean => genreCounts(items.filter(isRated)).some((g) => g.count >= GENRE_MIN_RATED);
+
+function genreSpread(rated: ViewItem[]): GenreBest['spread'] {
+  const out: GenreBest['spread'] = [];
+  for (const t of tierCounts(rated)) {
+    const letter = t.name[0]!;
+    // S+ stands alone; A+ and A are one band, and everything under D is the last one.
+    const name = t.id === TOP_TIER_ID ? t.name : letter > 'D' && letter !== 'S' ? 'E or lower' : letter;
+    const band = out.find((b) => b.name === name);
+    if (band) Object.assign(band, { id: name.length === 1 ? t.id : band.id, count: band.count + t.count });
+    else out.push({ id: t.id, name, count: t.count });
+  }
+  return out.filter((b) => b.count > 0);
+}
+
 /**
- * My best-rated titles in each of the most common genres (most common among titles I have
- * started). Every title shows once: the genres take turns, each picking its best title still
- * free, so a strong title in five genres does not fill five cards. Genres with nothing rated are
- * left out. `count` is every title in the genre, Plan to Watch included, so it matches the list
- * the card links to.
+ * My best-rated titles in each of eight genres: the most common ones among the titles I have
+ * started, or the ones with my highest mean score. Every title shows once: the genres take turns,
+ * each picking its best title still free, so a strong title in five genres does not fill five
+ * cards. Genres with nothing rated are left out.
  */
-export function bestByGenre(items: ViewItem[], genres = 8, per = 3): { genre: string; count: number; items: ViewItem[] }[] {
+export function bestByGenre(items: ViewItem[], order: GenreOrder = 'watched', genres = 8, per = 3): GenreBest[] {
   const free = new Set(rankRated(items)); // a Set keeps the order: best first
-  const cards = genreCounts(items)
-    .slice(0, genres)
-    .map((g) => ({ genre: g.name, count: items.filter((i) => i.genres.includes(g.name)).length, items: [] as ViewItem[] }));
+  let cards: GenreBest[] = genreCounts(items).map(({ name }) => {
+    const all = items.filter((i) => i.genres.includes(name));
+    const rated = all.filter(isRated);
+    const mean = rated.length ? rated.reduce((sum, i) => sum + i.final!, 0) / rated.length : 0;
+    return { genre: name, count: all.length, mean, rated: rated.length, spread: [], items: [] };
+  });
+  if (order === 'rated') cards = cards.filter((g) => g.rated >= GENRE_MIN_RATED).sort((a, b) => b.mean - a.mean);
+  cards = cards.slice(0, genres);
+  for (const card of cards) card.spread = genreSpread(items.filter((i) => isRated(i) && i.genres.includes(card.genre)));
   for (let turn = 0; turn < per; turn++) {
     for (const card of cards) {
       const pick = [...free].find((i) => i.genres.includes(card.genre));
