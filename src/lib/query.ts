@@ -1,3 +1,4 @@
+import { tierById } from '../config/rating';
 import { STATUSES, type Status } from './types';
 import { communityOf, isRated, scoreGap, type ViewItem } from './model';
 
@@ -25,6 +26,8 @@ export interface ListState {
 
 /** Rows rendered per step; more are added as the reader scrolls. */
 export const PAGE_SIZE = 60;
+/** From this many rows on, headings divide the list and stay in sight while their part scrolls by. */
+export const HEADS_FROM = 20;
 
 export const SORT_KEYS: readonly SortKey[] = ['score', 'title', 'community', 'gap'];
 export const DEFAULT_DIR: Record<SortKey, SortDir> = { score: 'desc', title: 'asc', community: 'desc', gap: 'desc' };
@@ -147,6 +150,55 @@ function matchesClosely(item: ViewItem, tokens: string[]): boolean {
   });
 }
 
+const shownTitle = (item: ViewItem, english: boolean): string => (english && item.titleEn) || item.title;
+
+/** A heading in the list: the tier, the first letter, ten points of the community's score, or the side I am on. */
+export interface ListHead {
+  id: string;
+  /** Set when the heading is a tier. */
+  tier: string | null;
+  label: string;
+  /** Rows under it. */
+  count: number;
+}
+
+function headOf(item: ViewItem, sort: SortKey, english: boolean): Omit<ListHead, 'count'> {
+  const head = (id: string, label = id, tier: string | null = null) => ({ id, label, tier });
+  if (sort === 'title') {
+    const first = shownTitle(item, english).normalize('NFKD').charAt(0).toUpperCase();
+    return /\p{L}/u.test(first) ? head(first) : head('#', '0–9 and signs');
+  }
+  if (sort === 'community') {
+    const score = communityOf(item)?.score;
+    if (score === undefined) return head('none', 'No community score');
+    const from = Math.min(90, Math.floor(score / 10) * 10);
+    return head(String(from), `${from}–${from === 90 ? 100 : from + 9}`);
+  }
+  if (sort === 'gap') {
+    const gap = isRated(item) ? scoreGap(item) : null;
+    if (gap === null) return head('none', 'Nothing to compare');
+    return gap > 0 ? head('up', 'I rate it higher') : gap < 0 ? head('down', 'I rate it lower') : head('even', 'We agree');
+  }
+  const tier = item.tierId === null ? null : tierById(item.tierId);
+  return tier ? head(tier.id, tier.label, tier.id) : head('none', 'Not rated');
+}
+
+/**
+ * The headings of a sorted list, by the index of the row each one stands before. A short list, or
+ * one that would get a single heading, has none.
+ */
+export function listHeads(rows: readonly ViewItem[][], sort: SortKey, english = false): Map<number, ListHead> {
+  const heads = new Map<number, ListHead>();
+  if (rows.length < HEADS_FROM) return heads;
+  let last: ListHead | null = null;
+  rows.forEach(([lead], i) => {
+    const next = headOf(lead!, sort, english);
+    if (next.id !== last?.id) heads.set(i, (last = { ...next, count: 0 }));
+    last.count++;
+  });
+  return heads.size > 1 ? heads : new Map();
+}
+
 /** Items without a value always sort last, whichever direction is chosen. */
 function compareNullable(a: number | string | null, b: number | string | null, dir: SortDir): number {
   if (a === null && b === null) return 0;
@@ -156,15 +208,16 @@ function compareNullable(a: number | string | null, b: number | string | null, d
   return dir === 'asc' ? c : -c;
 }
 
-export function applyState(items: ViewItem[], state: ListState): ViewItem[] {
-  return searchList(items, state).items;
+/** With `english`, the order by title follows the English titles, as the page shows them. */
+export function applyState(items: ViewItem[], state: ListState, english = false): ViewItem[] {
+  return searchList(items, state, english).items;
 }
 
 /**
  * The titles to show, filtered and sorted. When no title on the whole list matches the search
  * exactly, close matches are shown instead (`close: true`), so a typo still finds its title.
  */
-export function searchList(items: ViewItem[], state: ListState): { items: ViewItem[]; close: boolean } {
+export function searchList(items: ViewItem[], state: ListState, english = false): { items: ViewItem[]; close: boolean } {
   const status = STATUS_BY_SLUG[state.status];
   const tokens = fold(state.q).split(/\s+/).filter(Boolean);
   // Decided over the whole list, so every status tab agrees on exact or close.
@@ -179,7 +232,7 @@ export function searchList(items: ViewItem[], state: ListState): { items: ViewIt
         (state.tier === 'none' ? i.tierId === null : state.tier === 'highlighted' ? i.highlight : i.tierId === state.tier)) &&
       search(i, tokens),
   );
-  const byTitle = (a: ViewItem, b: ViewItem) => a.title.localeCompare(b.title, 'en', { sensitivity: 'base' });
+  const byTitle = (a: ViewItem, b: ViewItem) => shownTitle(a, english).localeCompare(shownTitle(b, english), 'en', { sensitivity: 'base' });
   const cmp: Record<SortKey, (a: ViewItem, b: ViewItem) => number> = {
     score: (a, b) => compareNullable(a.final, b.final, state.dir),
     title: (a, b) => (state.dir === 'asc' ? byTitle(a, b) : byTitle(b, a)),

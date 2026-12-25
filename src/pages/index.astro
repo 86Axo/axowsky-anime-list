@@ -5,7 +5,6 @@ import dataset from '../../data/anime.json';
 import syncMeta from '../../data/sync-meta.json';
 import SpiderLily from '../components/SpiderLily.astro';
 import ThreadsDivider from '../components/ThreadsDivider.astro';
-import { TIERS } from '../config/rating';
 import { SITE } from '../config/site';
 import Layout from '../layouts/Layout.astro';
 import { loadBakedAnnotations, loadBakedEntries, loadNotesUpdated } from '../lib/baked-annotations';
@@ -28,7 +27,7 @@ import {
   watchGroups,
   type WatchTab,
 } from '../lib/model';
-import { applyState, DEFAULT_STATE, PAGE_SIZE, statusSlug } from '../lib/query';
+import { applyState, DEFAULT_STATE, listHeads, PAGE_SIZE, statusSlug } from '../lib/query';
 import {
   charactersNote,
   episodesNote,
@@ -38,7 +37,8 @@ import {
   renderGenreChart,
   renderHeroCovers,
   renderHotTakes,
-  renderItems,
+  renderRows,
+  renderSpread,
   renderStats,
   renderTierChart,
   renderTop,
@@ -66,7 +66,8 @@ const WATCH_TABS: [WatchTab, string, string][] = [
 ];
 const top = topRated(items);
 const counts = statusCounts(items);
-const firstPage = applyState(items, DEFAULT_STATE).slice(0, PAGE_SIZE);
+const listRows = applyState(items, DEFAULT_STATE).map((i) => [i]);
+const firstPage = renderRows(listRows, listHeads(listRows, DEFAULT_STATE.sort), 0, PAGE_SIZE);
 
 const allGenres = [...new Set(items.flatMap((i) => i.genres))].sort();
 const usedTypes = ANIME_TYPES.filter((t) => items.some((i) => i.type === t));
@@ -302,15 +303,6 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
               {usedTypes.map((t) => <option value={t}>{t}</option>)}
             </select>
           </div>
-          <div class="field">
-            <label class="vh" for="filter-tier">Tier</label>
-            <select class="select" id="filter-tier">
-              <option value="">All tiers</option>
-              {TIERS.map((t) => <option value={t.id}>{`${t.name} · ${t.label}`}</option>)}
-              <option value="none">Not rated</option>
-              <option value="highlighted">✧ Honorable mentions</option>
-            </select>
-          </div>
           <div class="filters__end">
             <div class="field">
               <label class="vh" for="sort">Sort by</label>
@@ -352,9 +344,15 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
           </div>
         </div>
 
+        <div class="spread" id="filter-tier" role="radiogroup" aria-label="Filter by tier" set:html={renderSpread(items)} />
+
         <p class="result-line">
           <span id="result-count" role="status">Showing all {items.length} titles</span>
           <button class="link-btn" id="clear-filters" type="button" hidden>Clear filters</button>
+          <button class="group-btn" id="only-mentions" type="button" aria-pressed="false">
+            <span class="group-btn__ribbon" aria-hidden="true"></span>
+            Honorable mentions
+          </button>
           <button class="group-btn" id="group-series" type="button" aria-pressed="false" hidden={!hasSeries}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"></path>
@@ -365,14 +363,25 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
       </div>
 
       <div class="list-wrap" id="list-wrap" data-view="list" data-no-community={hasCommunity ? undefined : ''}>
-        <div class="list-head" aria-hidden="true">
-          <span>Title</span>
+        <div class="list-jump" id="list-jump">
+          <a class="list-jump__link" href="#list">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M7 12h10M10 17h4"></path>
+            </svg>
+            Filters
+          </a>
+        </div>
+        {/* A click on a column sorts by it, for the mouse only: the select above says the same. */}
+        <div class="list-head" id="list-head" aria-hidden="true">
+          <span><button type="button" tabindex="-1" data-sort-by="title">Title</button></span>
           <span>Status</span>
           <span>Progress</span>
-          <span>My score</span>
-          <span class="num col-community" title={`${communitySource} community score, and how far mine is from it`}>Community</span>
+          <span><button type="button" tabindex="-1" data-sort-by="score">My score</button></span>
+          <span class="num col-community">
+            <button type="button" tabindex="-1" data-sort-by="community" title={`${communitySource} community score, and how far mine is from it`}>Community</button>
+          </span>
         </div>
-        <ul class="list" id="anime-list" data-view="list" aria-labelledby="list-title" set:html={renderItems(firstPage)} />
+        <ul class="list" id="anime-list" data-view="list" aria-labelledby="list-title" set:html={firstPage} />
         <div class="tl" id="tier-list" hidden></div>
         <div class="empty" id="empty" hidden>
           <SpiderLily />

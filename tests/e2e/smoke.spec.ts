@@ -132,6 +132,79 @@ test('status tabs, search and view toggle filter the list and update the URL', a
   await expect(page).toHaveURL(/[?&]view=grid/);
 });
 
+test('the columns of the score chart filter by tier, and follow the other filters', async ({ page }) => {
+  await ready(page);
+  const column = (value: string) => page.locator('#filter-tier .spread__opt', { has: page.locator(`input[value="${value}"]`) });
+  const count = async (value: string) => Number(await column(value).locator('.spread__count').innerText());
+  const s = await count('s');
+  await column('s').click();
+  await expect(page).toHaveURL(/[?&]tier=s(&|$)/);
+  await expect(page.locator('#result-count')).toHaveText(new RegExp(`^${s} of \\d+ titles$`));
+  for (const t of await page.locator('#anime-list .item .tier__name').allTextContents()) expect(t).toBe('S');
+  // The other columns still say what they would show; a second click lets go.
+  expect(await count('sp')).toBeGreaterThan(0);
+  await column('s').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#filter-tier input[value=""]')).toBeChecked();
+
+  // With the keyboard it is one stop, and the arrows choose; empty tiers are stepped over.
+  await page.locator('#status-tabs .tab[data-status="dropped"]').click();
+  await page.locator('#filter-tier input[value=""]').focus();
+  await page.keyboard.press('ArrowRight');
+  const chosen = page.locator('#filter-tier input:checked');
+  expect(await chosen.inputValue()).not.toBe('');
+  expect(await count(await chosen.inputValue())).toBe(await titles(page).count());
+  await page.locator('#clear-filters').click();
+
+  // The honorable mentions have a switch of their own.
+  await page.locator('#only-mentions').click();
+  await expect(page).toHaveURL(/[?&]tier=highlighted/);
+  await expect(page.locator('#only-mentions')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#only-mentions').click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('headings divide the list, stay under the bar, and lead back to the filters', async ({ page }) => {
+  await ready(page);
+  const heads = page.locator('#anime-list > .lhead');
+  await expect(heads.first()).toContainText('Masterpiece');
+  const jump = page.locator('#list-jump a');
+  await expect(jump).toBeHidden();
+  // Deep in the second part, its heading is the one in sight, right under the top bar.
+  await page.locator('#anime-list > .lhead:nth-of-type(n+2) + .item + .item + .item').first().evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const bar = await page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().bottom);
+  const top = await heads.nth(1).evaluate((el) => el.getBoundingClientRect().top);
+  expect(Math.abs(top - bar)).toBeLessThan(3);
+  await expect(jump).toBeVisible();
+  await jump.click();
+  await expect(page.locator('#search')).toBeInViewport();
+  await expect(jump).toBeHidden();
+  // No heading twice when more rows come in.
+  await page.locator('#show-all').evaluate((el: HTMLElement) => el.click());
+  const names = await heads.allInnerTexts();
+  expect(new Set(names).size).toBe(names.length);
+  const shown = (await page.locator('#anime-list > .lhead .lhead__count').allInnerTexts()).reduce((sum, n) => sum + Number(n), 0);
+  expect(shown).toBe(await titles(page).count());
+});
+
+test('a click on a column sorts by it, a second one turns the order; titles go by the name shown', async ({ page, isMobile }) => {
+  await ready(page);
+  if (!isMobile) {
+    const column = page.locator('#list-head [data-sort-by="title"]');
+    await column.click();
+    await expect(page).toHaveURL(/[?&]sort=title(&|$)/);
+    await expect(page.locator('#sort')).toHaveValue('title');
+    await column.click();
+    await expect(page).toHaveURL(/[?&]dir=desc/);
+    await column.click();
+  } else await page.locator('#sort').selectOption('title');
+  const names = async () => (await titles(page).allInnerTexts()).map((t) => t.trim());
+  const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  expect(await names()).toEqual(sorted(await names()));
+  await page.locator('#titles-toggle [data-titles="en"]').click();
+  expect(await names()).toEqual(sorted(await names()));
+});
+
 test('a shared URL restores filters and sorting', async ({ page }) => {
   await page.goto('/?status=dropped&sort=title&dir=desc');
   await expect(page.locator('#status-tabs .tab[data-status="dropped"]')).toHaveAttribute('aria-pressed', 'true');

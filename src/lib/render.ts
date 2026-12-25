@@ -26,7 +26,7 @@ import {
   type ViewItem,
   type WatchGroups,
 } from './model';
-import { statusSlug } from './query';
+import { statusSlug, type ListHead } from './query';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: unknown): string => String(s).replace(/[&<>"']/g, (ch) => ESC[ch]!);
@@ -175,9 +175,13 @@ function altTitleHtml(item: Pick<ViewItem, 'title' | 'titleEn'>): string | null 
   if (!hasEn(item)) return null;
   return `<span class="t-ro">${esc(item.titleEn!)}</span><span class="t-en">${esc(item.title)}</span>`;
 }
-/** "English title · TV · 2021 · Studio", already escaped. */
-const metaLine = (item: ViewItem): string =>
-  [altTitleHtml(item), ...[item.type, item.year, item.studio].filter(Boolean).map((v) => esc(String(v)))].filter(Boolean).join(' · ');
+/** "English title · TV · 2021 · Studio", already escaped, in two parts: a phone shows the second one first. */
+function metaLine(item: ViewItem): string {
+  const alt = altTitleHtml(item);
+  const facts = [item.type, item.year, item.studio].filter(Boolean).map((v) => esc(String(v))).join(' · ');
+  if (!alt) return facts && `<span class="item__facts">${facts}</span>`;
+  return `<span class="item__alt">${alt}</span>` + (facts ? ` <span class="item__facts">${facts}</span>` : '');
+}
 
 /** Small "MAL" button next to a title. It opens the title's MyAnimeList page in a new tab. */
 export const malButton = (item: ViewItem): string =>
@@ -376,18 +380,77 @@ export function renderItem(item: ViewItem): string {
     note +
     `</div>` +
     `<span class="item__status st st--${statusSlug(item.status)}" title="${esc(item.status)}"><span class="dot dot--${statusSlug(item.status)}" aria-hidden="true"></span><span class="st__label">${esc(item.status)}</span></span>` +
-    `<span class="item__progress"><span class="vh">Progress </span>${esc(progressText(item))}</span>` +
+    `<span class="item__progress st--${statusSlug(item.status)}" style="--seen:${seenPart(item)}%"><span class="vh">Progress </span>${esc(progressText(item))}</span>` +
     `<span class="item__score">${tierBadge(item.final)}${mentionChip(item)}</span>` +
     communityCell(item) +
     `</li>`
   );
 }
 
+/** How far the thin line under the progress is filled, in percent. */
+const seenPart = ({ watched, total }: ViewItem): number => (total ? Math.min(100, Math.round((watched / total) * 100)) : 0);
+
 export const renderItems = (items: ViewItem[]): string => items.map(renderItem).join('');
 
-/** Rows of the list with the seasons of a series together: its first title, the others folded under it. */
-export const renderRows = (rows: ViewItem[][]): string =>
-  rows.map(([lead, ...rest]) => renderItem(lead!) + (rest.length > 0 ? renderSeason(lead!, rest) : '')).join('');
+/** A heading in the list; it stays under the top bar until the next one arrives. */
+export function renderHead({ id, tier, label, count }: ListHead): string {
+  const name = tier ? tierById(tier)!.name : id.length === 1 ? id : '';
+  const range = tier ? tierRange(tier) : null;
+  return (
+    `<li class="lhead"${tier ? ` data-tier="${tier}"` : ''}><h3 class="lhead__title">` +
+    (name ? `<span class="lhead__mark${tier === TOP_TIER_ID ? ' lhead__mark--top' : ''}">${esc(name)}</span>` : '') +
+    (label === name ? '' : ` <span>${esc(label)}</span>`) +
+    `</h3>${range ? `<span class="lhead__range">${range}</span>` : ''}<span class="lhead__count">${count}</span></li>`
+  );
+}
+
+/**
+ * Rows `from`–`to` of the list, with the headings that stand before them. With "Group seasons" on,
+ * a row is a whole series: its first title, the others folded under it.
+ */
+export const renderRows = (rows: ViewItem[][], heads: ReadonlyMap<number, ListHead> = new Map(), from = 0, to = rows.length): string =>
+  rows
+    .slice(from, to)
+    .map(([lead, ...rest], i) => {
+      const head = heads.get(from + i);
+      return (head ? renderHead(head) : '') + renderItem(lead!) + (rest.length > 0 ? renderSeason(lead!, rest) : '');
+    })
+    .join('');
+
+/** The titles of each tier, `none` for those without a score. */
+export function tierSpread(items: readonly ViewItem[]): Record<string, number> {
+  const spread: Record<string, number> = { none: 0 };
+  for (const t of TIERS) spread[t.id] = 0;
+  for (const i of items) spread[i.tierId ?? 'none']!++;
+  return spread;
+}
+
+/** Height of a column of the filter by tier, 0–1, on the scale of the fullest tier. */
+export function spreadHeight(id: string, spread: Record<string, number>): number {
+  const most = Math.max(1, ...TIERS.map((t) => spread[t.id]!));
+  const n = spread[id]!;
+  // Even a single title is seen; the many without a score only fill their column.
+  return n === 0 ? 0 : Math.max(0.08, Math.min(1, Math.round((n / most) * 100) / 100));
+}
+
+/**
+ * The filter by tier: my scores as a small bar chart whose columns are buttons. Radio buttons, so
+ * the keyboard has one stop and the arrows; the script keeps the numbers in step with the other filters.
+ */
+export function renderSpread(items: readonly ViewItem[]): string {
+  const spread = tierSpread(items);
+  /** `more` is the rest of the name, for the tooltip and for screen readers. */
+  const option = (value: string, name: string, more: string, count: number, bar = '') =>
+    `<label class="spread__opt"${bar && value !== 'none' ? ` data-tier="${value}"` : ''} title="${esc(`${name} ${more}`)}">` +
+    `<input class="vh" type="radio" name="tier" value="${value}"${value ? '' : ' checked'}>` +
+    `<span class="spread__count">${count}</span>${bar}<span class="spread__name">${esc(name)}</span><span class="vh"> ${esc(more)}</span></label>`;
+  const bar = (id: string) => `<span class="spread__bar"><i style="--h:${spreadHeight(id, spread)}"></i></span>`;
+  return (
+    option('', 'All', 'tiers', items.length) +
+    TIERS.map((t) => option(t.id, t.name, `${t.label}, ${tierRange(t.id)}`, spread[t.id]!, bar(t.id))).join('') +
+    option('none', '–', 'Not rated', spread.none!, bar('none'))
+  );
+}
 
 function renderSeason(lead: ViewItem, rest: ViewItem[]): string {
   const scores = [lead, ...rest].flatMap((i) => (i.final === null ? [] : [i.final]));

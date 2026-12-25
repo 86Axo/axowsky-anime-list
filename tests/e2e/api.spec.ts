@@ -142,7 +142,7 @@ test('a signed-in admin can save, and the public page shows the result', async (
     await expect(row.locator('.mention')).toBeVisible();
     await expect(row.locator('.mention')).toHaveText('Honorable mention');
     await expect(row.locator('.ribbon')).toBeVisible();
-    await page.locator('#filter-tier').selectOption('highlighted');
+    await page.locator('#only-mentions').click();
     await expect(page.locator('#anime-list .item')).toHaveCount(1);
     await expect(row.locator('.chips li')).toHaveText('e2e-tag');
     // The favorite character needs no click; the review does.

@@ -21,6 +21,7 @@ import {
   DEFAULT_DIR,
   DEFAULT_STATE,
   isDefaultFilter,
+  listHeads,
   PAGE_SIZE,
   parseState,
   stateToQuery,
@@ -42,6 +43,8 @@ import {
   renderHeroCovers,
   renderOptions,
   renderRows,
+  spreadHeight,
+  tierSpread,
   renderStats,
   renderTierChart,
   renderTierList,
@@ -73,15 +76,12 @@ if (sectionNav) {
   window.addEventListener('resize', atEnd);
   atEnd();
 }
-// The status tabs fade out at the right edge only while more of them are hidden there.
-{
-  const statusTabs = $('status-tabs');
-  const hasMore = () =>
-    statusTabs.toggleAttribute('data-more', statusTabs.scrollLeft + statusTabs.clientWidth < statusTabs.scrollWidth - 4);
-  statusTabs.addEventListener('scroll', hasMore, { passive: true });
-  window.addEventListener('resize', hasMore);
-  if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(statusTabs);
-  hasMore();
+// The status tabs and the filter by tier fade out at the right edge only while more of them is hidden there.
+for (const row of [$('status-tabs'), $('filter-tier')]) {
+  const hasMore = () => row.toggleAttribute('data-more', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  row.addEventListener('scroll', hasMore, { passive: true });
+  // Also reports once at the start, when the layout is known.
+  if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(row);
 }
 // The arrows of "Currently watching" work at once; its tabs, and those of the genres, need the list.
 let listReady = false;
@@ -170,6 +170,8 @@ let series = seriesOf(items, data.series ?? {});
 let results: ViewItem[] = [];
 /** The results as rows of the list: one title each, or a whole series with "Group seasons" on. */
 let rows: ViewItem[][] = [];
+/** The headings between them, by the row they stand before. */
+let heads: ReturnType<typeof listHeads> = new Map();
 /** Rows (not titles) in the page now. */
 let shown = 0;
 
@@ -184,12 +186,18 @@ const clearBtn = $<HTMLButtonElement>('clear-filters');
 const search = $<HTMLInputElement>('search');
 const selGenre = $<HTMLSelectElement>('filter-genre');
 const selType = $<HTMLSelectElement>('filter-type');
-const selTier = $<HTMLSelectElement>('filter-tier');
+const spread = $('filter-tier');
+const tierOpts = [...spread.querySelectorAll<HTMLInputElement>('input')];
+const mentionsBtn = $<HTMLButtonElement>('only-mentions');
 const selSort = $<HTMLSelectElement>('sort');
 const sortDir = $<HTMLButtonElement>('sort-dir');
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('#status-tabs .tab')];
 const groupBtn = $<HTMLButtonElement>('group-series');
 const viewBtns = [...document.querySelectorAll<HTMLButtonElement>('.view-toggle [data-view]')];
+
+const sortHeads = [...document.querySelectorAll<HTMLButtonElement>('#list-head [data-sort-by]')];
+/** The value of `tier` that stands for the honorable mentions. */
+const MENTIONS = 'highlighted';
 
 let glider: { place: () => void } | null = null;
 
@@ -199,12 +207,13 @@ function syncControls(): void {
   if (search.value !== state.q) search.value = state.q;
   selGenre.value = state.genre;
   selType.value = state.type;
-  selTier.value = state.tier;
   selSort.value = state.sort;
   // A filter value that is not an option (stale shared link) is dropped.
   if (selGenre.value !== state.genre) state.genre = '';
   if (selType.value !== state.type) state.type = '';
-  if (selTier.value !== state.tier) state.tier = '';
+  if (state.tier !== MENTIONS && !tierOpts.some((o) => o.value === state.tier)) state.tier = '';
+  for (const o of tierOpts) o.checked = o.value === state.tier;
+  mentionsBtn.setAttribute('aria-pressed', String(state.tier === MENTIONS));
   if (selSort.value !== state.sort) {
     state.sort = DEFAULT_STATE.sort;
     state.dir = DEFAULT_DIR[state.sort];
@@ -212,6 +221,10 @@ function syncControls(): void {
   }
   sortDir.dataset.dir = state.dir;
   sortDir.setAttribute('aria-label', `Sort direction: ${state.dir === 'asc' ? 'ascending' : 'descending'}`);
+  for (const b of sortHeads) {
+    if (b.dataset.sortBy === (state.sort === 'gap' ? 'community' : state.sort)) b.dataset.dir = state.dir;
+    else delete b.dataset.dir;
+  }
   groupBtn.hidden = state.view !== 'list' || series.size === 0;
   groupBtn.setAttribute('aria-pressed', String(state.group));
   list.dataset.view = state.view;
@@ -236,13 +249,32 @@ function updateStatusCounts(): void {
   }
 }
 
+/** The same for the tiers: the columns follow the search, the status, the genre and the type. */
+function updateSpread(): void {
+  const found = applyState(items, { ...state, tier: '' });
+  const counts = tierSpread(found);
+  for (const o of tierOpts) {
+    const col = o.parentElement!;
+    const n = o.value ? counts[o.value]! : found.length;
+    col.querySelector('.spread__count')!.textContent = String(n);
+    col.querySelector<HTMLElement>('.spread__bar i')?.style.setProperty('--h', String(spreadHeight(o.value, counts)));
+    // The arrow keys step over a tier with nothing in it.
+    o.disabled = n === 0 && Boolean(o.value) && !o.checked;
+  }
+}
+
+/** The order by title follows the names on the page: romaji, or English with "EN" on. */
+const english = (): boolean => document.documentElement.dataset.titles === 'en';
+
 /** True while the list shows close matches for a search that matched nothing exactly. */
 let closeMatches = false;
 
 function renderList(): void {
-  ({ items: results, close: closeMatches } = searchList(items, state));
+  ({ items: results, close: closeMatches } = searchList(items, state, english()));
   rows = state.group && state.view === 'list' ? groupBySeries(results, series) : results.map((i) => [i]);
+  heads = listHeads(rows, state.sort, english());
   updateStatusCounts();
+  updateSpread();
   const tiers = state.view === 'tiers';
   list.hidden = tiers;
   tierList.hidden = !tiers;
@@ -256,16 +288,19 @@ function renderList(): void {
   } else {
     shown = Math.min(PAGE_SIZE, rows.length);
     tierList.innerHTML = '';
-    list.innerHTML = renderRows(rows.slice(0, shown));
+    list.innerHTML = renderRows(rows, heads, 0, shown);
   }
   updateMeta();
 }
 
 function showMore(): void {
   if (state.view === 'tiers' || shown >= rows.length) return;
-  const next = rows.slice(shown, shown + PAGE_SIZE);
-  list.insertAdjacentHTML('beforeend', renderRows(next));
-  shown += next.length;
+  addRows(shown + PAGE_SIZE);
+}
+
+function addRows(to: number): void {
+  list.insertAdjacentHTML('beforeend', renderRows(rows, heads, shown, to));
+  shown = Math.min(to, rows.length);
   updateMeta();
 }
 
@@ -346,7 +381,32 @@ search.addEventListener('keydown', (e) => {
 });
 selGenre.addEventListener('change', () => ((state.genre = selGenre.value), commit({ animate: true })));
 selType.addEventListener('change', () => ((state.type = selType.value), commit({ animate: true })));
-selTier.addEventListener('change', () => ((state.tier = selTier.value), commit({ animate: true })));
+spread.addEventListener('change', (e) => ((state.tier = (e.target as HTMLInputElement).value), commit({ animate: true })));
+// A second click on the chosen tier lets go of it. (The arrow keys send clicks as well: those choose.)
+let pressedOn = '';
+spread.addEventListener('pointerdown', () => (pressedOn = state.tier));
+spread.addEventListener('click', (e) => {
+  if (!(e.target instanceof HTMLInputElement)) return;
+  const again = e.target.value !== '' && e.target.value === pressedOn;
+  pressedOn = '';
+  if (!again) return;
+  state.tier = '';
+  commit({ animate: true });
+});
+mentionsBtn.addEventListener('click', () => {
+  state.tier = state.tier === MENTIONS ? '' : MENTIONS;
+  commit({ animate: true });
+});
+for (const b of sortHeads) {
+  b.addEventListener('click', () => {
+    const key = b.dataset.sortBy as SortKey;
+    // The same column again turns the order round.
+    if (b.dataset.dir) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+    else Object.assign(state, { sort: key, dir: DEFAULT_DIR[key] });
+    commit({ animate: true });
+  });
+}
+$('titles-toggle').addEventListener('click', () => state.sort === 'title' && commit());
 selSort.addEventListener('change', () => {
   state.sort = selSort.value as SortKey;
   state.dir = DEFAULT_DIR[state.sort];
@@ -362,9 +422,7 @@ $('show-more').addEventListener('click', showMore);
 // Every remaining row at once (the list otherwise grows by a page as it is scrolled).
 showAllBtn.addEventListener('click', () => {
   if (state.view === 'tiers' || shown >= rows.length) return;
-  list.insertAdjacentHTML('beforeend', renderRows(rows.slice(shown)));
-  shown = rows.length;
-  updateMeta();
+  addRows(rows.length);
 });
 
 // Load the next rows shortly before the "Show more" button scrolls into view from below.
@@ -408,6 +466,14 @@ document.addEventListener('click', (e) => {
   const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
   if (target) holdLoadingUntilAt(target);
 });
+
+// Once the filters are out of sight, a way back to them stays at the end of the headings.
+if ('IntersectionObserver' in window) {
+  // The area it watches has no end downwards: the filters leave it only upwards, however fast the page moves.
+  new IntersectionObserver(([e]) => $('list-jump').toggleAttribute('data-on', !e!.isIntersecting), {
+    rootMargin: '0px 0px 10000000px 0px',
+  }).observe(document.querySelector('#list .controls')!);
+}
 
 // The round "back to top" button shows once the header is out of sight, and only while the page
 // is being scrolled up: the rest of the time it would sit on whatever is at the right edge.
@@ -1120,6 +1186,7 @@ if (untouched) {
   // The server already rendered this exact view; adopt it without touching the DOM.
   results = applyState(items, state);
   rows = results.map((i) => [i]);
+  heads = listHeads(rows, state.sort);
   shown = Math.min(PAGE_SIZE, rows.length);
   updateMeta();
 } else renderList();

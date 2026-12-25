@@ -11,6 +11,8 @@ html {
   text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: 4.5rem;
+  /* Height of the top bar, for what sticks right under it. */
+  --bar: 3.25rem;
 }
 body {
   margin: 0;
@@ -227,6 +229,7 @@ html[data-titles='en'] .t-en {
 @media (max-width: 54rem) {
   html:has(.nav) {
     scroll-padding-top: 6.5rem;
+    --bar: 5.875rem;
   }
   .topbar__inner:has(.nav) {
     flex-wrap: wrap;
@@ -1173,7 +1176,7 @@ html[data-titles='en'] .t-en {
   scrollbar-width: none;
 }
 /* More tabs hidden to the right: the row fades out there, so it reads as one to scroll. */
-.tabs[data-more] {
+:is(.tabs, .spread)[data-more] {
   mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
 }
 .tab {
@@ -1271,6 +1274,11 @@ html[data-titles='en'] .t-en {
   background: var(--surface);
   color: var(--text);
 }
+/* A filter in use is told apart from the ones left on "All". */
+.select:has(option[value='']):not(:has(option[value='']:checked)) {
+  border-color: color-mix(in oklch, var(--accent) 60%, var(--border));
+  background-color: color-mix(in oklab, var(--accent) 12%, var(--surface));
+}
 .filters__end {
   display: flex;
   gap: 0.5rem;
@@ -1294,6 +1302,69 @@ html[data-titles='en'] .t-en {
 #sort-dir[data-dir='asc'] svg {
   transform: rotate(180deg);
 }
+/* The filter by tier: my scores as a bar chart whose columns are the buttons. */
+.spread {
+  display: flex;
+  gap: 0.25rem;
+  /* Room for the focus rings, which the scrolling row would cut off. */
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.spread__opt {
+  position: relative;
+  display: grid;
+  flex: 1 0 2.25rem;
+  grid-template-rows: auto 1.75rem auto;
+  justify-items: center;
+  gap: 0.1875rem;
+  padding-block: 0.3125rem 0.25rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+  cursor: pointer;
+}
+.spread__opt:hover {
+  background: var(--surface-2);
+}
+.spread__opt:has(:checked) {
+  background: color-mix(in oklab, var(--tier-solid, var(--text-3)) 18%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--tier-solid, var(--border-strong));
+}
+.spread__opt:has(:disabled) {
+  cursor: default;
+  background: none;
+}
+.spread__opt:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.spread__count {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.spread__bar {
+  inline-size: min(100% - 0.5rem, 2.75rem);
+  block-size: 1.75rem;
+  border-block-end: 1px solid var(--border-strong);
+}
+.spread__bar i {
+  display: block;
+  block-size: 100%;
+  background: var(--tier-solid, var(--border-strong));
+  scale: 1 var(--h);
+  transform-origin: 50% 100%;
+}
+.spread__name {
+  grid-row: 3;
+  color: var(--tier-fg, var(--text));
+  font-weight: 700;
+}
+.spread:has([value]:not([value='']):checked) .spread__opt:not(:has(:checked)) .spread__bar i {
+  opacity: 0.45;
+}
+
 .result-line {
   display: flex;
   flex-wrap: wrap;
@@ -1342,6 +1413,16 @@ html[data-titles='en'] .t-en {
   border-color: var(--border-strong);
   color: var(--text);
 }
+/* The first of the two takes the free room, so they stand together at the end. */
+.group-btn + .group-btn {
+  margin-inline-start: -0.375rem;
+}
+.group-btn__ribbon {
+  inline-size: 0.5rem;
+  block-size: 0.8125rem;
+  background: var(--hl-solid);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+}
 .group-btn[aria-pressed='true'] {
   background: var(--text);
   border-color: var(--text);
@@ -1355,7 +1436,7 @@ html[data-titles='en'] .t-en {
 .list-head,
 .list[data-view='list'] .item {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 11rem 5.5rem;
+  grid-template-columns: 3rem minmax(0, 1fr) 7.5rem 4.5rem 11rem 5.5rem;
   gap: 1rem;
   align-items: center;
 }
@@ -1366,8 +1447,143 @@ html[data-titles='en'] .t-en {
   font-size: var(--fs-xs);
   letter-spacing: 0.02em;
 }
-.list-head span:first-child {
+.list-head > span:first-child {
   grid-column: 1 / 3;
+}
+.list-head button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  cursor: pointer;
+}
+.list-head button:hover {
+  color: var(--text);
+}
+/* The column the list is sorted by, with an arrow for the direction. */
+.list-head button[data-dir] {
+  color: var(--text);
+  font-weight: 600;
+}
+.list-head button[data-dir]::after {
+  content: '';
+  display: inline-block;
+  inline-size: 0.3125rem;
+  block-size: 0.3125rem;
+  margin-inline: 0.375rem 0.125rem;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-0.125rem) rotate(45deg);
+}
+.list-head button[data-dir='asc']::after {
+  transform: translateY(0.0625rem) rotate(-135deg);
+}
+
+/* The headings between the rows. Each one stays under the top bar until the next slides over it. */
+.lhead {
+  position: sticky;
+  inset-block-start: calc(var(--bar) - 1px);
+  z-index: 3;
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0.625rem;
+  block-size: 2.25rem;
+  padding-inline: 0.625rem;
+  border-block-end: 1px solid color-mix(in oklab, var(--tier-solid, var(--border-strong)) 55%, var(--bg));
+  background: linear-gradient(90deg, color-mix(in oklab, var(--tier-bg, var(--surface-2)) 70%, var(--bg)), var(--surface) 70%);
+}
+.lhead__title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.lhead__mark {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2rem;
+  block-size: 1.5rem;
+  padding-inline: 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--tier-fg, var(--text));
+  color: var(--tier-bg, var(--bg));
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.lhead__mark--top {
+  background: linear-gradient(135deg, var(--tier-s-fg), var(--tier-sp-fg));
+}
+.lhead__range,
+.lhead__count {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.lhead__count {
+  padding-inline: 0.4375rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 10%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+/*
+ * In the list a heading takes no room of its own: the row after it begins under it. A gap between
+ * two rows would keep the browser from putting them on one layer, and make it work twice as long on
+ * the layers of the list in every frame in which something moves.
+ */
+.list[data-view='list'] .lhead {
+  margin-block-end: -2.25rem;
+}
+.list[data-view='list'] .lhead + .item {
+  --under-head: 2.25rem;
+  padding-block-start: calc(0.625rem + var(--under-head));
+}
+.list[data-view='grid'] .lhead {
+  margin-inline: -0.625rem;
+  margin-block-end: -0.625rem;
+}
+/* A row reached with the keyboard stops below the heading, not under it. */
+.list .open-btn,
+.list summary {
+  scroll-margin-block-start: 2.75rem;
+}
+
+/* The way back to the filters: at the end of the headings, once the filters are out of sight. */
+.list-jump {
+  position: sticky;
+  inset-block-start: calc(var(--bar) + 0.25rem);
+  z-index: 4;
+  block-size: 0;
+  visibility: hidden;
+}
+.list-jump[data-on] {
+  visibility: visible;
+}
+.list-jump__link {
+  position: absolute;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  block-size: 1.75rem;
+  padding-inline: 0.625rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.list-jump__link:hover {
+  background: var(--surface-2);
+}
+.list-jump__link::after {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
 }
 .list-wrap[data-view='grid'] .list-head {
   display: none;
@@ -1471,10 +1687,24 @@ html[data-titles='en'] .t-en {
   white-space: pre-line;
 }
 
+/* How much of it I have seen, as a thin line in the color of the status. */
+.item__progress::after {
+  content: '';
+  display: block;
+  block-size: 3px;
+  margin-block-start: 0.25rem;
+  border-radius: 3px;
+  background: linear-gradient(var(--st, var(--st-plan-to-watch)) 0 0) no-repeat 0 0 / var(--seen, 0%) 100% var(--border);
+}
+/* Between the other name and the rest of the line. */
+.item__alt + .item__facts::before {
+  content: '· ';
+}
+
 @container list (max-width: 56rem) {
   .list-head,
   .list[data-view='list'] .item {
-    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 11rem;
+    grid-template-columns: 3rem minmax(0, 1fr) 7.5rem 4.5rem 11rem;
   }
   .list-head .col-community,
   .list[data-view='list'] .item__community {
@@ -1484,7 +1714,7 @@ html[data-titles='en'] .t-en {
 /* Sorted by it, their score (or my distance from it) shows on narrow lists as well. */
 @container list (42.01rem <= width <= 56rem) {
   .list-wrap:is([data-sort='gap'], [data-sort='community']) :is(.list-head, .list[data-view='list'] .item) {
-    grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem 4.5rem 11rem 5rem;
+    grid-template-columns: 3rem minmax(0, 1fr) 7.5rem 4.5rem 11rem 5rem;
   }
   .list-wrap:is([data-sort='gap'], [data-sort='community']) :is(.list-head .col-community, .list[data-view='list'] .item__community) {
     display: flex;
@@ -1498,20 +1728,29 @@ html[data-titles='en'] .t-en {
   .list[data-view='list'] {
     border-block-start: 1px solid var(--border-strong);
   }
+  /* The name and my score on one line, the scores under each other at the edge; what there is of
+     the character and the episode gets the whole width below. */
   .list[data-view='list'] .item {
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto auto;
-    grid-template-areas: 'cover body body body' 'cover score status progress';
-    gap: 0.375rem 0.75rem;
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'cover title score score' 'cover meta status progress' 'cover more more more';
+    gap: 0.25rem 0.75rem;
     align-items: start;
   }
   .list[data-view='list'] .item__cover { grid-area: cover; }
-  .list[data-view='list'] .item__body { grid-area: body; }
-  .list[data-view='list'] .item__score { grid-area: score; }
-  .list[data-view='list'] .item__progress { grid-area: progress; align-self: center; }
-  /* The status shrinks to its colored dot beside the episode count; the name stays for screen readers. */
+  .list[data-view='list'] .item__body { display: contents; }
+  .list[data-view='list'] .title-line { grid-area: title; }
+  .list[data-view='list'] .item__meta { grid-area: meta; }
+  .list[data-view='list'] .item__score { grid-area: score; justify-items: end; }
+  .list[data-view='list'] .item__progress { grid-area: progress; place-self: center end; }
+  .list[data-view='list'] :is(.favs, .chips, .note) { grid-column: 2 / -1; }
+  .list[data-view='list'] .favs { margin-block-start: 0.1875rem; }
+  .list[data-view='list'] .item__progress::after { content: none; }
+  /* The status shrinks to its colored dot beside the episode count, and the words under the score
+     to the ribbon on the cover; both stay for screen readers. */
   .list[data-view='list'] .item__status {
     grid-area: status;
-    align-self: center;
+    place-self: center end;
     margin-inline-end: -0.375rem;
     padding: 0;
     background: none;
@@ -1521,7 +1760,7 @@ html[data-titles='en'] .t-en {
     inline-size: 0.5625rem;
     block-size: 0.5625rem;
   }
-  .list[data-view='list'] .item__status .st__label {
+  .list[data-view='list'] :is(.st__label, .tier__label, .mention) {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -1529,12 +1768,19 @@ html[data-titles='en'] .t-en {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* One line: what it is first, then as much of the other name as fits. */
   .list[data-view='list'] .item__meta {
-    white-space: normal;
+    display: flex;
+    gap: 0.25em;
+    align-self: center;
   }
+  .list[data-view='list'] .item__facts { flex: none; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .list[data-view='list'] .item__alt { order: 1; overflow: hidden; text-overflow: ellipsis; }
+  .item__alt + .item__facts::before { content: none; }
+  .item__alt::before { content: '· '; }
   .list-wrap:is([data-sort='gap'], [data-sort='community']) .list[data-view='list'] .item {
-    grid-template-columns: 2.75rem minmax(0, 1fr) auto auto auto;
-    grid-template-areas: 'cover body body body body' 'cover score gap status progress';
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'cover title score score score' 'cover meta gap status progress' 'cover more more more more';
   }
   .list-wrap:is([data-sort='gap'], [data-sort='community']) .list[data-view='list'] .item__community {
     display: block;
@@ -1553,14 +1799,26 @@ html[data-titles='en'] .t-en {
   gap: 1.75rem 1rem;
 }
 .list[data-view='grid'] .item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'cover cover' 'title title' 'status progress' 'favs favs';
+  align-content: start;
+  gap: 0.3125rem 0.5rem;
 }
 .list[data-view='grid'] .item__cover {
+  grid-area: cover;
   overflow: hidden;
   border-radius: var(--radius-sm);
+}
+.list[data-view='grid'] .item__body {
+  display: contents;
+}
+.list[data-view='grid'] .title-line {
+  grid-area: title;
+  align-items: start;
+  /* Two lines for every name, so that what follows lines up from card to card. */
+  min-block-size: calc(2.6 * var(--fs-sm));
+  margin-block-start: 0.1875rem;
 }
 .list[data-view='grid'] .item__title {
   display: -webkit-box;
@@ -1571,19 +1829,54 @@ html[data-titles='en'] .t-en {
   font-size: var(--fs-sm);
   line-height: 1.3;
 }
-.list[data-view='grid'] :is(.item__meta, .item__community, .item__progress, .chips, .tier__label, .note) {
+.list[data-view='grid'] :is(.item__meta, .item__community, .chips, .tier__label, .tier--none, .note, .mention, .fav__name + .score-chip, .fav--ep .fav__name, .fav--ep .score-chip) {
   display: none;
 }
 .list[data-view='grid'] .item__status {
-  order: 3;
-  align-self: flex-start;
+  grid-area: status;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-weight: 400;
+}
+/* Seen or not is in the status next to it: no line here. */
+.list[data-view='grid'] .item__progress::after {
+  content: none;
+}
+.list[data-view='grid'] .item__progress {
+  grid-area: progress;
+  justify-self: end;
   font-size: var(--fs-xs);
 }
+/* My score sits on the cover. */
 .list[data-view='grid'] .item__score {
-  order: 2;
+  grid-area: cover;
+  place-self: end start;
+  z-index: 1;
+  margin: 0.4375rem;
+  pointer-events: none;
 }
 .list[data-view='grid'] .tier {
   padding-inline-end: 0.5rem;
+}
+.list[data-view='grid'] .favs {
+  grid-area: favs;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  margin-block-start: 0;
+}
+/* On a narrow card without the frame of a pill, so that more of the name fits. */
+.list[data-view='grid'] .fav {
+  flex: 0 1 auto;
+  block-size: 1.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.list[data-view='grid'] .fav--ep {
+  flex: none;
 }
 
 /* With "Group seasons": the other titles of a series, folded under its first one. */
@@ -1598,7 +1891,7 @@ html[data-titles='en'] .t-en {
   align-items: center;
   gap: 0.5rem;
   padding-block: 0.125rem 0.625rem;
-  padding-inline-start: 4.125rem; /* in line with the title above */
+  padding-inline-start: 4.625rem; /* in line with the title above */
   color: var(--text-2);
   font-size: var(--fs-sm);
   list-style: none;
@@ -2047,7 +2340,16 @@ a.bars__label:hover .bars__name {
 @media (max-width: 40rem) {
   .filters {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The number of titles on a line of its own, the two switches on the next. */
+  .result-line::after {
+    content: '';
+    flex-basis: 100%;
+  }
+  .result-line .group-btn {
+    order: 1;
+    margin-inline-start: 0;
   }
   .field--search,
   .filters__end {
@@ -2142,11 +2444,6 @@ a.bars__label:hover .bars__name {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem 0.5rem;
-}
-.list[data-view='grid'] .title-line {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.375rem;
 }
 
 /* ── Favorite character and best episode: a pill each, like the tags and the status ── */
@@ -2420,10 +2717,15 @@ a.bars__label:hover .bars__name {
   gap: 0.3125rem;
   min-inline-size: 0;
 }
-.list[data-view='list'] .item__score :is(.tier:not(.tier--none), .mention) {
-  inline-size: 10rem;
+@container list (width > 42rem) {
+  .list[data-view='list'] .item__score :is(.tier:not(.tier--none), .mention) {
+    inline-size: 10rem;
+  }
 }
-/* The caption sits centered under the badge, as wide as the badge. */
+/* The caption sits centered under the badge, as wide as the badge; without a score it starts where "Not rated" does. */
+.list[data-view='list'] .item__score .tier--none + .mention {
+  inline-size: auto;
+}
 .list[data-view='list'] .item__score .mention {
   text-align: center;
 }
@@ -2460,7 +2762,7 @@ a.bars__label:hover .bars__name {
 .list[data-view='list'] .item--highlight::after {
   content: '';
   position: absolute;
-  inset-block: 0.75rem;
+  inset-block: calc(0.75rem + var(--under-head, 0rem)) 0.75rem;
   inset-inline-start: 0;
   inline-size: 3px;
   border-radius: 3px;
@@ -2525,7 +2827,7 @@ a.bars__label:hover .bars__name {
 .list[data-view='list'] .item--top:not(.item--perfect)::before {
   content: '';
   position: absolute;
-  inset: 3px 0;
+  inset: calc(3px + var(--under-head, 0rem)) 0 3px;
   z-index: -1;
   border-radius: var(--radius);
   background: linear-gradient(
@@ -2619,7 +2921,7 @@ a.bars__label:hover .bars__name {
 .list[data-view='list'] .item--perfect::before {
   content: '';
   position: absolute;
-  inset: 3px 0;
+  inset: calc(3px + var(--under-head, 0rem)) 0 3px;
   z-index: -1;
   border-radius: var(--radius);
   background: linear-gradient(90deg, var(--tier-sp-bg), color-mix(in oklch, var(--tier-sp-bg) 40%, transparent) 70%, transparent);
@@ -4475,6 +4777,12 @@ a.bars__label:hover .bars__name {
   :is(.top-item__cover, .watch-card__cover, .take__cover, .char__img, .cc__card, .tl-item__open),
   .list[data-view='grid'] .item__cover {
     transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  }
+  .list[data-view='grid'] .item__score {
+    transition: transform 0.25s var(--ease);
+  }
+  .list[data-view='grid'] .item:hover .item__score {
+    transform: translateY(-3px);
   }
   :is(.top-item, .watch-card, .take):hover :is(.top-item__cover, .watch-card__cover, .take__cover),
   .list[data-view='grid'] .item:hover .item__cover,
