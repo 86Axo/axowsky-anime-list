@@ -1431,8 +1431,9 @@ html[data-titles='en'] .t-en {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3rem 4rem;
 }
-.chart--wide {
-  grid-column: 1 / -1;
+/* The tiers are the tallest chart: they fill one side, the other two share the other. */
+#tier-scale {
+  grid-row: span 2;
 }
 .chart__title {
   font-size: var(--fs-base);
@@ -1510,132 +1511,9 @@ html[data-titles='en'] .t-en {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.cols {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 0.75rem;
-  padding-block-end: 1.5rem;
-}
-.cols__axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  block-size: 11rem;
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-align: end;
-}
-.cols__axis span:first-child {
-  transform: translateY(-50%);
-}
-.cols__axis span:nth-child(2) {
-  transform: none;
-}
-.cols__axis span:last-child {
-  transform: translateY(50%);
-}
-.cols__plot {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  block-size: 11rem;
-  border-block-end: 1px solid var(--border-strong);
-  background: linear-gradient(var(--border), var(--border)) 0 0 / 100% 1px no-repeat,
-    linear-gradient(var(--border), var(--border)) 0 50% / 100% 1px no-repeat;
-}
-.cols__col {
-  position: relative;
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  justify-content: center;
-  block-size: 100%;
-}
-.cols__bar {
-  inline-size: 100%;
-  max-inline-size: 24px;
-  border-radius: 4px 4px 0 0;
-  background: var(--chart);
-}
-.cols__col:hover .cols__bar,
-.cols__col.is-active .cols__bar {
-  filter: brightness(1.15);
-}
-.cols__col:hover::before,
-.cols__col.is-active::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: color-mix(in oklch, var(--text) 6%, transparent);
-}
-.cols__tick {
-  position: absolute;
-  inset-block-start: calc(100% + 0.5rem);
-  inset-inline-start: 0;
-  color: var(--text-3);
-  font-size: var(--fs-xs);
-  line-height: 1;
-}
-.cols__col--year::after {
-  content: '';
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline-start: 0;
-  block-size: 0.25rem;
-  border-inline-start: 1px solid var(--border-strong);
-}
-.cols__tip {
-  position: absolute;
-  inset-block-start: 0;
-  z-index: 2;
-  padding: 0.375rem 0.625rem;
-  background: var(--text);
-  border-radius: var(--radius-sm);
-  color: var(--bg);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translate(-50%, -110%);
-}
-.cols__tip strong {
-  display: block;
-  font-size: var(--fs-base);
-  font-weight: 600;
-}
-.chart-note,
 .chart-empty {
   color: var(--text-2);
   font-size: var(--fs-sm);
-}
-.chart-table {
-  margin-block-start: 0.75rem;
-  font-size: var(--fs-sm);
-}
-.chart-table summary {
-  inline-size: fit-content;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.chart-table__scroll {
-  max-block-size: 16rem;
-  margin-block-start: 0.5rem;
-  overflow: auto;
-}
-.chart-table table {
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-.chart-table :is(th, td) {
-  padding: 0.25rem 1.5rem 0.25rem 0;
-  border-block-end: 1px solid var(--border);
-  font-weight: 400;
-  text-align: start;
-}
-.chart-table thead th {
-  color: var(--text-2);
 }
 @media (max-width: 52rem) {
   .charts {
@@ -1796,7 +1674,6 @@ html[data-titles='en'] .t-en {
 }
 @media (forced-colors: active) {
   .bars__bar,
-  .cols__bar,
   .progress__fill {
     background: CanvasText;
   }
@@ -1843,33 +1720,58 @@ html[data-titles='en'] .t-en {
   align-items: baseline;
   gap: 0.125rem 0.5rem;
 }
+/* The button is 24px high, the smallest that is easy to tap; the pill drawn in it (::before) is
+   lower and the rest does not push the line apart, so only the pill counts for the eye. */
 .mal-link {
+  --pill: calc(1.55em + 2px);
+  --spare: calc((1.5rem - var(--pill)) / 2);
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   flex: none;
-  padding: 0 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  block-size: 1.5rem;
+  margin-block: calc(-1 * var(--spare));
+  padding: 0 calc(0.4rem + 1px);
+  border: 0;
+  background: none;
   color: var(--text-2);
   font-size: 0.6875rem;
   font-weight: 550;
   letter-spacing: 0.03em;
   line-height: 1.55;
   white-space: nowrap;
-  transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease), background var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease);
 }
-/* A larger invisible hit area, so the small button is still easy to tap. */
+.mal-link::before {
+  content: '';
+  position: absolute;
+  inset: var(--spare) 0;
+  z-index: -1;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+/* A larger invisible hit area around it. */
 .mal-link::after {
   content: '';
   position: absolute;
-  inset: -0.5rem -0.375rem;
+  inset: calc(var(--spare) - 0.5rem) -0.375rem;
 }
 .mal-link:hover {
+  color: var(--text);
+}
+.mal-link:hover::before {
   border-color: var(--border-strong);
   background: var(--surface-2);
-  color: var(--text);
+}
+.mal-link:focus-visible {
+  outline: none;
+}
+.mal-link:focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .card-foot {
   display: flex;
@@ -3478,9 +3380,16 @@ body::after {
   .tabs__glider {
     display: none;
   }
-  .tabs--glide .tab[aria-pressed='true'] {
-    background: Highlight;
-    color: HighlightText;
+  /* High contrast drops backgrounds, which is all that tells a pressed button apart, and draws
+     the text of buttons on boxes of its own. Pressed ones get the system's selection colors. */
+  [aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    border-color: Highlight !important;
+    color: HighlightText !important;
+  }
+  [aria-pressed='true'] :not(img) {
+    color: inherit !important;
   }
 }
 

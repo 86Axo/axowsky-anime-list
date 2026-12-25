@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 const titles = (page: Page) => page.locator('#anime-list .item__title');
 
@@ -28,7 +29,6 @@ test('loads the profile page with every section', async ({ page }) => {
   await expect(page.locator('#stats .stat')).toHaveCount(6);
   await expect(page.locator('#top-list .top-item')).toHaveCount(10);
   expect(await titles(page).count()).toBeGreaterThan(20);
-  await expect(page.getByRole('heading', { name: 'Added to list per month' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -179,7 +179,9 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`has no accessibility violations (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await ready(page);
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    const results = await new AxeBuilder({ page })
+      .options({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'], rules: { 'target-size': { enabled: true } } })
+      .analyze();
     const summary = results.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0]?.html.slice(0, 160)}`);
     expect(summary).toEqual([]);
   });
@@ -632,7 +634,7 @@ test('"Group seasons" folds a series into one row, and the link keeps it', async
 
 test('when the list data cannot be loaded, the page says so and tries again', async ({ page }) => {
   let down = true;
-  await page.route('**/data.json', (route) => (down ? route.abort() : route.continue()));
+  await page.route(/\/data(\.\w+)?\.json$/, (route) => (down ? route.abort() : route.continue()));
   await page.goto('/');
   const note = page.locator('#load-note');
   await expect(note).toBeVisible({ timeout: 10_000 });
@@ -641,6 +643,81 @@ test('when the list data cannot be loaded, the page says so and tries again', as
   await expect(note).toBeHidden();
   await page.locator('#search').fill('naruto');
   await expect(page.locator('#result-count')).toContainText(/^\d+ of \d+ titles/);
+});
+
+test('the page loads the very data it was built with, once, and has a second address for it', async ({ page, request }) => {
+  const html = await (await request.get('/')).text();
+  const named = /href="(\/_astro\/data\.[0-9a-f]{10}\.json)" as="fetch"/.exec(html)?.[1];
+  expect(named).toBeTruthy();
+  const [byName, plain] = await Promise.all([request.get(named!), request.get('/data.json')]);
+  expect(byName.headers()['cache-control']).toContain('immutable');
+  expect(plain.headers()['cache-control']).toContain('max-age=0');
+  expect(await byName.text()).toBe(await plain.text());
+
+  const asked: string[] = [];
+  page.on('request', (r) => /\/data[^/]*\.json$/.test(r.url()) && asked.push(new URL(r.url()).pathname));
+  await ready(page);
+  expect(asked).toEqual([named]);
+  // The page was open over a deploy, and its data is gone.
+  await page.route(`**${named}`, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.reload();
+  await page.locator('#search').fill('naruto');
+  await expect(page.locator('#result-count')).toContainText(/^\d+ of \d+ titles/);
+  expect(asked.at(-1)).toBe('/data.json');
+});
+
+test('"Group seasons" is remembered between visits, a link with it is not', async ({ page }) => {
+  await page.goto('/?group=1');
+  const button = page.locator('#group-series');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await ready(page);
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.click();
+  await ready(page);
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#anime-list > .series').first()).toBeAttached();
+  await button.click();
+  await ready(page);
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('with high contrast on, pressed buttons look pressed', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await ready(page);
+  const colors = (selector: string) =>
+    page.locator(selector).first().evaluate((el) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.cssText = 'forced-color-adjust: none; background: Highlight; color: HighlightText';
+      const [own, system] = [getComputedStyle(el), getComputedStyle(probe)];
+      const same = own.backgroundColor === system.backgroundColor && own.color === system.color;
+      probe.remove();
+      return same;
+    });
+  for (const group of ['#status-tabs', '.view-toggle', '#titles-toggle']) {
+    expect(await colors(`${group} [aria-pressed="true"]`)).toBe(true);
+    expect(await colors(`${group} [aria-pressed="false"]`)).toBe(false);
+  }
+});
+
+test('the Top 10 can be saved as a picture', async ({ page }) => {
+  // The covers come from outside: answer for them, with the permission their server gives.
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const asked: string[] = [];
+  await page.route(/s4\.anilist\.co|cdn\.myanimelist\.net/, (route) => {
+    if (route.request().url().endsWith('?picture')) asked.push(route.request().url());
+    return route.fulfill({ body: pixel, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await ready(page);
+  const button = page.locator('#top-picture');
+  await expect(button).toHaveText('Save as picture');
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(download.suggestedFilename()).toBe('axo86-top-10.png');
+  const file = readFileSync(await download.path());
+  expect(file.subarray(1, 4).toString()).toBe('PNG');
+  expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([1600, 1000]);
+  expect(asked).toHaveLength(10);
+  await expect(button).toHaveText('Picture saved');
+  await expect(button).toHaveText('Save as picture', { timeout: 6000 });
 });
 
 test('the status tabs count what the other filters leave', async ({ page }) => {

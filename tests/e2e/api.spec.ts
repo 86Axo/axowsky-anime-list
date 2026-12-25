@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import { newSessionPayload, SESSION_COOKIE, signSession } from '../../server/auth';
 
@@ -21,6 +21,34 @@ const body = {
 async function sessionCookie(githubId: string): Promise<string> {
   const token = await signSession(newSessionPayload(githubId, 'e2e-admin'), E2E.sessionSecret);
   return `${SESSION_COOKIE}=${token}`;
+}
+
+/** Where the notes of a title on my list are stored. */
+async function urlOf(request: APIRequestContext, title: string): Promise<string> {
+  const data = await (await request.get('/data.json')).json();
+  return `/api/annotations/${encodeURIComponent(data.items.find((i: { title: string }) => i.title === title).key)}`;
+}
+
+/** The admin panel, signed in, with nothing asked from outside. */
+async function panel(browser: Browser, request: APIRequestContext, title: string) {
+  const cookie = await sessionCookie(E2E.adminGithubId);
+  const context = await browser.newContext({ extraHTTPHeaders: { Cookie: cookie }, viewport: { width: 1280, height: 900 } });
+  await context.route(/graphql\.anilist\.co|api\.ani\.zip/, (route) => route.abort());
+  const page = await context.newPage();
+  const row = page.locator('.adm-row:visible');
+  const key = decodeURIComponent((await urlOf(request, title)).split('/').pop()!);
+  return {
+    headers: { Origin: origin, Cookie: cookie },
+    context,
+    page,
+    row,
+    find: async (text: string) => {
+      await page.goto('/admin/');
+      await expect(row.first()).toBeVisible();
+      await page.locator('#adm-search').fill(text);
+    },
+    stored: async () => (await (await request.get('/api/annotations')).json()).annotations[key],
+  };
 }
 
 test('annotations can be read by anyone', async ({ request }) => {
@@ -440,6 +468,142 @@ test('the panel keeps notes safe: not loaded, changed in another tab, not saved 
     expect(await stored()).toMatchObject({ review: 'Newer.', refinedScore: 77 });
   } finally {
     await request.delete(targetUrl, { headers });
+    await context.close();
+  }
+});
+
+test('a session in use is prolonged when the panel asks who is signed in', async ({ request }) => {
+  const me = async (daysAgo: number) => {
+    const token = await signSession(newSessionPayload(E2E.adminGithubId, 'e2e-admin', Date.now() - daysAgo * 86_400_000), E2E.sessionSecret);
+    const res = await request.get('/api/auth/me', { headers: { Cookie: `${SESSION_COOKIE}=${token}` } });
+    return { ...(await res.json()), cookie: res.headers()['set-cookie'] };
+  };
+  expect(await me(0)).toMatchObject({ authenticated: true, cookie: undefined });
+  const used = await me(3);
+  expect(used).toMatchObject({ authenticated: true });
+  expect(used.cookie).toContain(`${SESSION_COOKIE}=`);
+  expect(used.cookie).toContain('HttpOnly');
+  expect(Number(/Max-Age=(\d+)/.exec(used.cookie)?.[1])).toBeGreaterThan(6.9 * 86_400);
+  expect(await me(8)).toMatchObject({ authenticated: false, cookie: undefined });
+});
+
+test('what is typed during a save stays, and so does what a signed-out panel could not save', async ({ browser, request }) => {
+  const { headers, context, page, row, find, stored } = await panel(browser, request, 'Angel Beats!');
+  const save = row.getByRole('button', { name: 'Save', exact: true });
+  const status = row.locator('.adm-status');
+  const review = row.locator('[name="review"]');
+  try {
+    await find('angel beats');
+    await row.locator('.adm-row__head').click();
+    let letGo = () => {};
+    const held = new Promise<void>((ok) => (letGo = ok));
+    await page.route('**/api/annotations/*', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await review.fill('First sentence.');
+    await save.click();
+    await expect(status).toHaveText('Saving…');
+    await review.fill('First sentence. Second sentence.');
+    await expect(save).toBeDisabled();
+    letGo();
+    await expect(status).toHaveText('Saved. What you typed since then is not saved yet.');
+    await expect(review).toHaveValue('First sentence. Second sentence.');
+    expect((await stored()).review).toBe('First sentence.');
+    await save.click();
+    await expect(status).toHaveText('Saved.');
+    expect((await stored()).review).toBe('First sentence. Second sentence.');
+
+    // The session ends while the panel is open.
+    await page.unroute('**/api/annotations/*');
+    await page.route('**/api/annotations/*', (route) => route.fulfill({ status: 401, json: { error: 'Not signed in.' } }));
+    await review.fill('Third sentence.');
+    await save.click();
+    await expect(status).toContainText('you are signed out');
+    const link = status.getByRole('link', { name: 'Sign in in a new tab' });
+    await expect(link).toHaveAttribute('href', '/api/auth/login');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(review).toHaveValue('Third sentence.');
+    await page.unroute('**/api/annotations/*');
+    await save.click();
+    await expect(status).toHaveText('Saved.');
+    expect((await stored()).review).toBe('Third sentence.');
+  } finally {
+    await request.delete(await urlOf(request, 'Angel Beats!'), { headers });
+    await context.close();
+  }
+});
+
+test('"To check" also names picks and scores that do not fit', async ({ browser, request }) => {
+  const { headers, context, page, row, find } = await panel(browser, request, 'Angel Beats!');
+  const target = await urlOf(request, 'Angel Beats!');
+  try {
+    await request.put(target, { data: { bestEpisode: 13, favoriteCharacter: '62' }, headers });
+    await find('angel beats');
+    await page.locator('#adm-tocheck').check();
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('character is “62”');
+    await expect(row).not.toContainText('best episode is');
+    await request.put(target, { data: { bestEpisode: 13, progress: { status: 'On Hold', watched: 6, baseStatus: 'Completed', baseWatched: 13 } }, headers });
+    await find('angel beats');
+    await page.locator('#adm-tocheck').check();
+    await expect(row).toContainText('best episode is 13, watched 6');
+    await expect(row).not.toContainText('character is');
+  } finally {
+    await request.delete(target, { headers });
+    await context.close();
+  }
+});
+
+test('the status of several titles changes at once, and back', async ({ browser, request }) => {
+  const names = ['Angel Beats!', 'Charlotte'];
+  const { headers, context, page, row, find } = await panel(browser, request, names[0]!);
+  const targets = await Promise.all(names.map((name) => urlOf(request, name)));
+  const notes = async () => {
+    const all = (await (await request.get('/api/annotations')).json()).annotations;
+    return targets.map((t) => all[decodeURIComponent(t.split('/').pop()!)]?.progress ?? null);
+  };
+  const status = page.locator('#bulk-status');
+  try {
+    await request.put(targets[0]!, { data: { review: 'Stays.' }, headers });
+    await find('');
+    await expect(page.locator('.adm-row__tick').first()).toBeHidden();
+    await page.locator('#bulk-toggle').click();
+    for (const name of names) {
+      await page.locator('#adm-search').fill(name);
+      await row.filter({ has: page.locator('.adm-row__title', { hasText: new RegExp(`^${name}$`) }) }).locator('.adm-row__head').click();
+    }
+    // The first tick stays although the search now hides its row.
+    await expect(page.locator('#bulk-count')).toHaveText('2 selected (1 not shown now)');
+    await expect(page.locator('.adm-form:visible')).toHaveCount(0);
+    await expect(page.locator('#bulk-apply')).toBeDisabled();
+
+    // Every episode is watched, so the page would show them as Completed whatever I pick.
+    await page.locator('#bulk-to').selectOption('On Hold');
+    await page.locator('#bulk-apply').click();
+    await expect(status).toHaveText('Nothing to change. 2 titles with every episode watched stay Completed.');
+    await page.locator('#bulk-to').selectOption('Plan to Watch');
+    await page.locator('#bulk-apply').click();
+    await expect(status).toHaveText('2 titles changed to Plan to Watch.');
+    expect(await notes()).toEqual([expect.objectContaining({ status: 'Plan to Watch', watched: 0 }), expect.objectContaining({ status: 'Plan to Watch', watched: 0 })]);
+    await expect(page.locator('#bulk-count')).toHaveText('0 selected');
+    await expect(row.first()).toContainText('Plan to Watch');
+
+    await page.locator('#bulk-undo').click();
+    await expect(status).toHaveText('2 titles put back.');
+    await expect(page.locator('#bulk-undo')).toBeHidden();
+    expect(await notes()).toEqual([null, null]);
+    expect((await (await request.get('/api/annotations')).json()).annotations[decodeURIComponent(targets[0]!.split('/').pop()!)].review).toBe('Stays.');
+
+    // Select all of what a search shows; the bar goes away with the mode.
+    await page.locator('#adm-search').fill('charlotte');
+    await page.locator('#bulk-all').click();
+    await expect(page.locator('#bulk-count')).toHaveText(`${await row.count()} selected`);
+    await page.locator('#bulk-toggle').click();
+    await expect(page.locator('#bulk-bar')).toBeHidden();
+    await expect(page.locator('.adm-row__tick').first()).toBeHidden();
+  } finally {
+    await Promise.all(targets.map((t) => request.delete(t, { headers })));
     await context.close();
   }
 });

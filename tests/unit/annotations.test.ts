@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newSessionPayload, readCookie, signSession, verifySession } from '../../server/auth';
+import { newSessionPayload, readCookie, renewedPayload, signSession, verifySession } from '../../server/auth';
 import { lookupCharacterImage, pickCharacter, type CharacterInfo } from '../../src/lib/characters';
 import {
   annotationsFingerprint,
@@ -11,9 +11,9 @@ import {
   sanitizeAnnotationMap,
   sanitizeProgress,
 } from '../../src/lib/annotations';
-import { activityByMonth, annotate, computeStats, inProgress, tierCounts, topRated, type ListItem } from '../../src/lib/model';
+import { annotate, computeStats, inProgress, tierCounts, topRated, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE, parseState, stateToQuery } from '../../src/lib/query';
-import { cover, esc, largeCover, niceMax, renderItem, tierBadge } from '../../src/lib/render';
+import { cover, esc, largeCover, renderItem, tierBadge } from '../../src/lib/render';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
   key: `oa:${title.toLowerCase()}`,
@@ -115,6 +115,22 @@ describe('sessions', () => {
     expect(await verifySession(token, secret, Date.now() + 8 * 24 * 3600 * 1000)).toBeNull();
   });
 
+  it('prolongs a session in use, at most once a day and for at most 90 days', () => {
+    const day = 24 * 3600;
+    const start = Date.UTC(2026, 0, 1);
+    const first = newSessionPayload(42, 'someone', start);
+    const after = (days: number) => start + days * day * 1000;
+    expect(renewedPayload(first, after(0.5))).toBeNull();
+    const second = renewedPayload(first, after(6))!;
+    expect(second).toEqual({ ...first, exp: first.exp + 6 * day });
+    // Used every few days it goes on, but the sign-in itself lasts 90 days.
+    const late = renewedPayload({ ...second, exp: start / 1000 + 86 * day }, after(85))!;
+    expect(late.exp).toBe(start / 1000 + 90 * day);
+    expect(renewedPayload(late, after(89))).toBeNull();
+    // A session from before this was added: its sign-in is a week before its end.
+    expect(renewedPayload({ sub: '42', login: 'someone', exp: first.exp }, after(6))).toEqual(second);
+  });
+
   it('reads one cookie out of the header', () => {
     const req = new Request('https://x.test', { headers: { Cookie: 'a=1; __Host-axo_session=tok.en; b=2' } });
     expect(readCookie(req, '__Host-axo_session')).toBe('tok.en');
@@ -192,26 +208,17 @@ describe('model', () => {
     expect(totalWatching).toBe(1);
   });
 
+  it('puts shows past their first episode ahead of those I only started', () => {
+    const at = (title: string, watched: number, added: string) => item(title, { status: 'Watching', watched, added });
+    const shows = [at('tried', 1, '2026-05-02'), at('older', 3, '2026-01-01'), at('newer', 2, '2026-03-01'), at('tried before', 1, '2026-05-01')];
+    expect(inProgress(annotate(shows, {})).shown.map((i) => i.title)).toEqual(['newer', 'older', 'tried', 'tried before']);
+    expect(inProgress(annotate(shows, {}), 1).shown.map((i) => i.title)).toEqual(['newer']);
+  });
+
   it('counts tiers in order, including empty ones', () => {
     const counts = tierCounts(annotate(items, {}));
     expect(counts.map((c) => c.name)).toEqual(['S+', 'S', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'E+', 'E', 'F+', 'F', 'F−', 'Z', 'Z−']);
     expect(counts.map((c) => c.count)).toEqual([2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]);
-  });
-
-  it('fills month gaps and reports a bulk import separately', () => {
-    const many = [
-      ...Array.from({ length: 60 }, (_, i) => item(`bulk${i}`, { added: `2024-01-16T19:${String(i % 60).padStart(2, '0')}:00` })),
-      item('x', { added: '2024-01-20T10:00:00' }),
-      item('y', { added: '2024-04-02T10:00:00' }),
-    ];
-    const a = activityByMonth(annotate(many, {}));
-    expect(a.bulk).toEqual({ date: '2024-01-16', count: 60 });
-    expect(a.months).toEqual([
-      { month: '2024-01', count: 1 },
-      { month: '2024-02', count: 0 },
-      { month: '2024-03', count: 0 },
-      { month: '2024-04', count: 1 },
-    ]);
   });
 });
 
@@ -303,10 +310,6 @@ describe('render', () => {
     expect(largeCover('https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1-a.jpg')).toBe(
       'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-a.jpg',
     );
-  });
-
-  it('rounds chart axes to clean numbers', () => {
-    expect([3, 17, 40, 41, 169].map(niceMax)).toEqual([4, 20, 40, 50, 200]);
   });
 });
 

@@ -12,7 +12,6 @@ import { loadBakedAnnotations, loadBakedEntries, loadNotesUpdated } from '../lib
 import { COMMUNITY_NAME, type CommunityFile } from '../lib/community';
 import { mergeEntries, withCommunity } from '../lib/entries';
 import {
-  activityByMonth,
   annotate,
   bestByGenre,
   bestEpisodes,
@@ -30,7 +29,6 @@ import { applyState, DEFAULT_STATE, PAGE_SIZE, statusSlug } from '../lib/query';
 import {
   charactersNote,
   episodesNote,
-  renderActivity,
   renderCharacters,
   renderEpisodes,
   renderGenreBest,
@@ -158,7 +156,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
     <section class="section" id="watching" aria-labelledby="watching-title">
       <div class="wrap section__head">
         <h2 class="section__title" id="watching-title">Currently watching</h2>
-        <p class="section__note">In progress, newest first</p>
+        <p class="section__note">In progress, shows past episode 1 first</p>
       </div>
       <ul class="watch-row" id="watch-row" tabindex="0" aria-label="Currently watching, scrollable" set:html={renderWatching(watching.shown, watching.totalWatching)} />
     </section>
@@ -167,6 +165,13 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
       <div class="section__head">
         <h2 class="section__title" id="top-title">Top 10</h2>
         <p class="section__note">Highest rated</p>
+        <button class="group-btn" id="top-picture" type="button" title="Download the Top 10 as one picture, to share it" hidden={top.length === 0}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4v11M7 10l5 5 5-5M4 20h16"></path>
+          </svg>
+          <span>Save as picture</span>
+        </button>
+        <span class="vh" id="top-picture-status" role="status"></span>
       </div>
       <ol class="top" id="top-list" set:html={renderTop(top)} />
     </section>
@@ -367,14 +372,6 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
           </figcaption>
           <div id="genre-chart" set:html={renderGenreChart(items)} />
         </figure>
-
-        <figure class="chart">
-          <figcaption>
-            <h3 class="chart__title">Added to list per month</h3>
-            <p class="chart__sub">When titles joined my list. OglądajAnime keeps no finish dates.</p>
-          </figcaption>
-          <div id="activity-chart" set:html={renderActivity(activityByMonth(items))} />
-        </figure>
       </div>
     </section>
   </main>
@@ -416,13 +413,13 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         <a href={SITE.repoUrl} target="_blank" rel="noopener">Source</a>
       </p>
     </div>
+    {/* Fixed to the corner of the screen; it lives in here so that it belongs to a part of the page. */}
+    <a class="to-top" id="to-top" href="#top-of-page" aria-label="Back to top">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19V5M6 11l6-6 6 6"></path>
+      </svg>
+    </a>
   </footer>
-
-  <a class="to-top" id="to-top" href="#top-of-page" aria-label="Back to top">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 19V5M6 11l6-6 6 6"></path>
-    </svg>
-  </a>
 
   <script src="../scripts/app.ts"></script>
 </Layout>

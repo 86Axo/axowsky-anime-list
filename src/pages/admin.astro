@@ -51,6 +51,7 @@ import { STATUSES } from '../lib/types';
           <select class="select" id="adm-status">
             <option value="">All statuses</option>
             {STATUSES.map((s) => <option value={s}>{s}</option>)}
+            <option value="barely">Watching, episode 0–1</option>
           </select>
         </div>
         <div class="field">
@@ -62,12 +63,29 @@ import { STATUSES } from '../lib/types';
           </select>
         </div>
         <label class="adm-check"><input type="checkbox" id="adm-only" /> With notes only</label>
-        <label class="adm-check" title="Status, episodes and score that do not fit together"><input type="checkbox" id="adm-tocheck" /> To check <span id="adm-tocheck-count"></span></label>
+        <label class="adm-check" title="Status, episodes, score or picks that do not fit together"><input type="checkbox" id="adm-tocheck" /> To check <span id="adm-tocheck-count"></span></label>
         <label class="adm-check" title="A favorite character or a best episode without a score"><input type="checkbox" id="adm-unscored" /> Picks to score <span id="adm-unscored-count"></span></label>
-        <span class="adm-count" id="adm-count" role="status"></span>
+        <div class="adm-listbar">
+          <button class="group-btn" type="button" id="bulk-toggle" aria-pressed="false" aria-controls="bulk-bar">Select several</button>
+          <span class="adm-count" id="adm-count" role="status"></span>
+        </div>
       </div>
       <ul class="adm-list" id="adm-list"></ul>
       <p class="adm-none" id="adm-none" hidden>No title matches these filters.</p>
+      <div class="adm-actions adm-actions--sticky" id="bulk-bar" role="group" aria-label="Change the status of the selected titles" hidden>
+        <span class="bulk-count" id="bulk-count" role="status"></span>
+        <button class="btn" type="button" id="bulk-all">Select all shown</button>
+        <div class="field">
+          <label class="vh" for="bulk-to">New status</label>
+          <select class="select" id="bulk-to" title="Completed fills in every episode, Plan to Watch sets 0">
+            <option value="">Change status to…</option>
+            {STATUSES.map((s) => <option value={s}>{s}</option>)}
+          </select>
+        </div>
+        <button class="btn btn--primary" type="button" id="bulk-apply" disabled>Change</button>
+        <button class="btn" type="button" id="bulk-undo" hidden>Undo</button>
+        <span class="adm-status" id="bulk-status" role="status"></span>
+      </div>
     </section>
 
     <!-- Scores of favorite characters and best episodes -->
@@ -343,6 +361,50 @@ import { STATUSES } from '../lib/types';
   }
   .adm-row[data-open] {
     background: color-mix(in oklch, var(--surface-2) 55%, transparent);
+  }
+  .adm-row__tick {
+    display: none;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin-inline-start: 0.25rem;
+    accent-color: var(--accent);
+  }
+  .adm-list[data-selecting] .adm-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.875rem;
+  }
+  .adm-list[data-selecting] .adm-row[hidden] {
+    display: none;
+  }
+  .adm-list[data-selecting] .adm-row__tick {
+    display: block;
+  }
+  .adm-list[data-selecting] .adm-row__chevron {
+    visibility: hidden;
+  }
+  .adm-list[data-selecting] .adm-form {
+    grid-column: 1 / -1;
+  }
+  .bulk-count {
+    min-inline-size: 5.5rem;
+    font-size: var(--fs-sm);
+    font-weight: 550;
+  }
+  .adm-listbar {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: 1.75rem;
+  }
+  .adm-listbar .group-btn {
+    margin: 0;
+  }
+  .adm-status a {
+    color: inherit;
+    text-decoration: underline;
   }
   .adm-row__head {
     display: grid;

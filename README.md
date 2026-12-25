@@ -96,7 +96,8 @@ Open `/admin` and sign in with GitHub. The panel has four tabs.
 
 - **My score** (1–100): type a number or drag the slider; the tier badge next to it updates as you go. Leave it empty to keep the OglądajAnime score × 10. **No score** under it shows the title with no score at all (the row is marked "no score"); the number is kept for when you untick it. A Plan to Watch title shows no score either way.
 - **Status and progress**: the status and the episodes watched. Picking Completed fills in every episode, Plan to Watch sets 0. For a title on your OglądajAnime list the change is kept with your notes, next to what the list said at the time; the page shows your change until the list says something new for that title, and from then on the list wins again (the row is marked "own progress" while your change is in effect). For a title added by hand it changes the title itself.
-- **To check**: this filter (with how many) leaves the titles whose status, episodes and score do not fit together, each marked with why: Completed with episodes missing, Plan to Watch with episodes watched. These are for you to fix here.
+- **To check**: this filter (with how many) leaves the titles whose status, episodes, score or picks do not fit together, each marked with why: Completed with episodes missing or without a score (unless "No score" is ticked), Plan to Watch with episodes watched, a best episode I have not reached, a character that is only a number. These are for you to fix here.
+- **Select several**: tick any number of titles (a tick stays when a search hides its row, and "Select all shown" takes everything the filters leave), pick a status and press Change. It follows the same rules as the editor, saves four titles at a time and can be undone until the next change. The status filter "Watching, episode 0–1" finds the titles that are saved as Watching but not really started.
 - **Picks to score**: this filter (with how many) leaves the titles whose favorite character or best episode has no score yet. The row you are working in stays until you close it.
 - **Every episode watched** makes a title Completed on the page (and in this panel), whatever status the list gives it: "Watching 24/24" shows as Completed. An unknown episode total changes nothing.
 - **Favorite quote or scene**: a line or a moment (up to 300 characters) and, optionally, who says it. The details panel shows it as a quote.
@@ -123,6 +124,7 @@ Annotations are keyed by MAL id (`mal:123`) and also remember the title’s OA s
 What you set in the admin panel (your own scores, reviews, tags, favorite characters and best episodes with their scores, honorable mentions, Top 10 order, hand-added titles) lives only in the D1 database. Nothing in the sync, the build or a deployment writes to it.
 
 - **The panel never saves blindly.** If the notes cannot be loaded, the panel says so and saving is off, because saving empty fields would wipe them. If a title's notes changed in another tab or on another device since the panel loaded them, the server refuses the save (HTTP 409) and the panel tells you: "Discard changes" shows the newer version, "Save" replaces it with yours. Leaving the panel with unsaved changes asks first.
+- **Nothing typed is lost.** What you type while a save is on its way stays as the next change to save. When the session has ended, saving says so with a link that signs you in in a new tab; come back and press Save again.
 - **A list update never overwrites them.** The sync only refreshes the OglądajAnime data in `data/anime.json`. Your own score always wins over the OglądajAnime score; a title without your own score shows its OglądajAnime score × 10, so changing a score on OglądajAnime updates only those titles.
 - **A change of MAL match does not lose them.** Notes are stored under the title’s MAL id and remember its OglądajAnime slug as well. If a later sync matches the title to a different MAL entry (for example when Jikan is back and finds a better match), the notes are found again through the slug. If two list rows ever end up with the same MAL id, the server refuses to overwrite one title’s notes with the other’s (HTTP 409) and the panel stores the second title’s notes under its own slug.
 - **There is a daily copy in the repository.** The sync saves all notes and hand-added titles to `data/backup/annotations.json` and `data/backup/entries.json`, so every change is in the Git history. It never replaces a good copy with an empty or much smaller one. Run it by hand with `npm run backup`.
@@ -177,6 +179,8 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 
 **Top 10.** The first three stand on a podium (2 · 1 · 3) with larger covers and steps whose height shows the place; places 4–10 follow as compact rows. Each podium step is tinted with the main color of its cover (from AniList; the violet accent without one). On narrow screens the podium becomes three large rows.
 
+"Save as picture" next to the heading downloads the Top 10 as one PNG (1600×1000, dark, titles in the language picked with JP | EN), for places where a link would only show text. The browser draws it from the same data and colors (`src/scripts/top-picture.ts`, loaded on the first click); nothing is sent anywhere.
+
 ## What else the page shows
 
 - **Best by genre.** Three of my best in each of the eight genres I watch most, each title once: the genres take turns picking their best title that is still free. A click on a card (anywhere but on a title) shows the full list filtered to that genre; the count on the card is the number of titles that list will show. A click on a title opens its details.
@@ -188,7 +192,7 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 - **Details panel.** A click anywhere on a row (or on a title in the Top 10, the watching cards, the genre cards, hot takes or the character gallery) opens a panel with the large cover, score and tier, the community score, status, progress, episode length, genres, favorite character, best episode, favorite quote, tags, review and the MAL link. Escape, the close button or a click outside closes it. The MAL button on a row still goes straight to MyAnimeList.
 - **A link to one title.** While the panel is open the address says which title it is (`?anime=mal:41457`), so it can be copied, or "Copy link" in the panel used. Opening such a link opens the panel. The open panel is its own step in the browser history, so Back (the gesture on a phone) closes it instead of leaving the page, and Forward opens it again.
 - **Link previews.** "Copy link" gives a shorter address, `/a/41457/`. Pasted on Discord and the like it shows the cover, my score, the status, the favorite character and the best episode; opened, it goes to the title's panel. Each title has such a page, made at build time (`src/pages/a/[id].astro`), so the preview is as fresh as the last build. The address in the address bar (`?anime=…`) works as well, but shows the general preview of the site.
-- **Group seasons.** The button above the list (list view) folds the seasons, films and specials of a series into one row: the first title in the current order, then "+9 more from this series" with the average score. Search, filters and sorting apply as usual; `?group=1` links straight to it.
+- **Group seasons.** The button above the list (list view) folds the seasons, films and specials of a series into one row: the first title in the current order, then "+9 more from this series" with the average score. Search, filters and sorting apply as usual; `?group=1` links straight to it. The choice made with the button is remembered in the browser.
 - **When the list data does not load**, the page tries twice more, then says so at the bottom with a "Try again" button.
 - **Straight to the list.** "Browse all N titles" under the name jumps to the list. On phones the section links scroll sideways, fade out at the edge while there is more, and start with "List".
 - **How I rate.** The "Scores by tier" chart names the scores each tier covers (S+ 95–100 … Z− 1–9); "the scale" next to the mean score links to it.
@@ -217,7 +221,8 @@ The page keeps its effects but makes them cheap:
 - **Only opacity and transform move.** The perfect ring turns a square under a frame-shaped mask (`.cover-ring`) instead of changing a gradient's angle, and the breathing glow fades between its smallest and largest shadow on two layers instead of changing `box-shadow`. Both look the same and run on the graphics card, without repainting the page on every frame. Keep it that way when adding motion.
 - **The cover flight is a plain animation, not a view transition.** A copy of the panel's cover, shown as a popover above everything, moves and scales from the row into the panel while the panel fades (`fly()` in `src/scripts/app.ts`). A view transition looked the same but first took a picture of the whole page, which froze it for 50–130 ms at every click.
 - **One letter, one small font file.** Only the "ą" of OglądajAnime needs Inter's extended Latin set, so that letter has its own 2 KB file instead of the package's 84 KB one (`src/styles/fonts.css`, which also says how it was cut).
-- **Loading.** The header covers that are on screen first load without waiting. The stylesheet is inlined into the page, `data.json` is preloaded with the page, and the newest notes are requested at once, alongside it.
+- **Loading.** The header covers that are on screen first load without waiting. The stylesheet is inlined into the page, the list data is preloaded with the page, and the newest notes are requested at once, alongside it.
+- **The page and its data always match.** The build gives the list data an address made from its content (`/_astro/data.<hash>.json`, see `scripts/postbuild.ts`), so after a deploy a browser cannot pair the new page with the old list it still had, and an unchanged list is not downloaded again. `/data.json` holds the same for the admin panel and the tools, and is never kept.
 
 Measured on a phone-like setup (4× slower CPU): scrolling went from about 21 to 60 frames a second, and the idle page went from keeping the main thread fully busy to almost nothing.
 
@@ -267,7 +272,7 @@ npx wrangler pages secret put SESSION_SECRET --project-name axo86
 
 For `SESSION_SECRET` use any long random string, for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 
-Only the GitHub account whose numeric id equals `ADMIN_GITHUB_ID` in `wrangler.toml` can sign in. The session is a signed, HttpOnly, `__Host-` cookie that lasts 7 days. The server checks it on `/admin` and on every write; writes also require a same-origin request. Until the secrets are set, `/admin` and the write API refuse everything.
+Only the GitHub account whose numeric id equals `ADMIN_GITHUB_ID` in `wrangler.toml` can sign in. The session is a signed, HttpOnly, `__Host-` cookie that lasts 7 days. Using the panel prolongs it (at most once a day), up to 90 days after the sign-in. The server checks it on `/admin` and on every write; writes also require a same-origin request. Until the secrets are set, `/admin` and the write API refuse everything.
 
 ### Alternative: Cloudflare Access
 
@@ -311,7 +316,7 @@ About the 60-day rule: the sync makes a small "heartbeat" commit to `data/sync-m
 
 ```
 data/            import/ (CSV exports), anime.json, mal-cache.json, community.json, overrides.json, unmatched.md, sync-meta.json, backup/ (daily copy of my notes)
-scripts/         sync.ts and its parsers, community.ts, matcher, Jikan and AniList clients; postbuild.ts (security headers); screenshot helpers
+scripts/         sync.ts and its parsers, community.ts, matcher, Jikan and AniList clients; postbuild.ts (security headers, address of the list data); screenshot helpers
 src/config/      rating.ts (tiers), site.ts
 src/lib/         shared model, filtering, HTML templates used by both the build and the browser
 src/pages/       index.astro, admin.astro, 404.astro, data.json.ts

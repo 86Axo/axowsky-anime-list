@@ -1,7 +1,6 @@
 import { annotationsFingerprint, sanitizeAnnotationMap } from '../lib/annotations';
 import { entriesFingerprint, keepCommunity, mergeEntries, sanitizeEntries, type ManualEntry } from '../lib/entries';
 import {
-  activityByMonth,
   annotate,
   bestByGenre,
   computeStats,
@@ -31,7 +30,6 @@ import {
 } from '../lib/query';
 import {
   largeCover,
-  renderActivity,
   charactersNote,
   episodesNote,
   renderCharacters,
@@ -95,11 +93,15 @@ interface ListData {
 /** The list data. A hiccup is tried again quietly; after that a note at the bottom says so and offers another try. */
 async function loadData(): Promise<ListData> {
   const note = $('load-note');
+  // The page names the data it was built with (see scripts/postbuild.ts). A page left open over a
+  // deploy may find that name gone, so further tries use the address that always works.
+  let url = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="fetch"]')?.href ?? '/data.json';
   for (;;) {
     for (const wait of [0, 700, 2000]) {
       if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
       try {
-        const res = await fetch('/data.json');
+        const res = await fetch(url);
+        url = '/data.json';
         if (res.ok) {
           const loaded = (await res.json()) as ListData;
           note.hidden = true;
@@ -137,6 +139,12 @@ const bakedEntries = entries;
 let items: ViewItem[] = annotate(mergeEntries(data.items, entries), annotations);
 
 const state: ListState = parseState(new URLSearchParams(location.search));
+// "Group seasons" is remembered between visits; an address that says it (…?group=1) wins.
+try {
+  if (localStorage.getItem('group') === '1') state.group = true;
+} catch {
+  /* blocked storage: off, as for everyone else */
+}
 /** Which titles are seasons of one series, by key. */
 let series = seriesOf(items, data.series ?? {});
 let results: ViewItem[] = [];
@@ -293,6 +301,12 @@ for (const b of viewBtns) {
 }
 groupBtn.addEventListener('click', () => {
   state.group = !state.group;
+  try {
+    if (state.group) localStorage.setItem('group', '1');
+    else localStorage.removeItem('group');
+  } catch {
+    /* private mode or blocked storage: the choice lasts for this page view */
+  }
   commit({ animate: true });
 });
 search.addEventListener('input', () => {
@@ -434,40 +448,30 @@ document.addEventListener('click', (e) => {
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 });
 
-// ── Activity chart tooltip ───────────────────────────────────────────────────
-// Listens on the container, so it keeps working when the chart inside is re-rendered.
-const activityBox = $('activity-chart');
-let activeCol: Element | null = null;
-function hideTip(): void {
-  activeCol?.classList.remove('is-active');
-  activeCol = null;
-  const tip = activityBox.querySelector<HTMLElement>('.cols__tip');
-  if (tip) tip.hidden = true;
-}
-activityBox.addEventListener('pointermove', (e) => {
-  const chart = activityBox.querySelector<HTMLElement>('.cols');
-  const tip = chart?.querySelector<HTMLElement>('.cols__tip');
-  const col = (e.target as Element).closest<HTMLElement>('.cols__col');
-  if (!chart || !tip || !col) return hideTip();
-  if (col === activeCol) return;
-  activeCol?.classList.remove('is-active');
-  activeCol = col;
-  col.classList.add('is-active');
-  const [month = '', count = ''] = (col.dataset.tip ?? '').split('|');
-  tip.replaceChildren();
-  const strong = document.createElement('strong');
-  strong.textContent = count;
-  tip.append(strong, document.createTextNode(`added in ${month}`));
-  tip.hidden = false;
-  const chartBox = chart.getBoundingClientRect();
-  const colBox = col.getBoundingClientRect();
-  const bar = col.querySelector('.cols__bar')!.getBoundingClientRect();
-  const half = tip.offsetWidth / 2;
-  const x = Math.min(Math.max(colBox.left + colBox.width / 2 - chartBox.left, half), chartBox.width - half);
-  tip.style.insetInlineStart = `${x}px`;
-  tip.style.insetBlockStart = `${Math.max(bar.top - chartBox.top, 44)}px`;
+// ── The Top 10 as a picture ──────────────────────────────────────────────────
+const pictureBtn = $<HTMLButtonElement>('top-picture');
+const pictureText = pictureBtn.querySelector('span')!;
+let drawing = false;
+pictureBtn.addEventListener('click', async () => {
+  if (drawing) return;
+  drawing = true;
+  const say = (text: string) => ($('top-picture-status').textContent = pictureText.textContent = text);
+  say('Drawing…');
+  try {
+    const { topPicture } = await import('./top-picture');
+    const blob = await topPicture(topRated(items), document.documentElement.dataset.titles === 'en');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'axo86-top-10.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    say('Picture saved');
+  } catch {
+    say('Did not work, reload the page to try again');
+  }
+  drawing = false;
+  setTimeout(() => drawing || (pictureText.textContent = 'Save as picture'), 4000);
 });
-activityBox.addEventListener('pointerleave', hideTip);
 
 // ── Details panel ────────────────────────────────────────────────────────────
 // Every title on the page (rows, cards, covers, characters) carries a button with data-open.
@@ -855,11 +859,11 @@ function renderAll(): void {
   $('watch-row').innerHTML = renderWatching(watching.shown, watching.totalWatching);
   const top = topRated(items);
   $('top-list').innerHTML = renderTop(top);
+  pictureBtn.hidden = top.length === 0;
   $('hero-covers').innerHTML = renderHeroCovers(top);
   $('tier-chart').innerHTML = renderTierChart(tierCounts(items));
   $('type-chart').innerHTML = renderTypeChart(items);
   $('genre-chart').innerHTML = renderGenreChart(items);
-  $('activity-chart').innerHTML = renderActivity(activityByMonth(items));
   $('genre-best').innerHTML = renderGenreBest(bestByGenre(items));
   const takes = document.getElementById('hot-takes');
   if (takes) takes.innerHTML = renderHotTakes(hotTakes(items));
@@ -970,6 +974,8 @@ document.querySelectorAll<HTMLImageElement>(`img.cover, ${PORTRAITS}, ${HERO_COV
 
 // ── Start ────────────────────────────────────────────────────────────────────
 glider = tabGlider($('status-tabs'));
+// Typed before the list was ready: searched for now, instead of being cleared.
+if (!state.q) state.q = search.value;
 syncControls();
 const untouched =
   isDefaultFilter(state) && state.sort === DEFAULT_STATE.sort && state.dir === DEFAULT_STATE.dir && state.view !== 'tiers' && !state.group;

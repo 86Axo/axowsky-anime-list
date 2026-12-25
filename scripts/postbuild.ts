@@ -2,9 +2,11 @@
  * Runs after `astro build`. Writes dist/_headers (Cloudflare Pages) with security
  * headers and a Content-Security-Policy. Inline scripts are allowed by hash, so
  * the policy never needs 'unsafe-inline' for scripts.
+ *
+ * Also gives the list data an address that changes with its content (see below).
  */
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const dist = resolve('dist');
@@ -14,6 +16,17 @@ function htmlFiles(dir: string): string[] {
     e.isDirectory() ? htmlFiles(join(dir, e.name)) : e.name.endsWith('.html') ? [join(dir, e.name)] : [],
   );
 }
+
+// The home page asks for its list data by a name made from the content: after a deploy the new page
+// can never be paired with the old list a browser still had, and an unchanged list is not loaded
+// again. /data.json stays for the admin panel, the tools and as a second address for the page.
+const dataHash = createHash('sha256').update(readFileSync(join(dist, 'data.json'))).digest('hex').slice(0, 10);
+const dataPath = `/_astro/data.${dataHash}.json`;
+copyFileSync(join(dist, 'data.json'), join(dist, dataPath));
+const home = join(dist, 'index.html');
+const homeHtml = readFileSync(home, 'utf8');
+if (!homeHtml.includes('href="/data.json"')) throw new Error('postbuild: the home page does not preload /data.json');
+writeFileSync(home, homeHtml.replace('href="/data.json"', `href="${dataPath}"`));
 
 const hashes = new Set<string>();
 for (const file of htmlFiles(dist)) {
@@ -49,7 +62,7 @@ const headers = `/*
   Cache-Control: public, max-age=31536000, immutable
 
 /data.json
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=0, must-revalidate
 
 /admin/*
   X-Robots-Tag: noindex, nofollow

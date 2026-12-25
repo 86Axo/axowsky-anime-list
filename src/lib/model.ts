@@ -231,52 +231,14 @@ export function rankRated(items: ViewItem[]): ViewItem[] {
 
 export const topRated = (items: ViewItem[], n = 10): ViewItem[] => rankRated(items).slice(0, n);
 
-/** Shows I am part-way through, most recently added first. */
+/**
+ * Shows I am part-way through. One watched episode is often just a title I meant to try, so those
+ * come after the shows I am really following; each group starts with the most recently added.
+ */
 export function inProgress(items: ViewItem[], n = 18): { shown: ViewItem[]; totalWatching: number } {
   const watching = items.filter((i) => i.status === 'Watching');
   const partial = watching.filter((i) => i.watched > 0 && (i.total === null || i.watched < i.total));
-  return { shown: partial.sort((a, b) => cmpAddedDesc(a, b) || a.title.localeCompare(b.title)).slice(0, n), totalWatching: watching.length };
-}
-
-export interface Activity {
-  /** One entry per calendar month from the first to the last month with data. */
-  months: { month: string; count: number }[];
-  /** Titles added on a single bulk-import day, left out of `months` so they do not flatten the chart. */
-  bulk: { date: string; count: number } | null;
-}
-
-/**
- * "Added to list per month". A bulk import (one day with a very large number of
- * additions, such as the day the list was first filled in) is reported separately.
- */
-export function activityByMonth(items: ViewItem[], bulkThreshold = 50): Activity {
-  const perDay = new Map<string, number>();
-  for (const i of items) if (i.added) perDay.set(i.added.slice(0, 10), (perDay.get(i.added.slice(0, 10)) ?? 0) + 1);
-  const biggest = [...perDay].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-  const bulk = biggest && biggest[1] >= bulkThreshold ? { date: biggest[0], count: biggest[1] } : null;
-
-  const perMonth = new Map<string, number>();
-  for (const i of items) {
-    if (!i.added || (bulk && i.added.startsWith(bulk.date))) continue;
-    const m = i.added.slice(0, 7);
-    perMonth.set(m, (perMonth.get(m) ?? 0) + 1);
-  }
-  const keys = [...perMonth.keys()].sort();
-  const months: Activity['months'] = [];
-  if (keys.length > 0) {
-    let [y, m] = keys[0]!.split('-').map(Number) as [number, number];
-    const last = keys.at(-1)!;
-    for (;;) {
-      const key = `${y}-${String(m).padStart(2, '0')}`;
-      months.push({ month: key, count: perMonth.get(key) ?? 0 });
-      if (key >= last) break;
-      if (++m > 12) {
-        m = 1;
-        y++;
-      }
-    }
-  }
-  return { months, bulk };
+  return { shown: partial.sort((a, b) => Number(b.watched > 1) - Number(a.watched > 1) || cmpAddedDesc(a, b) || a.title.localeCompare(b.title)).slice(0, n), totalWatching: watching.length };
 }
 
 // ── My score against the community's ─────────────────────────────────────────

@@ -120,12 +120,47 @@ const progressInEffect = (item: ListItem): boolean => {
   return !item.manual && (p.status !== list.status || p.watched !== list.watched);
 };
 
+/** A status and episodes as a change to keep next to what my list says; null when the list says the same. */
+const progressNote = (item: ListItem, p: { status: Status; watched: number } | null) => {
+  const says = listProgress(item);
+  if (p && p.status === says.status && p.watched === says.watched) return null;
+  return sanitizeProgress({ ...p, baseStatus: item.status, baseWatched: item.watched });
+};
+
 /** The notes of every title this character is picked for. */
 const withCharacter = (name: string): Annotation[] =>
   Object.values(annotations).filter((a) => a.favoriteCharacter !== null && characterKey(a.favoriteCharacter) === characterKey(name));
 
 /** The stored notes are newer than the ones this page worked with. The newer ones are in `annotations` now. */
 class ChangedElsewhereError extends Error {}
+/** The session has ended: a week without using the panel, or a sign-out in another tab. */
+class SignedOutError extends Error {}
+
+/**
+ * An error in a status line. When only the sign-in is missing, with a link that renews it in a new
+ * tab: this page stays open, and so does everything typed here.
+ */
+function setProblem(node: HTMLElement, lead: string, err: unknown): void {
+  if (!(err instanceof SignedOutError)) return setStatus(node, `${lead}: ${(err as Error).message}`, 'error');
+  setStatus(node, `${lead}: you are signed out. `, 'error');
+  const link = el('a', '', 'Sign in in a new tab');
+  link.href = '/api/auth/login';
+  link.target = '_blank';
+  node.append(link, ', then save again here. What you typed stays.');
+}
+
+// The session is prolonged whenever the panel asks who is signed in: at load, and when I come back
+// to a tab that was left alone for an hour. If it has ended by then, that is said before I type.
+let askedAt = Date.now();
+let signedOut = false;
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !canSave || (!signedOut && Date.now() - askedAt < 3_600_000)) return;
+  askedAt = Date.now();
+  const now = await getJson<{ authenticated: boolean }>('/api/auth/me');
+  if (now) signedOut = !now.authenticated;
+  if (signedOut) setProblem(banner, 'Nothing can be saved right now', new SignedOutError());
+  banner.hidden = !signedOut;
+});
 
 /** Save one annotation. Returns what the server stored, or throws with a readable message. */
 async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotation> {
@@ -143,6 +178,7 @@ async function putAnnotation(item: ListItem, next: Annotation): Promise<Annotati
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...next, aliases: aliasesFor(item, target), baseUpdatedAt: annotations[target]?.updatedAt ?? null }),
   });
+  if (res.status === 401) throw new SignedOutError();
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as { error?: string; current?: unknown } | null;
     if (err?.current !== undefined) {
@@ -187,7 +223,7 @@ async function patchAnnotation(item: ListItem, change: Partial<Annotation>, fits
 
 // Leaving with unsaved changes asks first.
 window.addEventListener('beforeunload', (e) => {
-  if (list.querySelector('.adm-row[data-unsaved]') || touched.size > 0 || picked || pickEdits.size > 0) e.preventDefault();
+  if (list.querySelector('.adm-row[data-unsaved]') || touched.size > 0 || picked || pickEdits.size > 0 || bulkBusy) e.preventDefault();
 });
 
 function setStatus(node: HTMLElement, text: string, kind: 'ok' | 'error' | 'dirty' | '' = ''): void {
@@ -241,16 +277,20 @@ const picksToScore = (a: Annotation): boolean =>
   (a.favoriteCharacter !== null && a.favoriteCharacterScore === null) || (a.bestEpisode !== null && a.bestEpisodeScore === null);
 
 const rows = new Map<string, HTMLLIElement>();
-/** For each open or once-opened editor: take over a score that was saved outside of it. */
-const followSavedScore = new Map<
+/** For each open or once-opened editor: take over what was saved outside of it, unless it was changed there, too. */
+const followSaved = new Map<
   string,
-  { character: (key: string, was: number | null, score: number | null) => void; episode: (was: number | null, score: number | null) => void }
+  {
+    character: (key: string, was: number | null, score: number | null) => void;
+    episode: (was: number | null, score: number | null) => void;
+    progress: (was: { status: Status; watched: number }) => void;
+  }
 >();
 /** The list item each row (and its editor) was built for; hand-added ones are updated in place. */
 const rowItems = new Map<string, ListItem>();
 
 /**
- * What does not fit together in a title's status, episodes and score, in words; empty when
+ * What does not fit together in a title's status, episodes, score and picks, in words; empty when
  * nothing. The page shows the list as it is, so these are left for me to fix by hand.
  */
 function toCheck(item: ListItem): string[] {
@@ -259,6 +299,11 @@ function toCheck(item: ListItem): string[] {
   const out: string[] = [];
   if (status === 'Completed' && total && watched < total) out.push(`Completed at ${watched} of ${total}`);
   if (status === 'Plan to Watch' && watched > 0) out.push('episodes watched, Plan to Watch');
+  const a = current(item);
+  if (status === 'Completed' && !a.noScore && shownScore(item.score, a, status) === null) out.push('Completed without a score');
+  if (a.bestEpisode !== null && a.bestEpisode > watched) out.push(`best episode is ${a.bestEpisode}, watched ${watched}`);
+  // A score typed into the wrong box. A real name of digits only would have its picture.
+  if (a.favoriteCharacter && /^\d+$/.test(a.favoriteCharacter) && !a.favoriteCharacterImage) out.push(`character is “${a.favoriteCharacter}”`);
   return out;
 }
 
@@ -410,19 +455,18 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       quoteBy: quoteBy.value,
       topOrder: current(item).topOrder,
       // A title on my OglądajAnime list keeps my change as a note, next to what the list said.
-      progress: item.manual ? null : progressChange(),
+      progress: item.manual ? null : progressNote(item, readProgress()),
     });
   };
-  /**
-   * The status and episodes typed, as a change to keep next to what the list says; none when they
-   * are what the page shows from the list anyway (Completed for a "Watching 24/24" there).
-   */
-  const progressChange = () => {
-    const p = readProgress();
-    const list = listProgress(item);
-    if (p && p.status === list.status && p.watched === list.watched) return null;
-    return sanitizeProgress({ ...p, baseStatus: item.status, baseWatched: item.watched });
-  };
+  /** Every field as it is now, to notice what is typed while a save is under way. */
+  const typed = (): string =>
+    JSON.stringify([
+      tags,
+      ...[...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        'input:not([type="range"]), textarea, select:not([data-episode-list])',
+      )].map((f) => (f instanceof HTMLInputElement && f.type === 'checkbox' ? f.checked : f.value)),
+    ]);
+  let saving = false;
   const pickScoreInvalid = (): boolean => characterScore.invalid() || episodeScore.invalid();
   const scoreInvalid = (): boolean => score.value.trim() !== '' && read().refinedScore === null;
   /** What is wrong with the best episode as typed, or null. */
@@ -557,7 +601,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     if (next !== null || characterScore.value() === known(scoredCharacter) || key === '') characterScore.set(next);
     scoredCharacter = key;
   }
-  followSavedScore.set(item.key, {
+  followSaved.set(item.key, {
     character(key, was, score) {
       if (key !== scoredCharacter || characterScore.value() !== was) return;
       characterScore.set(score);
@@ -566,6 +610,14 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     episode(was, score) {
       if (scoredEpisode !== current(item).bestEpisode || episodeScore.value() !== was) return;
       episodeScore.set(score);
+      refresh();
+    },
+    progress(was) {
+      if (statusSelect.value === was.status && watchedInput.value === String(was.watched)) {
+        const now = shownProgress(item);
+        statusSelect.value = now.status;
+        watchedInput.value = String(now.watched);
+      }
       refresh();
     },
   });
@@ -619,9 +671,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     const mine = edited();
     const isDirty = mine || newPicture();
     const wrongEpisode = episodeProblem();
-    saveBtn.disabled = !canSave || !isDirty || progressInvalid() || wrongEpisode !== null || pickScoreInvalid();
-    discardBtn.disabled = !isDirty;
-    clearBtn.disabled = !canSave || storedKey(item) === null;
+    saveBtn.disabled = !canSave || saving || !isDirty || progressInvalid() || wrongEpisode !== null || pickScoreInvalid();
+    discardBtn.disabled = saving || !isDirty;
+    clearBtn.disabled = !canSave || saving || storedKey(item) === null;
     progressHint.textContent = item.manual
       ? 'Added by hand, so this changes the title itself.'
       : `Your OglądajAnime list says ${item.status}, ${item.watched}${total ? ` of ${total}` : ''} episodes. ` +
@@ -633,6 +685,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
     else if (progressInvalid())
       setStatus(status, total ? `Episodes watched must be a whole number from 0 to ${total}.` : 'Episodes watched must be 0 or more.', 'error');
     else if (wrongEpisode) setStatus(status, wrongEpisode, 'error');
+    else if (saving) setStatus(status, 'Saving…');
     else if (isDirty) setStatus(status, 'Unsaved changes', 'dirty');
     else if (status.dataset.kind !== 'ok') setStatus(status, '');
     row.toggleAttribute('data-dirty', isDirty);
@@ -666,8 +719,9 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
   }
 
   async function save(next: Annotation, done: string, progress = readProgress()): Promise<void> {
-    setStatus(status, 'Saving…');
-    saveBtn.disabled = true;
+    const sent = typed();
+    saving = true;
+    refresh();
     try {
       // A hand-added title stores its status and episodes in the title itself.
       const entry = item.manual ? entries.find((x) => x.malId === item.malId) : undefined;
@@ -678,16 +732,22 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
       const name = next.favoriteCharacter;
       const was = (name && withCharacter(name).find((a) => a !== current(item))?.favoriteCharacterScore) || null;
       const saved = await putAnnotation(item, next);
-      fill();
+      saving = false;
+      // Whatever was typed while this was on its way stays, as the next change to save.
+      const more = typed() !== sent;
+      if (more) refresh();
+      else fill();
       updateHead(item);
       if (name && was !== saved.favoriteCharacterScore) spreadCharacterScore(name, was, saved.favoriteCharacterScore, item);
       applyFilter();
+      if (more) return setStatus(status, `${done} What you typed since then is not saved yet.`, 'dirty');
       setStatus(
         status,
         saved.favoriteCharacter && !saved.favoriteCharacterImage ? `${done} No picture was found for that character name.` : done,
         'ok',
       );
     } catch (err) {
+      saving = false;
       refresh();
       if (err instanceof ChangedElsewhereError) {
         updateHead(item);
@@ -696,7 +756,7 @@ function buildEditor(item: ListItem, row: HTMLLIElement): HTMLFormElement {
           'Not saved: these notes were changed in another tab or on another device. “Discard changes” shows the newer version, “Save” replaces it with yours.',
           'error',
         );
-      } else setStatus(status, `Not saved: ${(err as Error).message}`, 'error');
+      } else setProblem(status, 'Not saved', err);
     }
   }
 
@@ -820,7 +880,7 @@ function spreadCharacterScore(name: string, was: number | null, score: number | 
     const theirs = current(other).favoriteCharacter;
     if (other !== except && theirs && characterKey(theirs) === key) updateHead(other);
   }
-  for (const [k, follow] of followSavedScore) if (k !== except?.key) follow.character(key, was, score);
+  for (const [k, follow] of followSaved) if (k !== except?.key) follow.character(key, was, score);
 }
 
 /** A small cover, or the first letter when there is none. */
@@ -840,6 +900,14 @@ function thumbFor(t: { image: string | null; title: string }): HTMLElement {
 
 function buildRow(item: ListItem): HTMLLIElement {
   const li = el('li', 'adm-row');
+  const tick = el('input', 'adm-row__tick');
+  tick.type = 'checkbox';
+  tick.setAttribute('aria-label', `Select ${item.title}`);
+  tick.addEventListener('change', () => {
+    if (tick.checked) selected.add(item.key);
+    else selected.delete(item.key);
+    refreshBulk();
+  });
   const head = el('button', 'adm-row__head');
   head.type = 'button';
   head.setAttribute('aria-expanded', 'false');
@@ -850,9 +918,10 @@ function buildRow(item: ListItem): HTMLLIElement {
   text.append(titleEl('adm-row__title', item));
   text.append(el('span', 'adm-row__meta', metaLine(item)));
   head.append(thumb, text, el('span', 'adm-row__marks'), el('span', 'adm-row__chevron'));
-  li.append(head);
+  li.append(tick, head);
 
   head.addEventListener('click', () => {
+    if (selecting) return tick.click();
     const open = li.toggleAttribute('data-open');
     head.setAttribute('aria-expanded', String(open));
     let form = li.querySelector('form');
@@ -881,12 +950,13 @@ function applyFilter(): void {
   let visible = 0;
   for (const item of sorted) {
     const row = rows.get(item.key)!;
+    const now = shownProgress(item);
     const hay = `${item.title} ${item.titleEn ?? ''}`.toLowerCase();
     // A row with unsaved changes stays visible whatever the filters say.
     const show =
       row.hasAttribute('data-dirty') ||
       (tokens.every((t) => hay.includes(t)) &&
-        (!status || shownProgress(item).status === status) &&
+        (!status || (status === 'barely' ? now.status === 'Watching' && now.watched <= 1 : now.status === status)) &&
         (!onlyAnnotated.checked || hasNotes(current(item))) &&
         (!onlyToCheck.checked || toCheck(item).length > 0) &&
         // The row I am scoring in stays until I close it, so that it does not vanish at "Save".
@@ -901,7 +971,136 @@ function applyFilter(): void {
   $('adm-summary').textContent = `${items.length} titles · ${noted} with notes`;
   $('adm-tocheck-count').textContent = `(${items.filter((i) => toCheck(i).length > 0).length})`;
   $('adm-unscored-count').textContent = `(${items.filter((i) => picksToScore(current(i))).length})`;
+  refreshBulk();
 }
+
+// ── The status of many titles at once ────────────────────────────────────────
+
+const bulkToggle = $<HTMLButtonElement>('bulk-toggle');
+const bulkAll = $<HTMLButtonElement>('bulk-all');
+const bulkTo = $<HTMLSelectElement>('bulk-to');
+const bulkApply = $<HTMLButtonElement>('bulk-apply');
+const bulkUndo = $<HTMLButtonElement>('bulk-undo');
+const bulkStatus = $('bulk-status');
+let selecting = false;
+let bulkBusy = false;
+/** Keys of the ticked titles. A tick stays while other filters hide its row, so titles can be gathered from several searches. */
+const selected = new Set<string>();
+
+type Progress = ReturnType<typeof shownProgress>;
+interface ProgressStep {
+  item: ListItem;
+  from: Progress;
+  to: Progress;
+}
+/** The last change, for "Undo". */
+let lastBulk: ProgressStep[] = [];
+
+const shownKeys = (): string[] => [...rows].filter(([, row]) => !row.hidden).map(([key]) => key);
+
+function refreshBulk(): void {
+  for (const [key, row] of rows) row.querySelector<HTMLInputElement>('.adm-row__tick')!.checked = selected.has(key);
+  const onPage = shownKeys();
+  const hidden = [...selected].filter((key) => rows.get(key)?.hidden).length;
+  $('bulk-count').textContent = `${selected.size} selected${hidden > 0 ? ` (${hidden} not shown now)` : ''}`;
+  const all = onPage.length > 0 && onPage.every((key) => selected.has(key));
+  bulkAll.textContent = all ? `Unselect the ${onPage.length} shown` : `Select all ${onPage.length} shown`;
+  bulkAll.dataset.all = String(all);
+  bulkAll.disabled = bulkBusy || onPage.length === 0;
+  bulkApply.disabled = !canSave || bulkBusy || selected.size === 0 || bulkTo.value === '';
+  bulkUndo.hidden = lastBulk.length === 0;
+  bulkUndo.disabled = bulkTo.disabled = bulkToggle.disabled = bulkBusy;
+}
+
+/** Save the steps, four at a time. A failure stops the rest; what was not saved stays selected. */
+async function runBulk(steps: ProgressStep[], done: string): Promise<void> {
+  bulkBusy = true;
+  list.inert = true;
+  refreshBulk();
+  const saved: ProgressStep[] = [];
+  const queue = [...steps];
+  let problem: unknown;
+  const work = async () => {
+    while (problem === undefined && queue.length > 0) {
+      const step = queue.shift()!;
+      const { item, to } = step;
+      try {
+        const entry = item.manual ? entries.find((e) => e.malId === item.malId) : undefined;
+        if (entry) {
+          const stored = await putEntry({ ...entry, ...to });
+          entries = entries.map((e) => (e.malId === stored.malId ? stored : e));
+        } else await patchAnnotation(item, { progress: progressNote(item, to) });
+        saved.push(step);
+        selected.delete(item.key);
+        setStatus(bulkStatus, `Saving ${saved.length} of ${steps.length}…`);
+      } catch (err) {
+        problem ??= err;
+      }
+    }
+  };
+  setStatus(bulkStatus, `Saving 0 of ${steps.length}…`);
+  await Promise.all([work(), work(), work(), work()]);
+  bulkBusy = false;
+  list.inert = false;
+  lastBulk = saved;
+  if (saved.some((s) => s.item.manual)) setEntries(entries);
+  for (const { item, from } of saved) {
+    updateHead(item);
+    followSaved.get(item.key)?.progress(from);
+  }
+  applyFilter();
+  if (problem === undefined) setStatus(bulkStatus, done, 'ok');
+  else setProblem(bulkStatus, saved.length > 0 ? `Saved ${saved.length} of ${steps.length}, the rest not` : 'Not saved', problem);
+}
+
+const titlesCount = (n: number): string => `${n} title${n === 1 ? '' : 's'}`;
+
+bulkToggle.addEventListener('click', () => {
+  selecting = !selecting;
+  bulkToggle.setAttribute('aria-pressed', String(selecting));
+  $('bulk-bar').hidden = !selecting;
+  list.toggleAttribute('data-selecting', selecting);
+  if (!selecting) {
+    selected.clear();
+    lastBulk = [];
+    setStatus(bulkStatus, '');
+  }
+  refreshBulk();
+});
+bulkAll.addEventListener('click', () => {
+  for (const key of shownKeys()) {
+    if (bulkAll.dataset.all === 'true') selected.delete(key);
+    else selected.add(key);
+  }
+  refreshBulk();
+});
+bulkTo.addEventListener('change', refreshBulk);
+bulkApply.addEventListener('click', () => {
+  const status = bulkTo.value as Status;
+  const steps: ProgressStep[] = [];
+  let finished = 0;
+  for (const key of selected) {
+    const item = rowItems.get(key)!;
+    const from = shownProgress(item);
+    // The same episodes as when the status is picked in the editor.
+    const watched = status === 'Completed' && item.total ? item.total : status === 'Plan to Watch' ? 0 : from.watched;
+    const to = { status, watched };
+    if (settleStatus(to, item.total).status !== status) finished++;
+    else if (from.status !== status || from.watched !== watched) steps.push({ item, from, to });
+  }
+  const kept = finished > 0 ? ` ${titlesCount(finished)} with every episode watched stay${finished === 1 ? 's' : ''} Completed.` : '';
+  if (steps.length === 0) return setStatus(bulkStatus, `Nothing to change.${kept}`);
+  void runBulk(steps, `${titlesCount(steps.length)} changed to ${status}.${kept}`);
+});
+bulkUndo.addEventListener('click', () => {
+  void runBulk(
+    lastBulk.map(({ item, from, to }) => ({ item, from: to, to: from })),
+    `${titlesCount(lastBulk.length)} put back.`,
+  ).then(() => {
+    lastBulk = [];
+    refreshBulk();
+  });
+});
 
 for (const item of items) {
   const row = buildRow(item);
@@ -1022,6 +1221,7 @@ async function saveOrder(scores: number[], position: (index: number) => number |
   }
   topSave.disabled = true;
   topReset.disabled = true;
+  topGroups.inert = true; // a title moved now would be put back when the saving is done
   try {
     let n = 0;
     for (const job of jobs) {
@@ -1032,9 +1232,10 @@ async function saveOrder(scores: number[], position: (index: number) => number |
     renderTopPanel();
     setStatus(topStatus, done, 'ok');
   } catch (err) {
-    setStatus(topStatus, `Not saved: ${(err as Error).message}`, 'error');
+    setProblem(topStatus, 'Not saved', err);
     topSave.disabled = touched.size === 0;
   } finally {
+    topGroups.inert = false;
     topReset.disabled = !canSave;
   }
 }
@@ -1196,7 +1397,7 @@ pickSave.addEventListener('click', async () => {
   pickSave.disabled = pickDiscard.disabled = true;
   pickList.inert = true;
   let n = 0;
-  let problem = '';
+  let problem: unknown;
   try {
     for (const [id, { pick, score }] of jobs) {
       setStatus(pickStatus, `Saving ${n + 1} of ${jobs.length}…`);
@@ -1207,19 +1408,19 @@ pickSave.addEventListener('click', async () => {
         spreadCharacterScore(pick.name, pick.score, score);
       } else {
         await patchAnnotation(item, { bestEpisodeScore: score }, (now) => now.bestEpisode === pick.episode);
-        followSavedScore.get(item.key)?.episode(pick.score, score);
+        followSaved.get(item.key)?.episode(pick.score, score);
         updateHead(item);
       }
       pickEdits.delete(id);
       n++;
     }
   } catch (err) {
-    problem = (err as Error).message;
+    problem = err;
   }
   pickList.inert = false;
   applyFilter();
   renderPicks();
-  if (problem) setStatus(pickStatus, `${n > 0 ? `Saved ${n}, the rest not` : 'Not saved'}: ${problem}`, 'error');
+  if (problem !== undefined) setProblem(pickStatus, n > 0 ? `Saved ${n}, the rest not` : 'Not saved', problem);
   else setStatus(pickStatus, n === 1 ? 'Score saved.' : `${n} scores saved.`, 'ok');
 });
 
@@ -1368,6 +1569,7 @@ async function putEntry(entry: ManualEntry): Promise<ManualEntry> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(entry),
   });
+  if (res.status === 401) throw new SignedOutError();
   if (!res.ok) {
     const err = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new Error(err?.error ?? `HTTP ${res.status}`);
@@ -1389,21 +1591,26 @@ addForm.addEventListener('submit', async (e) => {
   const entry = sanitizeEntry({ ...picked, status: addStatus.value, watched: Number(addWatched.value), added });
   if (!entry) return;
   addSubmit.disabled = true;
+  addForm.inert = true;
   setStatus(addStatusLine, 'Adding…');
   try {
     const saved = await putEntry(entry);
     setEntries([...entries.filter((x) => x.malId !== saved.malId), saved]);
+    closeAddForm();
+    setStatus(addSearchStatus, `Added “${saved.title}” to your list.`, 'ok');
     const item = byKey.get(`mal:${saved.malId}`);
-    if (item && typeof score === 'number') {
+    if (!item || typeof score !== 'number') return;
+    try {
       await patchAnnotation(item, { refinedScore: score });
       updateHead(item);
+    } catch (err) {
+      setProblem(addSearchStatus, `Added “${saved.title}”, but not its score of ${score} (set it in “Notes and scores”)`, err);
     }
-    const title = saved.title;
-    closeAddForm();
-    setStatus(addSearchStatus, `Added “${title}” to your list.`, 'ok');
   } catch (err) {
-    setStatus(addStatusLine, `Not added: ${(err as Error).message}`, 'error');
+    setProblem(addStatusLine, 'Not added', err);
     addSubmit.disabled = false;
+  } finally {
+    addForm.inert = false;
   }
 });
 
@@ -1459,7 +1666,7 @@ function entryRow(e: ManualEntry, superseded: boolean): HTMLLIElement {
       setEntries(entries.map((x) => (x.malId === saved.malId ? saved : x)));
       setStatus(addSearchStatus, `Saved “${saved.title}”.`, 'ok');
     } catch (err) {
-      setStatus(line, `Not saved: ${(err as Error).message}`, 'error');
+      setProblem(line, 'Not saved', err);
       changed();
     }
   });
@@ -1480,11 +1687,12 @@ function entryRow(e: ManualEntry, superseded: boolean): HTMLLIElement {
     setStatus(line, 'Removing…');
     try {
       const res = await fetch(`/api/entries/${e.malId}`, { method: 'DELETE' });
+      if (res.status === 401) throw new SignedOutError();
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setEntries(entries.filter((x) => x.malId !== e.malId));
       setStatus(addSearchStatus, `Removed “${e.title}”. Your notes on it are kept.`, 'ok');
     } catch (err) {
-      setStatus(line, `Not removed: ${(err as Error).message}`, 'error');
+      setProblem(line, 'Not removed', err);
       remove.disabled = false;
       remove.textContent = 'Remove';
     }

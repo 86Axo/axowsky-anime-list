@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext } from '@playwright/test';
 import { E2E } from '../../playwright.config';
 import { newSessionPayload, SESSION_COOKIE, signSession } from '../../server/auth';
 
@@ -25,6 +25,51 @@ const FMAB = {
   studio: 'Bones',
   duration: 24,
 };
+
+/** The search runs in the browser against AniList. Answered here, so the tests need no outside network. */
+async function answerSearch(context: BrowserContext): Promise<void> {
+  await context.route('https://graphql.anilist.co/**', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          Page: {
+            media: [
+              {
+                idMal: 5114,
+                format: 'TV',
+                episodes: 64,
+                duration: 24,
+                status: 'FINISHED',
+                seasonYear: 2009,
+                startDate: { year: 2009 },
+                title: { romaji: 'Fullmetal Alchemist: Brotherhood', english: null },
+                coverImage: { large: FMAB.image, color: '#e4a15d' },
+                averageScore: 90,
+                genres: ['Action', 'Adventure', 'Drama', 'Fantasy'],
+                studios: { nodes: [{ name: 'Bones' }] },
+              },
+              {
+                // Already on the OglądajAnime list used by the tests: offered, but cannot be added twice.
+                idMal: 52991,
+                format: 'TV',
+                episodes: 28,
+                duration: 24,
+                status: 'FINISHED',
+                seasonYear: 2023,
+                startDate: { year: 2023 },
+                title: { romaji: 'Sousou no Frieren', english: null },
+                coverImage: null,
+                genres: [],
+                studios: null,
+              },
+              { idMal: null, format: 'TV', episodes: 1, duration: 24, status: 'FINISHED', seasonYear: 2023, startDate: null, title: { romaji: 'No MAL id', english: null }, coverImage: null, genres: [], studios: null },
+            ],
+          },
+        },
+      },
+    }),
+  );
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -106,48 +151,7 @@ test('notes stored for one title are never overwritten through another title', a
 test('the admin panel adds a title found by search, then edits and removes it', async ({ browser, request }) => {
   const headers = await adminHeaders();
   const context = await browser.newContext({ extraHTTPHeaders: { Cookie: headers.Cookie! }, viewport: { width: 1280, height: 900 } });
-  // The search runs in the browser against AniList. Answer for it here, so the test needs no outside network.
-  await context.route('https://graphql.anilist.co/**', (route) =>
-    route.fulfill({
-      json: {
-        data: {
-          Page: {
-            media: [
-              {
-                idMal: 5114,
-                format: 'TV',
-                episodes: 64,
-                duration: 24,
-                status: 'FINISHED',
-                seasonYear: 2009,
-                startDate: { year: 2009 },
-                title: { romaji: 'Fullmetal Alchemist: Brotherhood', english: null },
-                coverImage: { large: FMAB.image, color: '#e4a15d' },
-                averageScore: 90,
-                genres: ['Action', 'Adventure', 'Drama', 'Fantasy'],
-                studios: { nodes: [{ name: 'Bones' }] },
-              },
-              {
-                // Already on the OglądajAnime list used by the tests: offered, but cannot be added twice.
-                idMal: 52991,
-                format: 'TV',
-                episodes: 28,
-                duration: 24,
-                status: 'FINISHED',
-                seasonYear: 2023,
-                startDate: { year: 2023 },
-                title: { romaji: 'Sousou no Frieren', english: null },
-                coverImage: null,
-                genres: [],
-                studios: null,
-              },
-              { idMal: null, format: 'TV', episodes: 1, duration: 24, status: 'FINISHED', seasonYear: 2023, startDate: null, title: { romaji: 'No MAL id', english: null }, coverImage: null, genres: [], studios: null },
-            ],
-          },
-        },
-      },
-    }),
-  );
+  await answerSearch(context);
   const page = await context.newPage();
   try {
     await page.goto('/admin/');
@@ -223,6 +227,32 @@ test('the admin panel adds a title found by search, then edits and removes it', 
   } finally {
     await request.delete('/api/entries/5114', { headers });
     await request.delete('/api/annotations/mal%3A5114', { headers });
+    await context.close();
+  }
+});
+
+test('a title is still added when only its score cannot be saved, and the panel says exactly that', async ({ browser, request }) => {
+  const headers = await adminHeaders();
+  const context = await browser.newContext({ extraHTTPHeaders: { Cookie: headers.Cookie! }, viewport: { width: 1280, height: 900 } });
+  await answerSearch(context);
+  const page = await context.newPage();
+  try {
+    await page.goto('/admin/');
+    await page.locator('.adm-tabs [data-panel="add"]').click();
+    await page.locator('#add-search').fill('brotherhood');
+    await page.locator('#add-results .add-result', { hasText: FMAB.title }).click();
+    await page.locator('#add-score').fill('83');
+    await page.route('**/api/annotations/*', (route) => route.fulfill({ status: 500, json: { error: 'Storage is down.' } }));
+    await page.locator('#add-submit').click();
+    await expect(page.locator('#add-search-status')).toHaveText(
+      `Added “${FMAB.title}”, but not its score of 83 (set it in “Notes and scores”): Storage is down.`,
+    );
+    await expect(page.locator('#add-form')).toBeHidden();
+    await expect(page.locator('#add-list')).toContainText(FMAB.title);
+    const { entries } = await (await request.get('/api/entries')).json();
+    expect(entries.map((e: { malId: number }) => e.malId)).toContain(FMAB.malId);
+  } finally {
+    await request.delete(`/api/entries/${FMAB.malId}`, { headers });
     await context.close();
   }
 });

@@ -11,7 +11,6 @@ import {
   genreCounts,
   scoreGap,
   typeCounts,
-  type Activity,
   type FavoriteCharacter,
   type HotTakes,
   type Stats,
@@ -22,8 +21,6 @@ import { statusSlug } from './query';
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: unknown): string => String(s).replace(/[&<>"']/g, (ch) => ESC[ch]!);
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const monthLabel = (ym: string): string => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const fmt = (n: number): string => n.toLocaleString('en-US');
 
 /** `S  92  Exceptional`. `compact` drops the label. S+ has its own finish; a perfect 100 also its own label. */
@@ -412,46 +409,6 @@ export function renderTierChart(counts: { id: string; name: string; label: strin
   return barList(
     counts.map((c) => ({ label: c.name, sub: tierById(c.id)?.label ?? c.label, value: c.count, tier: c.id, range: tierRange(c.id) ?? undefined })),
     total,
-  );
-}
-
-/** Round an axis maximum up to a clean number with a clean midpoint. */
-export function niceMax(n: number): number {
-  if (n <= 4) return 4;
-  const pow = 10 ** Math.floor(Math.log10(n));
-  for (const step of [1, 2, 4, 5, 10]) if (n <= step * pow) return step * pow;
-  return 10 * pow;
-}
-
-/** Column chart: titles added to the list per month. One series, so no legend. */
-export function renderActivity({ months, bulk }: Activity): string {
-  if (months.length === 0) return `<p class="chart-empty">No dates yet.</p>`;
-  const max = niceMax(Math.max(...months.map((m) => m.count)));
-  const cols = months
-    .map((m) => {
-      const h = m.count === 0 ? 0 : Math.max(1.5, (m.count / max) * 100);
-      const january = m.month.endsWith('-01');
-      return (
-        `<li class="cols__col${january ? ' cols__col--year' : ''}" data-tip="${esc(`${monthLabel(m.month)}|${m.count}`)}">` +
-        `<span class="cols__bar" style="block-size:${h.toFixed(2)}%"></span>` +
-        (january ? `<span class="cols__tick">${m.month.slice(0, 4)}</span>` : '') +
-        `</li>`
-      );
-    })
-    .join('');
-  const rows = months.map((m) => `<tr><th scope="row">${monthLabel(m.month)}</th><td>${m.count}</td></tr>`).join('');
-  const bulkNote = bulk
-    ? `<p class="chart-note">Not shown: ${bulk.count} titles added in one bulk import on ${Number(bulk.date.slice(8, 10))} ${monthLabel(bulk.date)}.</p>`
-    : '';
-  return (
-    `<div class="cols" role="img" aria-label="${esc(`Column chart of titles added per month, ${monthLabel(months[0]!.month)} to ${monthLabel(months.at(-1)!.month)}. The data table follows.`)}">` +
-    `<div class="cols__axis" aria-hidden="true"><span>${max}</span><span>${max / 2}</span><span>0</span></div>` +
-    `<ol class="cols__plot" aria-hidden="true">${cols}</ol>` +
-    `<div class="cols__tip" hidden></div>` +
-    `</div>` +
-    bulkNote +
-    `<details class="chart-table"><summary>Show as table</summary><div class="chart-table__scroll"><table>` +
-    `<thead><tr><th scope="col">Month</th><th scope="col">Titles added</th></tr></thead><tbody>${rows}</tbody></table></div></details>`
   );
 }
 
