@@ -51,7 +51,8 @@ import {
 import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
 import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
-import { countUp, ENDLESS_EFFECTS, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
+import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
+import type { TierTiles } from './tier-tiles';
 import { initThemeToggle, initTitlesToggle } from './theme';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -79,6 +80,29 @@ if (sectionNav) {
   if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(statusTabs);
   hasMore();
 }
+// The row of shows I am watching: arrows for the mouse, and a fade at the right edge while there is more.
+const watchRow = $('watch-row');
+const watchNav = $('watch-nav');
+function watchEnds(): void {
+  const room = watchRow.scrollWidth - watchRow.clientWidth;
+  const at = watchRow.scrollLeft;
+  watchNav.hidden = room < 4;
+  watchRow.toggleAttribute('data-more', at < room - 4);
+  for (const b of watchNav.querySelectorAll('button')) b.setAttribute('aria-disabled', String(b.dataset.step === '1' ? at >= room - 4 : at <= 4));
+}
+watchRow.addEventListener('scroll', watchEnds, { passive: true });
+window.addEventListener('resize', watchEnds);
+watchEnds();
+watchNav.addEventListener('click', (e) => {
+  const step = Number((e.target as Element).closest('button')?.dataset.step ?? 0);
+  const card = watchRow.firstElementChild?.getBoundingClientRect().width ?? 0;
+  if (!step || !card) return;
+  const gap = parseFloat(getComputedStyle(watchRow).columnGap) || 0;
+  // Four cards, or as many as fit when the window is narrow.
+  const cards = Math.max(1, Math.min(4, Math.floor(watchRow.clientWidth / (card + gap)) - 1));
+  watchRow.scrollBy({ left: step * cards * (card + gap), behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
 countUp($('stats'));
@@ -173,12 +197,6 @@ const viewBtns = [...document.querySelectorAll<HTMLButtonElement>('.view-toggle 
 
 let glider: { place: () => void } | null = null;
 
-/** Run a DOM update inside a view transition where the browser supports it. */
-function transition(update: () => void): void {
-  if (document.startViewTransition && !reducedMotion.matches) document.startViewTransition(update);
-  else update();
-}
-
 function syncControls(): void {
   for (const t of tabs) t.setAttribute('aria-pressed', String(t.dataset.status === state.status));
   for (const b of viewBtns) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
@@ -265,11 +283,17 @@ function updateMeta(): void {
   showAllBtn.textContent = `Show all ${results.length}`;
 }
 
+/**
+ * Show the list for the current filters, order and view. With `animate`, titles that stay glide to
+ * their new places: whole rows within one view, only the covers when the view changes.
+ */
 function commit({ animate = false } = {}): void {
+  const newView = state.view !== list.dataset.view;
+  const flip = !animate ? null : newView || state.view === 'tiers' ? flipCovers(listWrap) : flipRows(list);
   syncControls();
   history.replaceState(null, '', location.pathname + stateToQuery(state) + location.hash);
-  if (animate) transition(renderList);
-  else renderList();
+  renderList();
+  flip?.play();
 }
 
 function clearFilters(): void {
@@ -321,23 +345,17 @@ search.addEventListener('keydown', (e) => {
     commit();
   }
 });
-selGenre.addEventListener('change', () => ((state.genre = selGenre.value), commit()));
-selType.addEventListener('change', () => ((state.type = selType.value), commit()));
-selTier.addEventListener('change', () => ((state.tier = selTier.value), commit()));
-/** A new order: the rows on screen glide to their new places. */
-function resort(): void {
-  const flip = state.view === 'tiers' ? null : flipRows(list);
-  commit();
-  flip?.play();
-}
+selGenre.addEventListener('change', () => ((state.genre = selGenre.value), commit({ animate: true })));
+selType.addEventListener('change', () => ((state.type = selType.value), commit({ animate: true })));
+selTier.addEventListener('change', () => ((state.tier = selTier.value), commit({ animate: true })));
 selSort.addEventListener('change', () => {
   state.sort = selSort.value as SortKey;
   state.dir = DEFAULT_DIR[state.sort];
-  resort();
+  commit({ animate: true });
 });
 sortDir.addEventListener('click', () => {
   state.dir = state.dir === 'asc' ? 'desc' : 'asc';
-  resort();
+  commit({ animate: true });
 });
 clearBtn.addEventListener('click', clearFilters);
 $('empty-clear').addEventListener('click', clearFilters);
@@ -447,6 +465,39 @@ document.addEventListener('click', (e) => {
   holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 });
+
+// The name of a tier in the chart does the same for that tier.
+document.addEventListener('click', (e) => {
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-tier-link]');
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  Object.assign(state, { ...DEFAULT_STATE, view: state.view, group: state.group, tier: link.dataset.tierLink ?? '' });
+  commit();
+  holdLoadingUntilAt($('list'));
+  $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
+// ── Scores by tier: a tile for every title ───────────────────────────────────
+const tierChart = $('tier-chart');
+let tiles: TierTiles | null = null;
+{
+  revealOnce(tierChart, 0.2);
+  const near = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      near.disconnect();
+      import('./tier-tiles').then(
+        (m) => {
+          tiles = m.tierTiles(tierChart, (item) => showDetails(item, null));
+          tiles.draw(items);
+        },
+        () => undefined, // the bars stay in the color of their tier
+      );
+    },
+    { rootMargin: '600px' },
+  );
+  near.observe(tierChart);
+}
 
 // ── The Top 10 as a picture ──────────────────────────────────────────────────
 const pictureBtn = $<HTMLButtonElement>('top-picture');
@@ -856,12 +907,14 @@ function renderAll(): void {
   const stats = renderStats(computeStats(items));
   if (stats !== statsHtml) $('stats').innerHTML = statsHtml = stats;
   const watching = inProgress(items);
-  $('watch-row').innerHTML = renderWatching(watching.shown, watching.totalWatching);
+  watchRow.innerHTML = renderWatching(watching.shown, watching.totalWatching);
+  watchEnds();
   const top = topRated(items);
   $('top-list').innerHTML = renderTop(top);
   pictureBtn.hidden = top.length === 0;
   $('hero-covers').innerHTML = renderHeroCovers(top);
-  $('tier-chart').innerHTML = renderTierChart(tierCounts(items));
+  tierChart.innerHTML = renderTierChart(tierCounts(items));
+  tiles?.draw(items);
   $('type-chart').innerHTML = renderTypeChart(items);
   $('genre-chart').innerHTML = renderGenreChart(items);
   $('genre-best').innerHTML = renderGenreBest(bestByGenre(items));

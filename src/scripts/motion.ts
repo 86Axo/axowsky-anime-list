@@ -6,6 +6,7 @@
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+const GLIDE = 'cubic-bezier(0.2, 0, 0, 1)';
 
 /**
  * The numbers in the header count up from zero once, when the page opens. Only plain numbers
@@ -128,9 +129,60 @@ export function flipRows(list: HTMLElement): { play: () => void } | null {
         const now = el.getBoundingClientRect();
         const keyframes: Keyframe[] = old
           ? [{ transform: `translate(${clamp(old.left - now.left)}px, ${clamp(old.top - now.top)}px)` }, { transform: 'none' }]
-          : [{ transform: 'translateY(14px)' }, { transform: 'none' }];
+          : [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, offset: 0.6 }, { transform: 'none' }];
         if (old && Math.abs(old.left - now.left) < 1 && Math.abs(old.top - now.top) < 1) continue;
-        el.animate(keyframes, { duration: 420, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+        el.animate(keyframes, { duration: 420, easing: GLIDE });
+      }
+    },
+  };
+}
+
+/**
+ * The same for a change of view (rows, covers, tier list), where a title keeps nothing but its
+ * cover: each cover on screen before and after flies from its old place and size to the new one,
+ * while the rest of its row fades in. Moving the covers themselves, instead of a view transition
+ * with a name for each, costs the browser about half as much on a slow phone.
+ */
+export function flipCovers(root: HTMLElement): { play: () => void } | null {
+  if (reducedMotion.matches || !('animate' in Element.prototype)) return null;
+  const coversOnScreen = () =>
+    [...root.querySelectorAll<HTMLElement>('.item__cover, .tl-item__open')].flatMap((box) => {
+      const r = box.getBoundingClientRect();
+      if (r.width === 0 || r.bottom <= 0 || r.top >= window.innerHeight) return [];
+      const key = box.dataset.open ?? box.closest<HTMLElement>('[data-key]')?.dataset.key;
+      return key ? [{ key, box, r, img: box.querySelector('img') }] : [];
+    });
+  const before = new Map(coversOnScreen().map((c) => [c.key, { r: c.r, src: c.img?.currentSrc }]));
+  return {
+    play() {
+      const now = coversOnScreen();
+      // The rows of the tier list slide in one after another; one that a cover lands in is there at once.
+      const landing = new Set(now.filter((c) => before.has(c.key)).map((c) => c.box.closest<HTMLElement>('.tl__row')));
+      landing.forEach((row) => row && (row.style.animation = 'none'));
+      const places = landing.has(null) ? now : coversOnScreen();
+      for (const { key, box, r, img } of places) {
+        const row = box.closest<HTMLElement>('li')!;
+        const old = before.get(key);
+        if (!old) {
+          if (!row.closest('.tl__row') || landing.has(row.closest<HTMLElement>('.tl__row'))) row.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' });
+          continue;
+        }
+        // The new view may want another size of the picture: until it is there, show the one that was.
+        if (img && old.src && !img.complete) {
+          img.style.backgroundImage = `url("${old.src}")`;
+          img.style.backgroundSize = 'cover';
+          img.addEventListener('load', () => img.style.removeProperty('background-image'), { once: true });
+        }
+        row.style.zIndex = '1';
+        const flight = box.animate(
+          [
+            { transformOrigin: '0 0', transform: `translate(${old.r.left - r.left}px, ${old.r.top - r.top}px) scale(${old.r.width / r.width})` },
+            { transformOrigin: '0 0', transform: 'none' },
+          ],
+          { duration: 420, easing: GLIDE },
+        );
+        flight.finished.catch(() => undefined).then(() => (row.style.zIndex = ''));
+        for (const part of row.children) if (part !== box) part.animate({ opacity: [0, 1] }, { duration: 260, easing: 'ease-out' });
       }
     },
   };

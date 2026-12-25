@@ -142,18 +142,83 @@ test('a shared URL restores filters and sorting', async ({ page }) => {
   expect(shown).toEqual(sorted);
 });
 
-test('every title has a MAL button that opens MyAnimeList in a new tab', async ({ page }) => {
+test('the MAL link is in the details of a title, and only there', async ({ page }) => {
   await ready(page);
-  // One button per title, and the title itself is plain text.
-  expect(await page.locator('#anime-list .item .mal-link').count()).toBe(await titles(page).count());
-  expect(await page.locator('#anime-list .item__title a, #anime-list a.item__title').count()).toBe(0);
-  const links = page.locator('#anime-list .mal-link, #top-list .mal-link, #watch-row .mal-link');
-  const count = await links.count();
-  expect(count).toBeGreaterThan(30);
-  for (const link of await links.all()) {
-    expect(await link.getAttribute('href')).toMatch(/^https:\/\/myanimelist\.net\/anime(\/\d+|\.php\?q=)/);
-    expect(await link.getAttribute('target')).toBe('_blank');
-    expect(await link.getAttribute('rel')).toContain('noopener');
+  await expect(page.locator('a.mal-link:not(dialog *)')).toHaveCount(0);
+  await titles(page).first().click();
+  const link = page.locator('#details a.mal-link');
+  await expect(link).toHaveCount(1);
+  expect(await link.getAttribute('href')).toMatch(/^https:\/\/myanimelist\.net\/anime(\/\d+|\.php\?q=)/);
+  expect(await link.getAttribute('target')).toBe('_blank');
+  expect(await link.getAttribute('rel')).toContain('noopener');
+});
+
+test('the shows I am watching: arrows on a computer, a swipe on a phone, and the bars line up', async ({ page }, info) => {
+  await ready(page);
+  const row = page.locator('#watch-row');
+  const bars = await row.locator('.progress').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(new Set(bars).size).toBe(1);
+  await expect(row).toHaveAttribute('data-more', '');
+  const [back, next] = [page.locator('#watch-nav [data-step="-1"]'), page.locator('#watch-nav [data-step="1"]')];
+  if (info.project.name === 'mobile') {
+    await expect(next).toBeHidden();
+    return;
+  }
+  await expect(back).toHaveAttribute('aria-disabled', 'true');
+  await next.click();
+  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(400);
+  await expect(back).toHaveAttribute('aria-disabled', 'false');
+  // Up to the last card, where there is nothing more to fade out.
+  await expect(async () => {
+    await next.click();
+    await expect(next).toHaveAttribute('aria-disabled', 'true', { timeout: 700 });
+  }).toPass();
+  await expect(row).not.toHaveAttribute('data-more', '');
+});
+
+test('scores by tier: a tile for every rated title, which leads to the title or to its tier', async ({ page }, info) => {
+  await ready(page);
+  const chart = page.locator('#tier-chart');
+  await chart.scrollIntoViewIfNeeded();
+  await expect(chart).toHaveClass(/bars--tiles/);
+  const row = chart.locator('[data-tier="s"]');
+  const count = Number(await row.locator('.bars__value').innerText());
+  await expect(row.locator('.bars__bar i')).toHaveCount(count);
+  if (info.project.name !== 'mobile') {
+    // The first tile of a tier is its best title.
+    await row.locator('.bars__bar i').first().hover();
+    const tip = page.locator('.tile-tip');
+    await expect(tip).toBeVisible();
+    await expect(tip.locator('strong')).toHaveText(/^9[0-4]$/);
+    const title = await tip.locator('span').innerText();
+    await row.locator('.bars__bar i').first().click();
+    await expect(page.locator('#details-title')).toHaveText(title, { useInnerText: true });
+    await expect(tip).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#details')).toBeHidden();
+    await row.locator('a').click();
+  } else {
+    // Anywhere on the row: a tile is too thin for a finger.
+    await row.locator('.bars__value').click({ force: true });
+  }
+  await expect(page.locator('#result-count')).toContainText(String(count));
+  expect(new URL(page.url()).searchParams.get('tier')).toBe('s');
+});
+
+test('changing the view flies the covers that stay to their new places', async ({ page }) => {
+  await ready(page);
+  await page.locator('#anime-list .item').first().evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const flights = () =>
+    page.evaluate(() => document.getAnimations().filter((a) => a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((k) => String(k.transform).includes('scale('))).length);
+  for (const view of ['grid', 'tiers', 'list']) {
+    const flown = await page.evaluate((v) => {
+      document.querySelector<HTMLButtonElement>(`.view-toggle [data-view="${v}"]`)!.click();
+      return document.getAnimations().filter((a) => a.effect instanceof KeyframeEffect && a.effect.getKeyframes().some((k) => String(k.transform).includes('scale('))).length;
+    }, view);
+    if (view === 'grid') expect(flown).toBeGreaterThan(0);
+    await expect.poll(flights).toBe(0);
+    // Nothing is left behind by the flight.
+    expect(await page.locator('#list-wrap li[style*="z-index"]').count()).toBe(0);
   }
 });
 
@@ -220,7 +285,7 @@ test('clicking anywhere on a row opens its details, and Escape or the close butt
   await ready(page);
   const row = page.locator('#anime-list .item').first();
   const title = (await row.locator('.item__title').innerText()).trim();
-  // Click an empty part of the row, well away from the title and the MAL button.
+  // Click an empty part of the row, well away from the title.
   const box = await row.boundingBox();
   if (!box) throw new Error('row has no box');
   await row.click({ position: { x: box.width * 0.6, y: box.height - 6 } });
@@ -229,11 +294,6 @@ test('clicking anywhere on a row opens its details, and Escape or the close butt
   await expect(dialog.locator('#details-title')).toHaveText(title);
   await expect(dialog.locator('[data-close]')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-
-  // The MAL button still opens MyAnimeList, not the panel.
-  const [popup] = await Promise.all([page.waitForEvent('popup'), row.locator('.mal-link').click()]);
-  await popup.close();
   await expect(dialog).toBeHidden();
 
   // A title in the Top 10 opens it too; the close button shuts it.

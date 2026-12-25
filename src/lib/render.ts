@@ -224,9 +224,9 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
     (item, idx) =>
       `<li class="${marks(item, 'watch-card')}">` +
       `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}${ring(item)}</div>` +
-      `<button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
+      `<p class="watch-card__line"><button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
       progressBar(item) +
-      `<span class="card-foot">${item.final === null ? '' : tierBadge(item.final, true)}${malButton(item)}</span>` +
+      (item.final === null ? '' : `<span class="card-foot">${tierBadge(item.final, true)}</span>`) +
       `</li>`,
   );
   if (totalWatching > shown.length) {
@@ -257,7 +257,7 @@ export function renderTop(items: ViewItem[]): string {
       const meta = metaLine(item);
       const body =
         `<div class="top-item__body">` +
-        `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
+        `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
         (meta && rank === 1 ? `<p class="top-item__meta">${meta}</p>` : '') +
         `<span class="badge-row">${tierBadge(item.final, !podium)}</span>` +
         `</div>`;
@@ -312,7 +312,7 @@ export function renderItem(item: ViewItem): string {
     `<li class="${marks(item, 'item')}" data-key="${esc(item.key)}">` +
     `<div class="item__cover">${cover(item)}${ribbon(item, false)}${ring(item)}</div>` +
     `<div class="item__body">` +
-    `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>${malButton(item)}</p>` +
+    `<p class="title-line"><button class="item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
     (meta ? `<p class="item__meta">${meta}</p>` : '') +
     (picks ? `<div class="favs">${picks}</div>` : '') +
     chips +
@@ -347,12 +347,6 @@ function renderSeason(lead: ViewItem, rest: ViewItem[]): string {
 export interface BarRow {
   label: string;
   value: number;
-  /** Secondary text after the label, e.g. a tier label. */
-  sub?: string;
-  /** Tier id: the bar takes that tier's color. Without it the bar uses the single chart hue. */
-  tier?: string;
-  /** Small text at the end of the label, e.g. the scores a tier covers ("95–100"). */
-  range?: string;
 }
 
 /**
@@ -364,13 +358,10 @@ export function barList(rows: BarRow[], total: number): string {
   return rows
     .map((r) => {
       const share = total > 0 ? Math.round((r.value / total) * 100) : 0;
-      const tier = r.tier ? ` data-tier="${esc(r.tier)}"` : '';
       return (
-        `<li class="bars__row" title="${esc(`${r.label}${r.range ? ` (${r.range})` : ''}: ${r.value} (${share}%)`)}">` +
-        `<span class="bars__label">${esc(r.label)}${r.sub ? `<span class="bars__sub"> ${esc(r.sub)}</span>` : ''}` +
-        (r.range ? `<span class="bars__range"><span class="vh">, scores </span>${esc(r.range)}</span>` : '') +
-        `</span>` +
-        `<span class="bars__plot"><span class="bars__bar"${tier} style="--v:${(r.value / max).toFixed(4)}"></span>` +
+        `<li class="bars__row" title="${esc(`${r.label}: ${r.value} (${share}%)`)}">` +
+        `<span class="bars__label">${esc(r.label)}</span>` +
+        `<span class="bars__plot"><span class="bars__bar" style="--v:${(r.value / max).toFixed(4)}"></span>` +
         `<span class="bars__value">${fmt(r.value)}</span></span>` +
         `</li>`
       );
@@ -405,11 +396,26 @@ export function tierRange(id: string): string | null {
 }
 
 export function renderTierChart(counts: { id: string; name: string; label: string; count: number }[]): string {
-  const total = counts.reduce((s, c) => s + c.count, 0);
-  return barList(
-    counts.map((c) => ({ label: c.name, sub: tierById(c.id)?.label ?? c.label, value: c.count, tier: c.id, range: tierRange(c.id) ?? undefined })),
-    total,
-  );
+  const total = Math.max(1, counts.reduce((s, c) => s + c.count, 0));
+  const max = Math.max(1, ...counts.map((c) => c.count));
+  return counts
+    .map((c, i) => {
+      const range = tierRange(c.id);
+      const label =
+        `<span class="bars__name">${esc(c.name)}</span><span class="bars__sub"> ${esc(tierById(c.id)?.label ?? c.label)}</span>` +
+        (range ? `<span class="bars__range"><span class="vh">, scores </span>${esc(range)}</span>` : '');
+      const title = `${c.name}${range ? ` (${range})` : ''}: ${c.count} (${Math.round((c.count / total) * 100)}%)`;
+      return (
+        `<li class="bars__row" data-tier="${esc(c.id)}" style="--n:${c.count};--most:${max};--i:${i}">` +
+        // An empty tier has nothing to show in the list, so its name is no link.
+        (c.count > 0
+          ? `<a class="bars__label" href="/?tier=${esc(c.id)}#list" data-tier-link="${esc(c.id)}" title="${esc(title)}">${label}</a>`
+          : `<span class="bars__label" title="${esc(title)}">${label}</span>`) +
+        `<span class="bars__plot"><span class="bars__bar"></span><span class="bars__value">${fmt(c.count)}</span></span>` +
+        `</li>`
+      );
+    })
+    .join('');
 }
 
 // ── My score against the community's ────────────────────────────────────────

@@ -13,7 +13,7 @@ import {
 } from '../../src/lib/annotations';
 import { annotate, computeStats, inProgress, tierCounts, topRated, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE, parseState, stateToQuery } from '../../src/lib/query';
-import { cover, esc, largeCover, renderItem, tierBadge } from '../../src/lib/render';
+import { cover, esc, largeCover, renderDetails, renderItem, tierBadge } from '../../src/lib/render';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
   key: `oa:${title.toLowerCase()}`,
@@ -301,8 +301,8 @@ describe('render', () => {
 
   it('links matched titles to MAL and unmatched ones to a MAL search', () => {
     const [matched, unmatched] = annotate([item('X', { malId: 6547 }), item('Y & Z')], {});
-    expect(renderItem(matched!)).toContain('href="https://myanimelist.net/anime/6547" target="_blank" rel="noopener"');
-    expect(renderItem(unmatched!)).toContain('href="https://myanimelist.net/anime.php?q=Y%20%26%20Z&amp;cat=anime"');
+    expect(renderDetails(matched!)).toContain('href="https://myanimelist.net/anime/6547" target="_blank" rel="noopener"');
+    expect(renderDetails(unmatched!)).toContain('href="https://myanimelist.net/anime.php?q=Y%20%26%20Z&amp;cat=anime"');
   });
 
   it('derives the larger cover URL for MAL and AniList images', () => {
@@ -431,9 +431,12 @@ describe('favorite character picture', () => {
     expect(renderItem(withoutPicture)).not.toContain('<details');
   });
 
-  it('puts the MAL link on a small button; the title itself opens the details panel', () => {
-    const html = renderItem(annotate([item('X', { malId: 6547 })], {})[0]!);
-    expect(html).toContain('<button class="item__title open-btn" type="button" data-open="oa:x">X</button><a class="mal-link" href="https://myanimelist.net/anime/6547"');
+  it('puts the MAL link in the details panel only; the title in the list opens that panel', () => {
+    const [x] = annotate([item('X', { malId: 6547 })], {});
+    expect(renderItem(x!)).toContain('<button class="item__title open-btn" type="button" data-open="oa:x">X</button></p>');
+    expect(renderItem(x!)).not.toContain('<a ');
+    const html = renderDetails(x!);
+    expect(html).toContain('<a class="mal-link" href="https://myanimelist.net/anime/6547"');
     expect(html).toContain('aria-label="MAL page of X, opens in a new tab"');
     expect(html.match(/<a /g)).toHaveLength(1);
   });

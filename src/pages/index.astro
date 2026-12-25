@@ -157,6 +157,15 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
       <div class="wrap section__head">
         <h2 class="section__title" id="watching-title">Currently watching</h2>
         <p class="section__note">In progress, shows past episode 1 first</p>
+        {/* For a mouse; a finger swipes the row and the keyboard scrolls it. */}
+        <div class="row-nav" id="watch-nav" hidden>
+          <button class="icon-btn" type="button" data-step="-1" aria-label="Previous shows" aria-controls="watch-row" aria-disabled="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+          </button>
+          <button class="icon-btn" type="button" data-step="1" aria-label="Next shows" aria-controls="watch-row">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
       </div>
       <ul class="watch-row" id="watch-row" tabindex="0" aria-label="Currently watching, scrollable" set:html={renderWatching(watching.shown, watching.totalWatching)} />
     </section>
@@ -352,7 +361,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         <figure class="chart" id="tier-scale">
           <figcaption>
             <h3 class="chart__title">Scores by tier</h3>
-            <p class="chart__sub">How I rate: each tier covers a range of my 1–100 scores, with the number of titles in it</p>
+            <p class="chart__sub">How I rate, from 1 to 100. Every tile is a title, in the color of its cover</p>
           </figcaption>
           <ul class="bars bars--tiers" id="tier-chart" set:html={renderTierChart(tierCounts(items))} />
         </figure>
