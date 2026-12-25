@@ -154,27 +154,62 @@ test('the MAL link is in the details of a title, and only there', async ({ page 
   expect(await link.getAttribute('rel')).toContain('noopener');
 });
 
-test('the shows I am watching: arrows on a computer, a swipe on a phone, and the bars line up', async ({ page }, info) => {
+test('the shows I am watching: the same card for every one, tabs, and pages to turn', async ({ page }, info) => {
   await ready(page);
   const row = page.locator('#watch-row');
-  const bars = await row.locator('.progress').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(new Set(bars).size).toBe(1);
-  await expect(row).toHaveAttribute('data-more', '');
+  const cards = row.locator('.watch-card:not(.watch-card--more)');
+  // None stands out: one size for all, and a tick for each episode.
+  const sizes = await cards.evaluateAll((els) => els.map((el) => `${Math.round(el.clientWidth)}x${Math.round(el.clientHeight)}`));
+  expect(new Set(sizes).size).toBe(1);
+  const wrong = await cards.evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const [seen, total] = el.querySelector('.watch-card__left strong')!.textContent!.split(' / ').map(Number);
+        const ticks = el.querySelector<HTMLElement>('.ticks--each')?.style;
+        return (
+          el.querySelector('.watch-card__next span')!.textContent !== `Next: episode ${seen! + 1}` ||
+          (ticks && (Number(ticks.getPropertyValue('--n')) !== total || Number(ticks.getPropertyValue('--at')) !== seen))
+        );
+      })
+      .map((el) => el.textContent),
+  );
+  expect(wrong).toEqual([]);
+
   const [back, next] = [page.locator('#watch-nav [data-step="-1"]'), page.locator('#watch-nav [data-step="1"]')];
   if (info.project.name === 'mobile') {
+    // A finger swipes the pages, and the next one peeks in from the edge without widening the page.
     await expect(next).toBeHidden();
-    return;
-  }
-  await expect(back).toHaveAttribute('aria-disabled', 'true');
-  await next.click();
-  await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(400);
-  await expect(back).toHaveAttribute('aria-disabled', 'false');
-  // Up to the last card, where there is nothing more to fade out.
-  await expect(async () => {
+    expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } else {
+    const at = page.locator('#watch-page');
+    await expect(at).toHaveText(/^1 \/ \d+$/);
+    await expect(back).toHaveAttribute('aria-disabled', 'true');
     await next.click();
-    await expect(next).toHaveAttribute('aria-disabled', 'true', { timeout: 700 });
-  }).toPass();
-  await expect(row).not.toHaveAttribute('data-more', '');
+    await expect(at).toHaveText(/^2 \/ \d+$/);
+    await expect(back).toHaveAttribute('aria-disabled', 'false');
+    // A page is turned whole: the first card in sight starts where the row does.
+    await expect
+      .poll(() => row.evaluate((el) => Math.min(...[...el.children].map((c) => Math.abs(c.getBoundingClientRect().left - el.getBoundingClientRect().left)))))
+      .toBeLessThan(10);
+    await expect(async () => {
+      await next.click();
+      await expect(next).toHaveAttribute('aria-disabled', 'true', { timeout: 700 });
+    }).toPass();
+    const [on, of] = (await at.innerText()).split(' / ');
+    expect(on).toBe(of);
+  }
+
+  const fresh = page.locator('#watch-tabs [data-watch="fresh"]');
+  await fresh.click();
+  await expect(fresh).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(Number(await fresh.locator('.tab__count').innerText()));
+  expect(await cards.locator('.watch-card__next > span:first-child').evaluateAll((els) => [...new Set(els.map((el) => el.textContent))])).toEqual(['Next: episode 2']);
+  expect(await row.evaluate((el) => el.scrollLeft)).toBe(0);
+
+  const title = await cards.first().locator('.watch-card__title').innerText();
+  await cards.first().locator('.watch-card__title').click();
+  await expect(page.locator('#details-title')).toContainText(title.split('\n')[0]!);
 });
 
 test('scores by tier: a tile for every rated title, which leads to the title or to its tier', async ({ page }, info) => {

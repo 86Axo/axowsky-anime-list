@@ -11,7 +11,7 @@ import {
   sanitizeAnnotationMap,
   sanitizeProgress,
 } from '../../src/lib/annotations';
-import { annotate, computeStats, inProgress, tierCounts, topRated, type ListItem } from '../../src/lib/model';
+import { annotate, computeStats, tierCounts, topRated, watchGroups, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE, parseState, stateToQuery } from '../../src/lib/query';
 import { cover, esc, largeCover, renderDetails, renderItem, tierBadge } from '../../src/lib/render';
 
@@ -202,17 +202,24 @@ describe('model', () => {
   });
 
   it('lists only part-watched shows as in progress', () => {
-    const { shown, totalWatching } = inProgress(annotate(items, {}));
-    expect(shown.map((i) => i.title)).toEqual(['C']);
+    const { going, fresh, total } = watchGroups(annotate(items, {}));
+    expect([...going, ...fresh].map((i) => i.title)).toEqual(['C']);
     // E has every episode watched: Completed, not Watching.
-    expect(totalWatching).toBe(1);
+    expect(total).toBe(1);
   });
 
-  it('puts shows past their first episode ahead of those I only started', () => {
+  it('keeps shows past their first episode apart from those I only started, the latest first', () => {
     const at = (title: string, watched: number, added: string) => item(title, { status: 'Watching', watched, added });
     const shows = [at('tried', 1, '2026-05-02'), at('older', 3, '2026-01-01'), at('newer', 2, '2026-03-01'), at('tried before', 1, '2026-05-01')];
-    expect(inProgress(annotate(shows, {})).shown.map((i) => i.title)).toEqual(['newer', 'older', 'tried', 'tried before']);
-    expect(inProgress(annotate(shows, {}), 1).shown.map((i) => i.title)).toEqual(['newer']);
+    const { going, fresh } = watchGroups(annotate(shows, {}));
+    expect(going.map((i) => i.title)).toEqual(['newer', 'older']);
+    expect(fresh.map((i) => i.title)).toEqual(['tried', 'tried before']);
+  });
+
+  it('counts a show as nearly done with three episodes to go or fewer, the closest to its end first', () => {
+    const at = (title: string, watched: number, total: number | null) => item(title, { status: 'Watching', watched, total });
+    const shows = [at('three left', 9, 12), at('four left', 8, 12), at('one left', 11, 12), at('nobody knows', 20, null), at('one seen', 1, 3)];
+    expect(watchGroups(annotate(shows, {})).nearly.map((i) => i.title)).toEqual(['one left', 'three left']);
   });
 
   it('counts tiers in order, including empty ones', () => {

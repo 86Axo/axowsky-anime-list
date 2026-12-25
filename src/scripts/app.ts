@@ -8,7 +8,6 @@ import {
   bestEpisodes,
   favoriteCharacters,
   hotTakes,
-  inProgress,
   statusCounts,
   tierCounts,
   topRated,
@@ -47,7 +46,6 @@ import {
   renderTierList,
   renderTop,
   renderTypeChart,
-  renderWatching,
 } from '../lib/render';
 import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
 import { sharePath } from '../lib/share';
@@ -55,6 +53,7 @@ import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import type { TierTiles } from './tier-tiles';
 import type { Wall } from './wall';
+import { watchingSection } from './watching';
 import { initThemeToggle, initTitlesToggle } from './theme';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -82,28 +81,9 @@ if (sectionNav) {
   if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(statusTabs);
   hasMore();
 }
-// The row of shows I am watching: arrows for the mouse, and a fade at the right edge while there is more.
-const watchRow = $('watch-row');
-const watchNav = $('watch-nav');
-function watchEnds(): void {
-  const room = watchRow.scrollWidth - watchRow.clientWidth;
-  const at = watchRow.scrollLeft;
-  watchNav.hidden = room < 4;
-  watchRow.toggleAttribute('data-more', at < room - 4);
-  for (const b of watchNav.querySelectorAll('button')) b.setAttribute('aria-disabled', String(b.dataset.step === '1' ? at >= room - 4 : at <= 4));
-}
-watchRow.addEventListener('scroll', watchEnds, { passive: true });
-window.addEventListener('resize', watchEnds);
-watchEnds();
-watchNav.addEventListener('click', (e) => {
-  const step = Number((e.target as Element).closest('button')?.dataset.step ?? 0);
-  const card = watchRow.firstElementChild?.getBoundingClientRect().width ?? 0;
-  if (!step || !card) return;
-  const gap = parseFloat(getComputedStyle(watchRow).columnGap) || 0;
-  // Four cards, or as many as fit when the window is narrow.
-  const cards = Math.max(1, Math.min(4, Math.floor(watchRow.clientWidth / (card + gap)) - 1));
-  watchRow.scrollBy({ left: step * cards * (card + gap), behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-});
+// The arrows of "Currently watching" work at once; its tabs need the list.
+let listReady = false;
+const watching = watchingSection(() => (listReady ? items : []));
 
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
 let statsHtml = $('stats').innerHTML;
@@ -163,6 +143,7 @@ let entries: ManualEntry[] = sanitizeEntries(data.entries);
 // The baked copy carries the weekly community scores; fresh entries from the database keep them.
 const bakedEntries = entries;
 let items: ViewItem[] = annotate(mergeEntries(data.items, entries), annotations);
+listReady = true;
 
 const state: ListState = parseState(new URLSearchParams(location.search));
 // "Group seasons" is remembered between visits; an address that says it (…?group=1) wins.
@@ -951,9 +932,7 @@ for (const p of picksSections) {
 function renderAll(): void {
   const stats = renderStats(computeStats(items));
   if (stats !== statsHtml) $('stats').innerHTML = statsHtml = stats;
-  const watching = inProgress(items);
-  watchRow.innerHTML = renderWatching(watching.shown, watching.totalWatching);
-  watchEnds();
+  watching.render();
   const top = topRated(items);
   $('top-list').innerHTML = renderTop(top);
   pictureBtn.hidden = top.length === 0;

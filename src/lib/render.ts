@@ -8,6 +8,7 @@ import { PERFECT_LABEL, PERFECT_SCORE, tierById, tierFor, TIERS, TOP_TIER_ID } f
 import { COMMUNITY_NAME } from './community';
 import {
   communityOf,
+  episodesLeft,
   genreCounts,
   scoreGap,
   typeCounts,
@@ -15,6 +16,7 @@ import {
   type HotTakes,
   type Stats,
   type ViewItem,
+  type WatchGroups,
 } from './model';
 import { statusSlug } from './query';
 
@@ -217,18 +219,48 @@ export function renderStats(s: Stats): string {
 
 // ── Currently watching ───────────────────────────────────────────────────────
 
+const plural = (n: number, one: string): string => `${fmt(n)} ${one}${n === 1 ? '' : 's'}`;
+/** "2 h 48 min", "24 min". */
+const minutesText = (min: number): string => [min >= 60 ? `${Math.floor(min / 60)} h` : '', min % 60 ? `${min % 60} min` : ''].filter(Boolean).join(' ');
+
+/** What is still to see in the shows on the go: "304 episodes · 123 h left". */
+export function watchNote({ going }: WatchGroups): string {
+  const left = going.reduce((n, i) => n + (episodesLeft(i) ?? 0), 0);
+  const hours = Math.round(going.reduce((n, i) => n + (episodesLeft(i) ?? 0) * (i.duration ?? 24), 0) / 60);
+  return left === 0 ? 'In progress' : `${plural(left, 'episode')}${hours > 0 ? ` · ${hours} h` : ''} left`;
+}
+
+/** More episodes than this would be ticks too thin to count: a plain bar instead. */
+const MAX_TICKS = 30;
+/** One tick per episode, filled up to where I am; my best episode so far is gold. */
+function episodeTicks(item: ViewItem): string {
+  const best = item.bestEpisode !== null && item.bestEpisode <= item.watched ? item.bestEpisode : null;
+  const label = `${item.watched} of ${item.total ?? 'an unknown number of'} episodes watched${best ? `, the best so far: episode ${best}` : ''}`;
+  const attrs = `role="img" aria-label="${esc(label)}"${best ? ` title="Best so far: episode ${best}${item.bestEpisodeTitle ? `, ${esc(item.bestEpisodeTitle)}` : ''}"` : ''}`;
+  if (!item.total || item.total > MAX_TICKS) {
+    const pct = item.total ? Math.round((item.watched / item.total) * 100) : 0;
+    return `<span class="ticks" ${attrs}><span class="progress__track"><span class="progress__fill" style="inline-size:${pct}%"></span></span></span>`;
+  }
+  // Drawn by the styles from these numbers: an element per tick would be a thousand of them.
+  return `<span class="ticks ticks--each" style="--n:${item.total};--at:${item.watched}${best ? `;--best:${best}` : ''}" ${attrs}>${best ? '<i></i>' : ''}</span>`;
+}
+
+/** The shows of one tab, all on the same kind of card; the last one leads to every title marked Watching. */
 export function renderWatching(shown: ViewItem[], totalWatching: number): string {
   if (shown.length === 0) return `<li class="watch-empty">Nothing in progress right now.</li>`;
-  // The first cards are on screen (or nearly) at load: fetch them right away, the very first with priority.
-  const cards = shown.map(
-    (item, idx) =>
-      `<li class="${marks(item, 'watch-card')}">` +
-      `<div class="watch-card__cover">${cover(item, { eager: idx < 3, priority: idx === 0 })}${ribbon(item)}${ring(item)}</div>` +
+  const cards = shown.map((item) => {
+    const left = episodesLeft(item);
+    return (
+      `<li class="${marks(item, 'watch-card')}"${tintStyle(item)}>` +
+      `<div class="watch-card__cover">${cover(item)}${ribbon(item)}${ring(item)}</div>` +
+      `<div class="watch-card__body">` +
+      `<p class="watch-card__next"><span>Next: episode ${item.watched + 1}</span>${scoreChip(item.final)}</p>` +
       `<p class="watch-card__line"><button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
-      progressBar(item) +
-      (item.final === null ? '' : `<span class="card-foot">${tierBadge(item.final, true)}</span>`) +
-      `</li>`,
-  );
+      episodeTicks(item) +
+      `<p class="watch-card__left"><strong>${esc(progressText(item))}</strong>${left === null ? '' : ` · ${left} to go${item.duration ? ` · ${minutesText(left * item.duration)}` : ''}`}</p>` +
+      `</div></li>`
+    );
+  });
   if (totalWatching > shown.length) {
     cards.push(
       `<li class="watch-card watch-card--more"><a href="?status=watching#list" data-status-link="watching">` +

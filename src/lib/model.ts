@@ -235,14 +235,32 @@ export function rankRated(items: ViewItem[]): ViewItem[] {
 export const topRated = (items: ViewItem[], n = 10): ViewItem[] => rankRated(items).slice(0, n);
 
 /**
- * Shows I am part-way through. One watched episode is often just a title I meant to try, so those
- * come after the shows I am really following; each group starts with the most recently added.
+ * Shows I am part-way through, for the tabs of "Currently watching". One watched episode is often
+ * just a title I meant to try, so those are apart from the shows I am really following. Each group
+ * starts with the most recently added, the nearly done ones with the fewest episodes to go.
  */
-export function inProgress(items: ViewItem[], n = 18): { shown: ViewItem[]; totalWatching: number } {
+export function watchGroups(items: ViewItem[]): WatchGroups {
   const watching = items.filter((i) => i.status === 'Watching');
-  const partial = watching.filter((i) => i.watched > 0 && (i.total === null || i.watched < i.total));
-  return { shown: partial.sort((a, b) => Number(b.watched > 1) - Number(a.watched > 1) || cmpAddedDesc(a, b) || a.title.localeCompare(b.title)).slice(0, n), totalWatching: watching.length };
+  const partial = watching
+    .filter((i) => i.watched > 0 && (i.total === null || i.watched < i.total))
+    .sort((a, b) => cmpAddedDesc(a, b) || a.title.localeCompare(b.title));
+  const going = partial.filter((i) => i.watched > 1);
+  return {
+    going,
+    nearly: going.filter((i) => (episodesLeft(i) ?? Infinity) <= NEARLY_DONE).sort((a, b) => episodesLeft(a)! - episodesLeft(b)!),
+    fresh: partial.filter((i) => i.watched === 1),
+    total: watching.length,
+  };
 }
+export type WatchTab = 'going' | 'nearly' | 'fresh';
+export interface WatchGroups extends Record<WatchTab, ViewItem[]> {
+  /** Everything marked Watching, also what has not been started or is seen to the end. */
+  total: number;
+}
+/** With this many episodes to go, or fewer, a show counts as nearly done. */
+const NEARLY_DONE = 3;
+/** Episodes still to see; null while nobody knows how many there will be. */
+export const episodesLeft = (i: Pick<ViewItem, 'watched' | 'total'>): number | null => (i.total === null ? null : Math.max(0, i.total - i.watched));
 
 // ── My score against the community's ─────────────────────────────────────────
 

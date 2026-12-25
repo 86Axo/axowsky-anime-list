@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isEmptyAnnotation, sanitizeAnnotation } from '../../src/lib/annotations';
-import { annotate, drawPool, type ListItem } from '../../src/lib/model';
+import { annotate, drawPool, watchGroups, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE } from '../../src/lib/query';
-import { renderHeroCovers, renderItem, renderTop, renderWatching, tierBadge } from '../../src/lib/render';
+import { renderHeroCovers, renderItem, renderTop, renderWatching, tierBadge, watchNote } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
@@ -67,8 +67,35 @@ describe('highlight', () => {
     expect(top).toContain(mark);
     const watching = { ...get('Mid'), status: 'Watching' as const, watched: 3 };
     const card = renderWatching([watching], 1);
-    expect(card).toContain('<li class="watch-card watch-card--highlight">');
+    expect(card).toContain('<li class="watch-card watch-card--highlight"');
     expect(card).toContain(mark);
+  });
+});
+
+describe('the watching cards', () => {
+  const at = (title: string, extra: Partial<ListItem> = {}) => item(title, { status: 'Watching', score: null, watched: 4, ...extra });
+
+  it('say which episode is next, how much is left, and give every episode a tick, my best one in gold', () => {
+    const [show] = annotate([at('Show')], { 'oa:show': note({ bestEpisode: 3, bestEpisodeTitle: 'A "good" one' }) });
+    const card = renderWatching([show!], 1);
+    expect(card).toContain('<span>Next: episode 5</span>');
+    expect(card).toContain('<strong>4 / 12</strong> · 8 to go · 3 h 12 min</p>');
+    expect(card).toContain('<span class="ticks ticks--each" style="--n:12;--at:4;--best:3"');
+    expect(card).toContain('aria-label="4 of 12 episodes watched, the best so far: episode 3" title="Best so far: episode 3, A &quot;good&quot; one"');
+    expect(card).not.toContain('on the watching list');
+    expect(renderWatching([show!], 9)).toContain('<span class="watch-card__more-num">9</span>');
+  });
+
+  it('draw a plain bar for a long show, and leave out what is left when nobody knows the length', () => {
+    const [long, open] = annotate([at('Long', { total: 100 }), at('Open', { total: null })], {});
+    expect(renderWatching([long!], 1)).toContain('<span class="progress__fill" style="inline-size:4%"></span>');
+    expect(renderWatching([open!], 1)).not.toContain('to go');
+  });
+
+  it('come under a line with what is still to see in the shows on the go', () => {
+    const shows = [at('A'), at('B', { watched: 11 }), at('Only tried', { watched: 1 })];
+    expect(watchNote(watchGroups(annotate(shows, {})))).toBe('9 episodes · 4 h left');
+    expect(watchNote(watchGroups([]))).toBe('In progress');
   });
 });
 
