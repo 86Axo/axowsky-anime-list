@@ -513,7 +513,7 @@ html[data-titles='en'] .t-en {
   font-weight: 600;
 }
 /* A character picture that failed to load: the first letter on the title's cover color. */
-:is(.char__img, .fav__avatar, .details__fav-img, .rk__portrait).portrait--empty {
+:is(.char__img, .cc__img, .fav__avatar, .details__fav-img, .rk__portrait).portrait--empty {
   display: inline-grid;
   place-items: center;
   background: var(--cover-tint, color-mix(in oklch, var(--accent) 55%, var(--surface-2)));
@@ -524,6 +524,9 @@ html[data-titles='en'] .t-en {
 }
 .char__img.portrait--empty {
   font-size: 2rem;
+}
+.cc__img.portrait--empty {
+  font-size: 4rem;
 }
 .rk__portrait.portrait--empty {
   font-size: 1.25rem;
@@ -3786,7 +3789,7 @@ a.bars__label:hover .bars__name {
   color: var(--text);
 }
 /* Over the neighbors, which come later in the page. */
-:is(.char, .rk-lead, .rk-row):has(.also[open]) {
+:is(.char, .rk-row):has(.also[open]) {
   position: relative;
   z-index: 5;
 }
@@ -3850,74 +3853,284 @@ a.bars__label:hover .bars__name {
   }
 }
 
-/* ── Rankings (favorite characters, best episodes) ──
-   The three highest on large cards tinted by their title's cover, the rest as numbered rows. */
-[data-cut] {
-  display: none !important;
-}
-.rk-leads {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin-block-end: 1.25rem;
-}
-.rk-lead {
+/* ── Best episodes ── */
+/* The cover cropped to a video, the episode's number in its corner and its place in the season along the edge. */
+.frame {
   position: relative;
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  border: 1px solid color-mix(in oklch, var(--cover-tint, var(--accent)) 35%, var(--border));
-  border-radius: var(--radius);
-  /* The tint fades out before the text begins to need the contrast. */
-  background: linear-gradient(100deg, color-mix(in oklch, var(--cover-tint, var(--accent)) 38%, var(--surface)) 6rem, var(--surface) 85%);
-  transition: border-color 0.2s var(--ease);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }
-.rk-lead:has(.open-btn:hover) {
-  border-color: var(--cover-tint, var(--accent));
-}
-.rk-lead__pic,
-.rk-lead__pic > * {
+.frame__pic,
+.frame__pic > .cover {
+  inline-size: 100%;
   block-size: 100%;
 }
-.rk-lead__pic > * {
-  inline-size: 100%;
-  aspect-ratio: 225 / 318;
-  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
+.frame__pic > .cover {
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
   object-fit: cover;
-  object-position: center top;
+  object-position: 50% 32%;
 }
-.rk-lead__body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.25rem;
-  min-inline-size: 0;
-  padding: 0.875rem 2.75rem 0.875rem 1rem;
-}
-.rk-lead .tier {
-  margin-block-start: 0.375rem;
-}
-.rk-lead__num {
+.frame__ep {
   position: absolute;
-  inset-block-start: 0.625rem;
-  inset-inline-end: 0.875rem;
-  color: var(--text-3);
+  inset-block-end: 0.375rem;
+  inset-inline-end: 0.25rem;
+  padding: 0.0625rem 0.25rem;
+  border-radius: 0.25rem;
+  background: rgb(12 8 22 / 0.82);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.frame__bar {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  block-size: 0.1875rem;
+  background: rgb(12 8 22 / 0.7);
+}
+.frame__bar i {
+  display: block;
+  block-size: 100%;
+  background: #c79bff;
+  transform-origin: 0 50%;
+}
+/*
+ * The four I scored highest: neighboring frames of one strip of film, a row on a computer, swiped
+ * on a phone. Every frame brings its own piece of the strip with a whole number of holes, so the
+ * pieces join without a seam.
+ */
+.film {
+  --strip: light-dark(oklch(0.31 0.045 300), oklch(0.255 0.035 300));
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(74%, 18rem);
+  align-items: start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  /* Room for the glow of the scores, which the scrolling row would cut off. */
+  margin: 0 calc(-1 * var(--gutter)) 0.5rem;
+  padding: 0 var(--gutter) 1.25rem;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+  list-style: none;
+}
+.film::-webkit-scrollbar {
+  display: none;
+}
+.ep {
+  position: relative;
+  min-inline-size: 0;
+  scroll-snap-align: start;
+}
+.ep--1 {
+  --metal: #ffe39a, #e0a02f;
+  --ink: #2b1c00;
+}
+.ep--2 {
+  --metal: #f2f5fb, #a3adc2;
+  --ink: #1c2130;
+}
+.ep--3 {
+  --metal: #ffcfa8, #cf7f47;
+  --ink: #2d1404;
+}
+.ep__film {
+  --hole: linear-gradient(90deg, transparent 27%, var(--bg) 27% 73%, transparent 73%);
+  position: relative;
+  padding: 1.25rem 0.3125rem;
+  background:
+    var(--hole) 0 0.375rem / 1.375rem 0.5rem round no-repeat,
+    var(--hole) 0 calc(100% - 0.375rem) / 1.375rem 0.5rem round no-repeat,
+    var(--strip);
+}
+/* On a phone a frame can end between two pixels: one more of the strip closes the hairline. */
+.ep:not(:last-child) .ep__film {
+  box-shadow: 1px 0 var(--strip);
+}
+.ep:first-child .ep__film {
+  border-start-start-radius: var(--radius-sm);
+  border-end-start-radius: var(--radius-sm);
+}
+.ep:last-child .ep__film {
+  border-start-end-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-sm);
+}
+.ep .frame {
+  border-radius: 0.1875rem;
+}
+.ep .frame__ep {
+  inset-block-end: 0.625rem;
+  inset-inline-end: 0.5rem;
+  padding: 0.125rem 0.4375rem;
+  font-size: var(--fs-xs);
+}
+.ep .frame__bar {
+  block-size: 0.25rem;
+}
+.ep__num {
+  position: absolute;
+  inset-block-start: 1.25rem;
+  inset-inline-start: 0.3125rem;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-start-start-radius: 0.1875rem;
+  border-end-end-radius: var(--radius-sm);
+  background: linear-gradient(160deg, var(--metal, var(--strip), var(--strip)));
+  color: var(--ink, #fff);
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: 1.125rem;
   font-weight: 700;
   line-height: 1;
 }
-.rk-lead--1 .rk-lead__num {
+.ep__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: 0.875rem 1rem 0 0.3125rem;
+}
+.ep__name {
+  max-inline-size: 100%;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ep__title {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.ep__of {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ep .tier {
+  margin-block-start: 0.5rem;
+}
+@media (max-width: 59.99rem) and (hover: hover) and (pointer: fine) {
+  .film {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1.5rem;
+  }
+}
+@media (min-width: 60rem) {
+  .film {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* Only sideways: the strip runs in from there. */
+    overflow: clip visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+/* Where in the season they fall: a tile per episode, piled up over five places. */
+.places {
+  display: grid;
+  gap: 0.75rem 2.5rem;
+  margin-block-end: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.places__sum {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.places__sum strong {
   color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.places__sum span {
+  max-inline-size: 11rem;
+}
+.places__chart {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.places__col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+/* Filled from the lower left corner upwards. */
+.places__tiles {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  padding-block-end: 0.25rem;
+  border-block-end: 1px solid var(--border-strong);
+}
+.places__tile {
+  flex: 0 0 calc(100% / 3);
+  aspect-ratio: 16 / 10;
+  /* The gap belongs to the tile, so the pointer never falls between two. */
+  padding: 1px;
+  background: var(--cover-tint, var(--accent)) content-box;
+  cursor: pointer;
+}
+.places__label {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.places__label b {
+  color: var(--text);
+  font-weight: 650;
+}
+@media (hover: hover) {
+  .places__tile:hover {
+    outline: 2px solid var(--text);
+    outline-offset: -1px;
+  }
+}
+@media (min-width: 48rem) {
+  .places {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .places__tile {
+    flex-basis: 20%;
+  }
+}
+/* The rows show a small frame in place of a cover. */
+#eps .rk-row__pic {
+  inline-size: 5.5rem;
+}
+
+/* ── Rankings (favorite characters, best episodes): the places after the cards, as numbered rows ── */
+[data-cut] {
+  display: none !important;
 }
 .rk__name {
   max-inline-size: 100%;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
-}
-.rk-lead .rk__name {
-  font-size: var(--fs-md);
 }
 .rk__sub {
   max-inline-size: 100%;
@@ -3998,12 +4211,6 @@ a.bars__label:hover .bars__name {
   display: flex;
   justify-content: center;
   margin-block-start: 1.75rem;
-}
-@media (max-width: 60rem) {
-  .rk-leads {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-  }
 }
 
 /* My score for a character or an episode, at the end of its pill or card. */
@@ -4291,7 +4498,7 @@ a.bars__label:hover .bars__name {
   }
   /* Only movement, never fading: text is readable at every point of the animation. */
   @supports (animation-timeline: view()) {
-    :is(.top-item, .gbest, .takes__col, .char, .rk-lead, .chart) {
+    :is(.top-item, .gbest, .takes__col, .char, .chart) {
       animation: settle linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 40%;
@@ -4498,6 +4705,28 @@ body::after {
   }
   .motion .is-in:not(.is-dealt) > .ccs :is(.cc__card, .cc::before) {
     transition: rotate 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) calc(0.1s + var(--i) * 120ms);
+  }
+
+  /* The film strip runs in from the left by two frames, then the bars fill up. */
+  .motion :not(.is-in) > .film .ep__film {
+    translate: -200%;
+  }
+  .motion .is-in > .film .ep__film {
+    transition: translate 0.9s cubic-bezier(0.2, 0.75, 0.2, 1);
+  }
+  .motion :not(.is-in) > .film .frame__bar i {
+    scale: 0 1;
+  }
+  .motion .is-in > .film .frame__bar i {
+    transition: scale 0.6s var(--ease) 0.7s;
+  }
+  @media (hover: hover) {
+    .ep .frame__pic {
+      transition: scale 0.3s var(--ease);
+    }
+    .ep:hover .frame__pic {
+      scale: 1.05;
+    }
   }
 
   /* Tier list: right after switching to it, the rows come in one after another, top tier first. */

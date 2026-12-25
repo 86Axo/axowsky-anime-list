@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { annotationsFingerprint, characterKey, sanitizeAnnotation } from '../../src/lib/annotations';
-import { annotate, bestEpisodes, favoriteCharacters, unscoredCharacters, type ListItem } from '../../src/lib/model';
+import { annotate, bestEpisodes, episodesByPlace, favoriteCharacters, seasonPlace, unscoredCharacters, type ListItem } from '../../src/lib/model';
 import { charactersNote, episodesNote, renderCharacters, renderDetails, renderEpisodes, renderItem, renderPortraits } from '../../src/lib/render';
 
 const item = (title: string, score = 8): ListItem =>
@@ -108,11 +108,42 @@ describe('the rankings', () => {
     expect(charactersNote(chars)).toBe('1 character, from my best-rated titles down');
   });
 
+  it('names the place of an episode in its season, unless its length is not known', () => {
+    const place = (bestEpisode: number | null, total: number | null) => seasonPlace({ bestEpisode, total });
+    expect([1, 2, 4, 5, 8, 9, 11, 12].map((e) => place(e, 12))).toEqual(['first', 'early', 'early', 'middle', 'middle', 'late', 'late', 'finale']);
+    expect(place(1, 2)).toBe('first');
+    expect(place(2, 2)).toBe('finale');
+    for (const [ep, total] of [[null, 12], [3, null], [1, 1], [13, 12]] as const) expect(place(ep, total)).toBeNull();
+  });
+
+  it('piles the episodes up by their place, and says where most of them lie', () => {
+    const at = [1, 12, 12, 12, 3, 6, 11, 11, 11];
+    const v = view(Object.fromEntries(at.map((e, i) => [`T${i}`, { bestEpisode: e }])));
+    expect(Object.values(episodesByPlace(v)).map((l) => l.length)).toEqual([1, 1, 1, 3, 3]);
+    const html = renderEpisodes(bestEpisodes(v));
+    // Three late ones and three finales: the later place wins.
+    expect(html).toContain('<strong>3</strong><span>of 9 are the finale</span>');
+    expect(html).toContain('First: 1, Early: 1, Middle: 1, Late: 3, Finale: 3.');
+    expect(html.match(/class="places__tile"/g)).toHaveLength(9);
+    // Too few episodes make no chart.
+    expect(renderEpisodes(bestEpisodes(v).slice(0, 7))).not.toContain('places');
+  });
+
+  it('puts the four best episodes on the film strip, with a bar up to their place in the season', () => {
+    const v = view(Object.fromEntries([6, 12, 3, 1, 2].map((e, i) => [`T${i}`, { bestEpisode: e, bestEpisodeTitle: `Name ${i}`, bestEpisodeScore: 99 - i }])));
+    const html = renderEpisodes(bestEpisodes(v));
+    expect(html.match(/class="ep ep--\d/g)).toHaveLength(4);
+    expect(html).toContain('<i style="inline-size:50%"></i>');
+    expect(html).toContain('<span class="ep__of">Episode 6 of 12</span>');
+    expect(html).toContain('<ol class="rk-rows" start="5"');
+    expect(html).toContain('<span class="vh">Episode 2 of 12, </span>');
+  });
+
   it('puts only the first entries in the page until all are asked for, numbered through', () => {
     const v = view(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`T${i}`, { bestEpisode: 1, bestEpisodeScore: 100 - i }])));
     const count = (html: string, re: RegExp) => html.match(re)?.length ?? 0;
     const some = renderEpisodes(bestEpisodes(v));
-    expect(count(some, /<li /g)).toBe(3 + 9 + 8);
+    expect(count(some, /<li /g)).toBe(4 + 9 + 8);
     expect(count(some, /<li data-cut /g)).toBe(8);
     const all = renderEpisodes(bestEpisodes(v), true);
     expect(count(all, /<li /g)).toBe(50);

@@ -339,8 +339,8 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(visitor.locator('#characters-note')).toHaveText('1 ranked');
   await expect(visitor.locator('#chars .cc')).toContainText('Kanade Tachibana');
   await expect(visitor.locator('#chars .cc .tier__num')).toHaveText('97');
-  await expect(visitor.locator('#eps .rk-lead')).toContainText('My Song 3');
-  await visitor.locator('#eps .rk__name').click();
+  await expect(visitor.locator('#eps .ep')).toContainText('My Song 3');
+  await visitor.locator('#eps .ep__name').click();
   await expect(visitor.locator('#details .ep-tile__num')).toHaveText('3');
   await visitor.close();
   await expect(row.locator('.adm-row__marks')).toContainText('2 tags');

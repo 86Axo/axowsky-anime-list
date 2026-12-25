@@ -444,6 +444,29 @@ export function unscoredCharacters(chars: FavoriteCharacter[], order: CharacterO
   return rest;
 }
 
+/** Where in its season an episode lies. */
+export type SeasonPlace = 'first' | 'early' | 'middle' | 'late' | 'finale';
+export const SEASON_PLACES: SeasonPlace[] = ['first', 'early', 'middle', 'late', 'finale'];
+
+/** The place of a title's best episode, or null while the length of the season is not known. */
+export function seasonPlace({ bestEpisode: ep, total }: Pick<ViewItem, 'bestEpisode' | 'total'>): SeasonPlace | null {
+  if (ep === null || total === null || total < 2 || ep > total) return null;
+  if (ep === 1) return 'first';
+  if (ep === total) return 'finale';
+  const at = (ep - 1) / (total - 1);
+  return at <= 1 / 3 ? 'early' : at < 2 / 3 ? 'middle' : 'late';
+}
+
+/** The titles with a best episode by its place in the season, in the order given. */
+export function episodesByPlace(items: ViewItem[]): Record<SeasonPlace, ViewItem[]> {
+  const out: Record<SeasonPlace, ViewItem[]> = { first: [], early: [], middle: [], late: [], finale: [] };
+  for (const i of items) {
+    const place = seasonPlace(i);
+    if (place) out[place].push(i);
+  }
+  return out;
+}
+
 /** Every title with a best episode: the episodes I scored first, highest first, then by the title's own score. */
 export function bestEpisodes(items: ViewItem[]): ViewItem[] {
   return items

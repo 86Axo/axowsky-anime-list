@@ -435,9 +435,9 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
     await ready(page);
     await expect(page.locator(`#${id}-note`)).toHaveText('20 ranked, 40 not scored yet');
-    const entries = page.locator(`#${box} :is(.char, .cc, .rk-lead, .rk-row)`);
-    // Five characters on cards, three episodes.
-    await expect(page.locator(`#${box} :is(.cc, .rk-lead) .tier__num`)).toHaveText(['100', '99', '98', ...(id === 'characters' ? ['97', '96'] : [])]);
+    const entries = page.locator(`#${box} :is(.char, .cc, .ep, .rk-row)`);
+    // Five characters on cards, four episodes on the film strip.
+    await expect(page.locator(`#${box} :is(.cc, .ep) .tier__num`)).toHaveText(['100', '99', '98', '97', ...(id === 'characters' ? ['96'] : [])]);
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     if (id === 'characters') {
@@ -475,6 +475,39 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     expect(await entries.count()).toBeLessThan(60);
   });
 }
+
+test('the film strip runs in, and its frames and the tiles of the season chart open their title', async ({ page, isMobile }) => {
+  const { items } = (await (await page.request.get('/data.json')).json()) as { items: { key: string; malId: number | null; total: number | null }[] };
+  // Ten titles with a known length: five finales, five first episodes; two of them scored.
+  const picked = items.filter((i) => i.malId && (i.total ?? 0) > 5).slice(0, 10);
+  const annotations = Object.fromEntries(
+    picked.map((i, n) => [i.key, { bestEpisode: n < 5 ? i.total : 1, bestEpisodeTitle: `Name ${n}`, bestEpisodeScore: n < 2 ? 100 - n : null }]),
+  );
+  await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
+  await ready(page);
+  const film = page.locator('#eps .ep__film').first();
+  const moved = () => film.evaluate((el) => getComputedStyle(el).translate);
+  expect(await moved()).toBe('-200%');
+  await page.locator('#episodes').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect.poll(moved).toBe('none');
+  await expect(page.locator('#eps .places__sum')).toHaveText('5of 10 are the finale');
+  await expect(page.locator('#eps .places__label')).toHaveText(['First 5', 'Early 0', 'Middle 0', 'Late 0', 'Finale 5']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+  // The whole frame opens the title, not only the name under it.
+  const title = async () => page.locator('#details-title').innerText();
+  await page.locator('#eps .ep').first().click({ position: { x: 90, y: 70 } });
+  await expect(page.locator('#details')).toBeVisible();
+  const first = await title();
+  await expect(page.locator('#details .details__picks')).toContainText('Name 0');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#details')).toBeHidden();
+  if (isMobile) return;
+  // The last tile of the pile of finales.
+  await page.locator('#eps .places__tile').last().click();
+  await expect(page.locator('#details .details__picks')).toContainText(/Name [1-4]/);
+  expect(await title()).not.toBe(first);
+});
 
 test('the best characters turn over when they come into view, and the others go in three orders', async ({ page, isMobile }) => {
   const { items } = (await (await page.request.get('/data.json')).json()) as { items: { key: string; malId: number | null }[] };

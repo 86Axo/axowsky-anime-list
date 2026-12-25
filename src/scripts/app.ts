@@ -97,6 +97,7 @@ revealOnce($('genre-best'), 0.15, genreCards.deal);
 revealOnce(document.getElementById('hot-takes'), 0.2);
 // The cards of the best characters lie face down until then; `is-dealt` clears that away afterwards.
 revealOnce($('chars'), 0.2, () => setTimeout(() => $('chars').classList.add('is-dealt'), 1400));
+revealOnce($('eps'), 0.2);
 // First place comes up last. From then on the floor need not cut anything off (see global.css).
 $('top-list').addEventListener('transitionend', (e) => {
   if (e.propertyName === 'translate' && (e.target as Element).matches('.top-item--p1')) $('top-list').classList.add('is-up');
@@ -595,7 +596,7 @@ const canFly = () => !reducedMotion.matches && 'showPopover' in HTMLElement.prot
  * portraits are not covers, so a character opens the panel without the flight.
  */
 function coverOf(btn: HTMLElement): HTMLElement | null {
-  const holder = btn.closest('.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .rk-lead, .rk-row');
+  const holder = btn.closest('.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .ep, .rk-row');
   const box = holder?.querySelector('img.cover')?.parentElement;
   // Only a cover that is on screen can fly.
   if (!box) return null;
@@ -806,7 +807,7 @@ function warmCover(item: ViewItem): Promise<void> {
   return ready;
 }
 // A pointer over a title (or a finger on it, or keyboard focus) is a good sign of a click to come.
-const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char, .cc, .rk-lead, .rk-row';
+const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char, .cc, .ep, .rk-row';
 for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
   document.addEventListener(
     type,
@@ -934,7 +935,7 @@ function fitPicks(p: PicksSection): void {
     });
     for (const { list, fit } of lists) [...list.children].forEach((c, i) => c.toggleAttribute('data-cut', i >= fit));
   }
-  const shownNow = p.box.querySelectorAll(':is(.char, .cc, .rk-lead, .rk-row):not([data-cut])').length;
+  const shownNow = p.box.querySelectorAll(':is(.char, .cc, .ep, .rk-row):not([data-cut])').length;
   p.toggle.parentElement!.hidden = !p.expanded && shownNow >= p.count();
   p.toggle.textContent = p.expanded ? 'Show fewer' : `Show all ${p.count()}`;
 }
@@ -1070,7 +1071,7 @@ async function refresh(): Promise<void> {
 // ── Covers that cannot be loaded ─────────────────────────────────────────────
 // Instead of the browser's broken-image box with the alt text spilling out, a cover that fails
 // becomes a calm block in its own main color with the title's first letter.
-const PORTRAITS = '.fav__avatar, .char__img, .rk__portrait, .details__fav-img';
+const PORTRAITS = '.fav__avatar, .char__img, .cc__img, .rk__portrait, .details__fav-img';
 const HERO_COVERS = '.hero__covers img';
 function replaceBrokenCover(img: HTMLImageElement): void {
   const span = document.createElement('span');

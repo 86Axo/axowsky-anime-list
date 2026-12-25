@@ -13,8 +13,11 @@ import {
   genreCounts,
   scoreGap,
   typeCounts,
+  episodesByPlace,
+  SEASON_PLACES,
   unscoredCharacters,
   type CharacterOrder,
+  type SeasonPlace,
   type FavoriteCharacter,
   type GapStats,
   type GenreBest,
@@ -602,7 +605,7 @@ export function renderGenreBest(groups: GenreBest[]): string {
 
 // ── Rankings: favorite characters and best episodes ─────────────────────────
 //
-// Both sections put the ones I scored highest on large cards (five characters, three episodes), the
+// Both sections put the ones I scored highest on large cards (five characters, four episodes), the
 // other scored ones in numbered rows, and below them the picks I have not scored yet. Only about
 // two screens of each go into the page; "Show all" renders the rest in the browser.
 
@@ -624,23 +627,10 @@ interface RankEntry {
   /** The title whose panel it opens. */
   item: ViewItem;
   score: number | null;
-  /** Already escaped HTML; `sub` is the whole line under the name, `above` the one over it on a large card. */
+  /** Already escaped HTML; `sub` is the whole line under the name. */
   name: string;
   sub: string;
-  above?: string;
-  picture: (large: boolean) => string;
-}
-
-function rankLead(e: RankEntry, idx: number): string {
-  return (
-    `<li class="rk-lead rk-lead--${idx + 1}"${tintStyle(e.item)}>` +
-    `<div class="rk-lead__pic">${e.picture(true)}</div>` +
-    `<div class="rk-lead__body">` +
-    (e.above ? `<span class="rk__sub">${e.above}</span>` : '') +
-    `<span class="vh">Rank ${idx + 1}: </span><button class="rk__name open-btn" type="button" data-open="${esc(e.item.key)}">${e.name}</button>` +
-    `${e.sub}${tierBadge(e.score)}</div>` +
-    `<span class="rk-lead__num" aria-hidden="true">${idx + 1}</span></li>`
-  );
+  picture: string;
 }
 
 /** A numbered row, or without `rank` the same row for a pick I have not scored. */
@@ -648,7 +638,7 @@ function rankRow(e: RankEntry, rank: number | null): string {
   return (
     `<li class="rk-row"${tintStyle(e.item)}>` +
     (rank === null ? '' : `<span class="rk-row__num"><span class="vh">Rank </span>${rank}</span>`) +
-    `<div class="rk-row__pic">${e.picture(false)}</div>` +
+    `<div class="rk-row__pic">${e.picture}</div>` +
     `<div class="rk-row__body"><button class="rk__name open-btn" type="button" data-open="${esc(e.item.key)}">${e.name}</button>` +
     `${e.sub}</div>` +
     (e.score === null ? '' : tierBadge(e.score, true)) +
@@ -660,11 +650,6 @@ function rankRow(e: RankEntry, rank: number | null): string {
 function rankRows(ranked: RankEntry[], from: number, all: boolean): string {
   const rows = ranked.slice(from).map((e, i) => rankRow(e, from + i + 1));
   return cutList('ol', 'rk-rows', ` start="${from + 1}"`, rows, ROWS_SHOWN, all);
-}
-
-function renderRanking(ranked: RankEntry[], all: boolean): string {
-  const leads = ranked.slice(0, 3).map(rankLead).join('');
-  return (leads ? `<ol class="rk-leads">${leads}</ol>` : '') + rankRows(ranked, 3, all);
 }
 
 /** The heading over the picks without a score; only needed below a ranking. */
@@ -707,7 +692,7 @@ function characterCard(c: FavoriteCharacter, idx: number): string {
   const top = tierFor(c.score)?.id === TOP_TIER_ID;
   return (
     `<li class="cc cc--${idx + 1}${top ? ' cc--top' : ''}" style="--i:${idx};${tintOf(c.items[0]!)}"><div class="cc__card">` +
-    `<div class="cc__pic"><img src="${esc(largePortrait(c.image))}" width="230" height="345" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}"></div>` +
+    `<div class="cc__pic"><img class="cc__img" src="${esc(largePortrait(c.image))}" width="230" height="345" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}"></div>` +
     `<div class="cc__body"><span class="vh">Rank ${idx + 1}: </span>` +
     `<button class="cc__name open-btn" type="button" data-open="${esc(c.items[0]!.key)}">${esc(c.name)}</button>` +
     `${fromTitles(c)}${tierBadge(c.score)}</div>` +
@@ -749,8 +734,7 @@ export function renderCharacters(chars: FavoriteCharacter[], all = false, order:
       score: c.score,
       name: esc(c.name),
       sub: fromTitles(c),
-      picture: () =>
-        `<img class="rk__portrait" src="${esc(c.image)}" width="48" height="48" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">`,
+      picture: `<img class="rk__portrait" src="${esc(c.image)}" width="48" height="48" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">`,
     }),
   );
   const tabs =
@@ -770,23 +754,89 @@ export function renderCharacters(chars: FavoriteCharacter[], all = false, order:
   );
 }
 
-/** The best episode of each title I picked one for (see bestEpisodes), in the same form. */
+/** How many episodes are frames of the film strip. */
+const FRAMES = 4;
+
+const episodeName = (item: ViewItem): string => (item.bestEpisodeTitle ? esc(item.bestEpisodeTitle) : `Episode ${item.bestEpisode}`);
+/** "Episode 6 of 14", or without the length of the season when it is not known. */
+const episodeOf = (item: ViewItem): string =>
+  `Episode ${item.bestEpisode}${item.total !== null && item.total >= item.bestEpisode! ? ` of ${item.total}` : ''}`;
+
+/**
+ * The cover cropped to the shape of a video, with the number of the episode in its corner and a
+ * bar along the lower edge, filled up to where the episode lies in its season.
+ */
+function episodeFrame(item: ViewItem, large = false): string {
+  const known = item.total !== null && item.total >= item.bestEpisode!;
+  return (
+    `<div class="frame"><div class="frame__pic">${cover(item, large ? { large: true, sizes: '320px' } : {})}</div>` +
+    `<span class="frame__ep" aria-hidden="true">EP ${item.bestEpisode}</span>` +
+    (known ? `<span class="frame__bar" aria-hidden="true"><i style="inline-size:${Math.round((item.bestEpisode! / item.total!) * 1000) / 10}%"></i></span>` : '') +
+    `</div>`
+  );
+}
+
+/** One of the episodes I scored highest, as a frame of the film strip with its name, title and score below. */
+const episodeCard = (item: ViewItem, idx: number): string =>
+  `<li class="ep ep--${idx + 1}"${tintStyle(item)}>` +
+  `<div class="ep__film">${episodeFrame(item, true)}<span class="ep__num" aria-hidden="true">${idx + 1}</span></div>` +
+  `<div class="ep__body"><span class="vh">Rank ${idx + 1}: </span>` +
+  `<button class="ep__name open-btn" type="button" data-open="${esc(item.key)}">${episodeName(item)}</button>` +
+  `<span class="ep__title">${titleHtml(item)}</span><span class="ep__of">${episodeOf(item)}</span>${tierBadge(item.bestEpisodeScore)}</div></li>`;
+
+const PLACES: Record<SeasonPlace, { label: string; one: string; many: string }> = {
+  first: { label: 'First', one: 'is the first episode', many: 'are the first episode' },
+  early: { label: 'Early', one: 'comes early in the season', many: 'come early in the season' },
+  middle: { label: 'Middle', one: 'comes from the middle of the season', many: 'come from the middle of the season' },
+  late: { label: 'Late', one: 'comes late in the season', many: 'come late in the season' },
+  finale: { label: 'Finale', one: 'is the finale', many: 'are the finale' },
+};
+/** With fewer episodes than this the chart would say nothing. */
+const PLACES_FROM = 8;
+
+/**
+ * Where in the season my best episodes fall: a small tile per episode in the color of its cover.
+ * A tile opens its title for the mouse; everything in it is in the lists as well, so for a screen
+ * reader the chart is one picture with a description.
+ */
+function renderPlaces(items: ViewItem[]): string {
+  const by = episodesByPlace(items);
+  const total = SEASON_PLACES.reduce((n, p) => n + by[p].length, 0);
+  if (total < PLACES_FROM) return '';
+  // Of two places with as many, the later one.
+  const top = SEASON_PLACES.reduce((best, p) => (by[p].length >= by[best].length ? p : best));
+  const tile = (i: ViewItem): string =>
+    `<span class="places__tile"${tintStyle(i)} data-open="${esc(i.key)}" title="${esc(`${i.bestEpisodeTitle ?? `Episode ${i.bestEpisode}`} · ${i.title}, episode ${i.bestEpisode} of ${i.total}`)}"></span>`;
+  return (
+    `<div class="places"><p class="places__sum"><strong>${by[top].length}</strong><span>of ${total} ${by[top].length === 1 ? PLACES[top].one : PLACES[top].many}</span></p>` +
+    `<div class="places__chart" role="img" aria-label="${esc(`Where in the season my best episodes fall. ${SEASON_PLACES.map((p) => `${PLACES[p].label}: ${by[p].length}`).join(', ')}.`)}">` +
+    SEASON_PLACES.map(
+      (p) =>
+        `<div class="places__col"><div class="places__tiles">${by[p].map(tile).join('')}</div>` +
+        `<span class="places__label">${PLACES[p].label} <b>${by[p].length}</b></span></div>`,
+    ).join('') +
+    `</div></div>`
+  );
+}
+
+/** The best episode of each title I picked one for (see bestEpisodes): a film strip, the rest as rows. */
 export function renderEpisodes(items: ViewItem[], all = false): string {
   if (items.length === 0) return `<p class="chart-empty">No best episodes yet.</p>`;
-  const entry = (item: ViewItem, large: boolean): RankEntry => ({
+  const row = (item: ViewItem): RankEntry => ({
     item,
     score: item.bestEpisodeScore,
-    name: item.bestEpisodeTitle ? esc(item.bestEpisodeTitle) : `Episode ${item.bestEpisode}`,
-    above: item.bestEpisodeTitle && large ? `Episode ${item.bestEpisode}` : undefined,
-    sub: `<span class="rk__sub">${item.bestEpisodeTitle && !large ? `Episode ${item.bestEpisode} · ` : ''}${titleHtml(item)}</span>`,
-    picture: (large) => cover(item, large ? { large: true, sizes: '130px' } : {}),
+    name: episodeName(item),
+    sub: `<span class="rk__sub"><span class="vh">${episodeOf(item)}, </span>${titleHtml(item)}</span>`,
+    picture: episodeFrame(item),
   });
-  const ranked = items.filter((i) => i.bestEpisodeScore !== null).map((i, n) => entry(i, n < 3));
-  const rest = items.filter((i) => i.bestEpisodeScore === null).map((i) => rankRow(entry(i, false), null));
+  const ranked = items.filter((i) => i.bestEpisodeScore !== null);
+  const rest = items.filter((i) => i.bestEpisodeScore === null).map((i) => rankRow(row(i), null));
   return (
-    renderRanking(ranked, all) +
+    (ranked.length ? `<ol class="film">${ranked.slice(0, FRAMES).map(episodeCard).join('')}</ol>` : '') +
+    rankRows(ranked.map(row), FRAMES, all) +
+    renderPlaces(items) +
     unscoredHead(ranked.length, rest.length) +
-    cutList('ul', 'rk-rows', '', rest, Math.max(6, 12 - ranked.length), all)
+    cutList('ul', 'rk-rows', '', rest, Math.max(6, 11 - ranked.length), all)
   );
 }
 
