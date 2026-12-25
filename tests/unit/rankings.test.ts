@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { annotationsFingerprint, characterKey, sanitizeAnnotation } from '../../src/lib/annotations';
-import { annotate, bestEpisodes, favoriteCharacters, type ListItem } from '../../src/lib/model';
-import { charactersNote, episodesNote, renderCharacters, renderDetails, renderEpisodes, renderItem } from '../../src/lib/render';
+import { annotate, bestEpisodes, favoriteCharacters, unscoredCharacters, type ListItem } from '../../src/lib/model';
+import { charactersNote, episodesNote, renderCharacters, renderDetails, renderEpisodes, renderItem, renderPortraits } from '../../src/lib/render';
 
 const item = (title: string, score = 8): ListItem =>
   ({
@@ -52,7 +52,40 @@ describe('the rankings', () => {
     const html = renderCharacters(chars);
     expect(html).toContain('/character/large/b1-x.png'); // sharp on the large card
     expect(html).toContain('<h3 class="rk-rest">Not scored yet</h3>');
-    expect(html.match(/class="rk-lead /g)).toHaveLength(2);
+    expect(html.match(/class="cc cc--/g)).toHaveLength(2);
+    expect(html).not.toContain('chars-tabs'); // two portraits need no orders
+  });
+
+  it('puts the five best characters on cards and numbers the rows on from there', () => {
+    const v = view(Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`T${i}`, hero(`Hero ${i}`, 96 - i)])));
+    const html = renderCharacters(favoriteCharacters(v));
+    expect(html.match(/class="cc cc--\d/g)).toEqual([1, 2, 3, 4, 5].map((n) => `class="cc cc--${n}`));
+    // Only an S+ character tilts like a foil card.
+    expect(html.match(/ cc--top/g)).toHaveLength(2);
+    expect(html).toContain('<ol class="rk-rows" start="6"');
+    expect(html).toContain('<span class="vh">Rank </span>6</span>');
+    expect(html).not.toContain('Not scored yet');
+  });
+
+  it('puts the characters without a score in the order asked for', () => {
+    const v = view(
+      { A: hero('Zoe'), B: hero('Émile'), C: hero('Mia'), D: hero('Mia'), E: hero('Fay'), F: hero('Best', 90) },
+      { A: 10, B: 9, C: 8, D: 7, E: 6 },
+    );
+    const chars = favoriteCharacters(v);
+    const names = (o?: 'rated' | 'titles' | 'name') => unscoredCharacters(chars, o).map((c) => c.name);
+    expect(names()).toEqual(['Zoe', 'Émile', 'Mia', 'Fay']);
+    expect(names('titles')).toEqual(['Mia', 'Zoe', 'Émile', 'Fay']);
+    expect(names('name')).toEqual(['Émile', 'Fay', 'Mia', 'Zoe']);
+    expect(names()).toEqual(['Zoe', 'Émile', 'Mia', 'Fay']); // sorting left the list itself alone
+    expect(renderPortraits(chars, true, 'titles').match(/char__name open-btn/g)).toHaveLength(4);
+  });
+
+  it('offers the orders once there are enough portraits, and marks the chosen one', () => {
+    const v = view(Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`T${i}`, hero(`Hero ${i}`)])));
+    const html = renderCharacters(favoriteCharacters(v), false, 'name');
+    expect(html).toContain('data-order="name" aria-pressed="true"');
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   });
 
   it('ranks episodes, and names one without a title by its number', () => {

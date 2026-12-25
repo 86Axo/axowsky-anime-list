@@ -192,8 +192,8 @@ describe('favorite characters', () => {
     expect(chars[0]!.image).toBe('https://s4.anilist.co/b.png');
     const html = renderCharacters(chars);
     expect(html).toContain('data-open="oa:s2">Lena</button>');
-    // Picked for two titles: the line opens a list of both, each with its own panel.
-    expect(html).toContain('<summary title="Show every title"><span class="also__first">S2</span><span class="also__more"><span aria-hidden="true">+1</span><span class="vh">and 1 more title</span></span></summary>');
+    // Picked for two titles: "+1" on the portrait opens a list of both, each with its own panel.
+    expect(html).toContain('<summary title="Show every title"><span class="also__more"><span aria-hidden="true">+1</span><span class="vh">and 1 more title</span></span></summary>');
     expect(html).toContain('<li><button type="button" data-open="oa:s1">S1</button></li>');
     // One title: nothing to unfold, the name in full shows on hover (hidden from screen readers).
     expect(html.match(/<details/g)).toHaveLength(1);

@@ -435,8 +435,9 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
     await ready(page);
     await expect(page.locator(`#${id}-note`)).toHaveText('20 ranked, 40 not scored yet');
-    const entries = page.locator(`#${box} :is(.char, .rk-lead, .rk-row)`);
-    await expect(page.locator(`#${box} .rk-lead .tier__num`)).toHaveText(['100', '99', '98']);
+    const entries = page.locator(`#${box} :is(.char, .cc, .rk-lead, .rk-row)`);
+    // Five characters on cards, three episodes.
+    await expect(page.locator(`#${box} :is(.cc, .rk-lead) .tier__num`)).toHaveText(['100', '99', '98', ...(id === 'characters' ? ['97', '96'] : [])]);
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     if (id === 'characters') {
@@ -474,6 +475,64 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     expect(await entries.count()).toBeLessThan(60);
   });
 }
+
+test('the best characters turn over when they come into view, and the others go in three orders', async ({ page, isMobile }) => {
+  const { items } = (await (await page.request.get('/data.json')).json()) as { items: { key: string; malId: number | null }[] };
+  const img = 'https://s4.anilist.co/file/anilistcdn/character/medium/none.png';
+  // One scored character, and 30 without a score of which the last by name was picked for three titles.
+  const annotations = Object.fromEntries(
+    items
+      .filter((i) => i.malId)
+      .slice(0, 33)
+      .map((i, n) => [
+        i.key,
+        { favoriteCharacter: n === 0 ? 'Best' : n > 29 ? 'Zoe' : `Hero ${String(n).padStart(2, '0')}`, favoriteCharacterImage: img, favoriteCharacterScore: n === 0 ? 99 : null },
+      ]),
+  );
+  await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
+  await ready(page);
+  const card = page.locator('#chars .cc__card').first();
+  const turned = () => card.evaluate((el) => getComputedStyle(el).rotate);
+  expect(await turned()).toBe('y 180deg');
+  await page.locator('#characters').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect(page.locator('#chars')).toHaveClass(/is-dealt/);
+  expect(await turned()).toBe('none');
+
+  const names = page.locator('#chars .char__name');
+  await expect(names.first()).not.toHaveText('Zoe');
+  const tab = (name: string) => page.getByRole('group', { name: 'Order of the characters without a score' }).getByRole('button', { name });
+  await tab('Most titles').click();
+  await expect(names.first()).toHaveText('Zoe');
+  await expect(tab('Most titles')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tab('Best titles')).toHaveAttribute('aria-pressed', 'false');
+  // "+2" lies on the portrait and opens the titles, not the panel.
+  const also = page.locator('#chars .char .also').first();
+  await also.locator('summary').click();
+  await expect(also.locator('.also__list button')).toHaveCount(3);
+  await expect(also.locator('.also__list button').first()).toBeVisible();
+  await expect(page.locator('#details')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await tab('A–Z').click();
+  await expect(names.first()).toHaveText('Hero 01');
+  // The order stays when the rest is shown.
+  await page.locator('#chars-toggle').click();
+  await expect(names).toHaveCount(30);
+  await expect(names.last()).toHaveText('Zoe');
+  await expect(tab('A–Z')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+  if (isMobile) return;
+  // An S+ character tilts under the mouse like the covers of the Top 10.
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  await expect(async () => {
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
+    await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.3);
+    await expect(card.locator('.foil')).toHaveCount(1, { timeout: 200 });
+  }).toPass({ timeout: 5000 });
+  await page.mouse.move(2, 2);
+  await expect(card.locator('.foil')).toHaveCount(0);
+});
 
 test('a genre card shows the whole list filtered to that genre', async ({ page }) => {
   await ready(page);

@@ -12,6 +12,7 @@ import {
   tierCounts,
   topRated,
   type ListItem,
+  type CharacterOrder,
   type ViewItem,
 } from '../lib/model';
 import {
@@ -33,6 +34,7 @@ import {
   charactersNote,
   episodesNote,
   renderCharacters,
+  renderPortraits,
   renderEpisodes,
   renderDetails,
   renderGenreChart,
@@ -93,6 +95,8 @@ countUp($('stats'));
 revealOnce($('top-list'), 0.25);
 revealOnce($('genre-best'), 0.15, genreCards.deal);
 revealOnce(document.getElementById('hot-takes'), 0.2);
+// The cards of the best characters lie face down until then; `is-dealt` clears that away afterwards.
+revealOnce($('chars'), 0.2, () => setTimeout(() => $('chars').classList.add('is-dealt'), 1400));
 // First place comes up last. From then on the floor need not cut anything off (see global.css).
 $('top-list').addEventListener('transitionend', (e) => {
   if (e.propertyName === 'translate' && (e.target as Element).matches('.top-item--p1')) $('top-list').classList.add('is-up');
@@ -516,14 +520,21 @@ let wall: Wall | null = null;
   else window.addEventListener('load', build, { once: true });
 }
 
-// ── Holographic S+ covers in the Top 10 (mouse only) ─────────────────────────
-$('top-list').addEventListener('pointerover', (e) => {
-  // The whole card reacts, like the lift does: its title's button lies over the cover.
-  const card = (e.target as Element).closest<HTMLElement>('.top-item--top');
-  const box = card?.querySelector<HTMLElement>('.top-item__cover');
-  if (!card || !box || e.pointerType !== 'mouse' || reducedMotion.matches) return;
-  import('./holo').then((m) => card.matches(':hover') && m.holo(box, card), () => undefined);
-});
+// ── Holographic S+ covers in the Top 10 and S+ characters (mouse only) ───────
+for (const [list, area, tilts, foil] of [
+  ['top-list', '.top-item--top', '.top-item__cover', '.top-item__cover'],
+  ['chars', '.cc--top', '.cc__card', '.cc__pic'],
+] as const) {
+  $(list).addEventListener('pointerover', (e) => {
+    // The whole card reacts, like the lift does: its title's button lies over the cover.
+    const card = (e.target as Element).closest<HTMLElement>(area);
+    const box = card?.querySelector<HTMLElement>(tilts);
+    if (!card || !box || e.pointerType !== 'mouse' || reducedMotion.matches) return;
+    // The characters' cards are still being turned over.
+    if (list === 'chars' && !$('chars').classList.contains('is-dealt')) return;
+    import('./holo').then((m) => card.matches(':hover') && m.holo(box, card, card.querySelector<HTMLElement>(foil)!), () => undefined);
+  });
+}
 
 // ── Scores by tier: a tile for every title ───────────────────────────────────
 const tierChart = $('tier-chart');
@@ -795,7 +806,7 @@ function warmCover(item: ViewItem): Promise<void> {
   return ready;
 }
 // A pointer over a title (or a finger on it, or keyboard focus) is a good sign of a click to come.
-const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char, .rk-lead, .rk-row';
+const OPENERS = '.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .char, .cc, .rk-lead, .rk-row';
 for (const type of ['pointerover', 'touchstart', 'focusin'] as const) {
   document.addEventListener(
     type,
@@ -894,12 +905,15 @@ const picks = (id: string, box: string, of: Pick<PicksSection, 'count' | 'note' 
   expanded: false,
 });
 let characters = favoriteCharacters(items);
+/** The order of the characters without a score. */
+let charOrder: CharacterOrder = 'rated';
+let charGlider: ReturnType<typeof tabGlider> | null = null;
 let episodes = bestEpisodes(items);
 const picksSections = [
   picks('characters', 'chars', {
     count: () => characters.length,
     note: () => charactersNote(characters),
-    html: (all) => renderCharacters(characters, all),
+    html: (all) => renderCharacters(characters, all, charOrder),
   }),
   picks('episodes', 'eps', {
     count: () => episodes.length,
@@ -920,12 +934,18 @@ function fitPicks(p: PicksSection): void {
     });
     for (const { list, fit } of lists) [...list.children].forEach((c, i) => c.toggleAttribute('data-cut', i >= fit));
   }
-  const shownNow = p.box.querySelectorAll(':is(.char, .rk-lead, .rk-row):not([data-cut])').length;
+  const shownNow = p.box.querySelectorAll(':is(.char, .cc, .rk-lead, .rk-row):not([data-cut])').length;
   p.toggle.parentElement!.hidden = !p.expanded && shownNow >= p.count();
   p.toggle.textContent = p.expanded ? 'Show fewer' : `Show all ${p.count()}`;
 }
+/** The highlight of the order tabs, which are drawn with the section. */
+function glideCharTabs(): void {
+  const tabs = document.querySelector<HTMLElement>('#chars .chars-tabs');
+  charGlider = tabs && tabGlider(tabs);
+}
 function renderPicks(p: PicksSection): void {
   p.box.innerHTML = p.html(p.expanded);
+  if (p.box.id === 'chars') glideCharTabs();
   p.section.hidden = $(`nav-${p.section.id}`).hidden = p.count() === 0;
   $(`${p.section.id}-note`).textContent = p.note();
   fitPicks(p);
@@ -948,6 +968,21 @@ for (const p of picksSections) {
     if (!p.expanded) p.section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   });
 }
+
+glideCharTabs();
+$('chars').addEventListener('click', (e) => {
+  const tab = (e.target as Element).closest<HTMLElement>('.chars-tabs .tab');
+  const next = tab?.dataset.order as CharacterOrder | undefined;
+  if (!tab || !next || next === charOrder) return;
+  charOrder = next;
+  for (const t of tab.parentElement!.querySelectorAll('.tab')) t.setAttribute('aria-pressed', String(t === tab));
+  charGlider?.place();
+  // Only the portraits change, so the cards above keep their pictures and the tab its focus.
+  const p = picksSections[0]!;
+  p.box.querySelector('.chars')!.outerHTML = renderPortraits(characters, p.expanded, charOrder);
+  fitPicks(p);
+  if (!reducedMotion.matches) p.box.querySelector('.chars')!.animate({ opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 260, easing: 'ease-out' });
+});
 
 // ── Fresh annotations and hand-added titles ──────────────────────────────────
 /** Re-render every section that depends on the list or on my notes. */

@@ -337,8 +337,8 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await visitor.keyboard.press('Escape');
   // Both sections rank them; each opens the title.
   await expect(visitor.locator('#characters-note')).toHaveText('1 ranked');
-  await expect(visitor.locator('#chars .rk-lead')).toContainText('Kanade Tachibana');
-  await expect(visitor.locator('#chars .rk-lead .tier__num')).toHaveText('97');
+  await expect(visitor.locator('#chars .cc')).toContainText('Kanade Tachibana');
+  await expect(visitor.locator('#chars .cc .tier__num')).toHaveText('97');
   await expect(visitor.locator('#eps .rk-lead')).toContainText('My Song 3');
   await visitor.locator('#eps .rk__name').click();
   await expect(visitor.locator('#details .ep-tile__num')).toHaveText('3');

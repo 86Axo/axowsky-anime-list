@@ -13,6 +13,8 @@ import {
   genreCounts,
   scoreGap,
   typeCounts,
+  unscoredCharacters,
+  type CharacterOrder,
   type FavoriteCharacter,
   type GapStats,
   type GenreBest,
@@ -280,8 +282,8 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
  * place; the rest follow as compact rows. DOM order stays 1 → 10 for screen readers.
  */
 /** A podium step takes the main color of its cover. Only a checked #rrggbb value gets into the markup. */
-const tintStyle = (item: ViewItem): string =>
-  item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? ` style="--cover-tint:${item.coverColor}"` : '';
+const tintOf = (item: ViewItem): string => (item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? `--cover-tint:${item.coverColor}` : '');
+const tintStyle = (item: ViewItem): string => (tintOf(item) ? ` style="${tintOf(item)}"` : '');
 
 /** Why it is up here: my favorite character of the title and its best episode, as two small pills. */
 function topPicks(item: ViewItem): string {
@@ -600,9 +602,9 @@ export function renderGenreBest(groups: GenreBest[]): string {
 
 // ── Rankings: favorite characters and best episodes ─────────────────────────
 //
-// Both sections look alike: the three I scored highest on large cards, the other scored ones as
-// numbered rows, and below them the picks I have not scored yet. Only about two screens of each go
-// into the page; "Show all" renders the rest in the browser.
+// Both sections put the ones I scored highest on large cards (five characters, three episodes), the
+// other scored ones in numbered rows, and below them the picks I have not scored yet. Only about
+// two screens of each go into the page; "Show all" renders the rest in the browser.
 
 /** How many entries a list shows before "Show all"; the browser rounds it up to whole rows. */
 const ROWS_SHOWN = 9;
@@ -654,10 +656,15 @@ function rankRow(e: RankEntry, rank: number | null): string {
   );
 }
 
+/** The places after the large cards, as numbered rows. */
+function rankRows(ranked: RankEntry[], from: number, all: boolean): string {
+  const rows = ranked.slice(from).map((e, i) => rankRow(e, from + i + 1));
+  return cutList('ol', 'rk-rows', ` start="${from + 1}"`, rows, ROWS_SHOWN, all);
+}
+
 function renderRanking(ranked: RankEntry[], all: boolean): string {
   const leads = ranked.slice(0, 3).map(rankLead).join('');
-  const rows = ranked.slice(3).map((e, i) => rankRow(e, i + 4));
-  return (leads ? `<ol class="rk-leads">${leads}</ol>` : '') + cutList('ol', 'rk-rows', ' start="4"', rows, ROWS_SHOWN, all);
+  return (leads ? `<ol class="rk-leads">${leads}</ol>` : '') + rankRows(ranked, 3, all);
 }
 
 /** The heading over the picks without a score; only needed below a ranking. */
@@ -679,52 +686,87 @@ const largePortrait = (url: string): string => url.replace('/character/medium/',
 /**
  * The title a character is from. When I picked them for more, the line is a <details> that opens a
  * small list of all of them over the page; each opens its own panel. One list is open at a time (`name`).
+ * As a `badge` it is the "+1" alone, for a portrait with the title on a line of its own.
  */
-function fromTitles(c: FavoriteCharacter): string {
+function fromTitles(c: FavoriteCharacter, badge = false): string {
   const [first, ...others] = c.items;
-  if (others.length === 0) return `<span class="rk__sub">${titleHtml(first!)}</span>`;
+  if (others.length === 0) return badge ? '' : `<span class="rk__sub">${titleHtml(first!)}</span>`;
   const words = `and ${others.length} more title${others.length === 1 ? '' : 's'}`;
   return (
-    `<details class="also" name="also"><summary title="Show every title"><span class="also__first">${titleHtml(first!)}</span>` +
+    `<details class="also${badge ? ' also--badge' : ''}" name="also"><summary title="Show every title">${badge ? '' : `<span class="also__first">${titleHtml(first!)}</span>`}` +
     `<span class="also__more"><span aria-hidden="true">+${others.length}</span><span class="vh">${words}</span></span></summary>` +
     `<ul class="also__list">${c.items.map((i) => `<li><button type="button" data-open="${esc(i.key)}">${titleHtml(i)}</button></li>`).join('')}</ul></details>`
   );
 }
 
-/** My favorite characters: ranked by my score, then the unscored ones as round portraits. */
-export function renderCharacters(chars: FavoriteCharacter[], all = false): string {
-  if (chars.length === 0) return `<p class="chart-empty">No favorite characters yet.</p>`;
-  const ranked = chars
-    .filter((c) => c.score !== null)
-    .map(
-      (c): RankEntry => ({
-        item: c.items[0]!,
-        score: c.score,
-        name: esc(c.name),
-        sub: fromTitles(c),
-        picture: (large) =>
-          `<img class="rk__portrait" src="${esc(large ? largePortrait(c.image) : c.image)}" ${large ? 'width="230" height="325"' : 'width="48" height="48"'} alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">`,
-      }),
-    );
-  // The ring around the portrait takes the main color of the cover of their best-rated title.
-  const rest = chars
-    .filter((c) => c.score === null)
-    .map(
-      (c) =>
-        `<li class="char"${tintStyle(c.items[0]!)}>` +
-        `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">` +
-        `<button class="char__name open-btn" type="button" data-open="${esc(c.items[0]!.key)}">${esc(c.name)}</button>` +
-        (c.items.length > 1
-          ? fromTitles(c)
-          : `<span class="char__titles"><span class="char__from">${titleHtml(c.items[0]!)}</span>` +
-            // On hover the title in full, over the cut-off line (sighted users only: the line above says it already).
-            `<span class="char__full" aria-hidden="true">${titleHtml(c.items[0]!)}</span></span>`) +
-        `</li>`,
-    );
+/** How many characters stand on cards of their own. */
+const CARDS = 5;
+
+/** One of the characters I scored highest: a card with the whole portrait, their name, title and score on it. */
+function characterCard(c: FavoriteCharacter, idx: number): string {
+  const top = tierFor(c.score)?.id === TOP_TIER_ID;
   return (
-    renderRanking(ranked, all) +
-    unscoredHead(ranked.length, rest.length) +
-    cutList('ul', 'chars', '', rest, Math.max(6, 18 - ranked.length), all)
+    `<li class="cc cc--${idx + 1}${top ? ' cc--top' : ''}" style="--i:${idx};${tintOf(c.items[0]!)}"><div class="cc__card">` +
+    `<div class="cc__pic"><img src="${esc(largePortrait(c.image))}" width="230" height="345" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}"></div>` +
+    `<div class="cc__body"><span class="vh">Rank ${idx + 1}: </span>` +
+    `<button class="cc__name open-btn" type="button" data-open="${esc(c.items[0]!.key)}">${esc(c.name)}</button>` +
+    `${fromTitles(c)}${tierBadge(c.score)}</div>` +
+    `<span class="cc__num" aria-hidden="true">${idx + 1}</span></div></li>`
+  );
+}
+
+/** The characters without a score as round portraits; the ring takes the main color of the cover of their best-rated title. */
+export function renderPortraits(chars: FavoriteCharacter[], all = false, order: CharacterOrder = 'rated'): string {
+  const rest = unscoredCharacters(chars, order).map(
+    (c) =>
+      `<li class="char"${tintStyle(c.items[0]!)}>` +
+      `<img class="char__img" src="${esc(c.image)}" width="96" height="96" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">` +
+      `<button class="char__name open-btn" type="button" data-open="${esc(c.items[0]!.key)}">${esc(c.name)}</button>` +
+      `<span class="char__titles"><span class="char__from">${titleHtml(c.items[0]!)}</span>` +
+      // On hover the title in full, over the cut-off line (sighted users only: the line above says it already).
+      `<span class="char__full" aria-hidden="true">${titleHtml(c.items[0]!)}</span></span>` +
+      `${fromTitles(c, true)}</li>`,
+  );
+  return cutList('ul', 'chars', '', rest, Math.max(6, 17 - (chars.length - rest.length)), all);
+}
+
+const CHARACTER_ORDERS: [CharacterOrder, string, string][] = [
+  ['rated', 'Best titles', 'From my best-rated titles down'],
+  ['titles', 'Most titles', 'The ones I picked for the most titles first'],
+  ['name', 'A–Z', 'By name'],
+];
+/** With fewer portraits than this there is nothing to look for, so no orders to choose from. */
+const ORDER_FROM = 13;
+
+/** My favorite characters: the best on cards, the next ones as rows, then the unscored ones as round portraits. */
+export function renderCharacters(chars: FavoriteCharacter[], all = false, order: CharacterOrder = 'rated'): string {
+  if (chars.length === 0) return `<p class="chart-empty">No favorite characters yet.</p>`;
+  const scored = chars.filter((c) => c.score !== null);
+  const rest = chars.length - scored.length;
+  const rows = scored.map(
+    (c): RankEntry => ({
+      item: c.items[0]!,
+      score: c.score,
+      name: esc(c.name),
+      sub: fromTitles(c),
+      picture: () =>
+        `<img class="rk__portrait" src="${esc(c.image)}" width="48" height="48" alt="" loading="lazy" decoding="async" data-initial="${esc(initialOf(c.name))}">`,
+    }),
+  );
+  const tabs =
+    rest < ORDER_FROM
+      ? ''
+      : `<div class="tabs chars-tabs" role="group" aria-label="Order of the characters without a score">` +
+        CHARACTER_ORDERS.map(
+          ([id, name, title]) => `<button class="tab" type="button" data-order="${id}" aria-pressed="${id === order}" title="${title}">${name}</button>`,
+        ).join('') +
+        `</div>`;
+  const head = unscoredHead(scored.length, rest);
+  return (
+    (scored.length ? `<ol class="ccs">${scored.slice(0, CARDS).map(characterCard).join('')}</ol>` : '') +
+    rankRows(rows, CARDS, all) +
+    (head || tabs ? `<div class="chars-head">${head}${tabs}</div>` : '') +
+    renderPortraits(chars, all, order)
   );
 }
 

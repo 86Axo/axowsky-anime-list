@@ -2885,7 +2885,7 @@ a.bars__label:hover .bars__name {
  * and the titles. Four to a row on a computer, a row to swipe on a phone. The parts of the cards
  * share rows (subgrid), so names, scores and titles line up whatever wraps.
  */
-.section__head:has(.genre-tabs) {
+.section__head:has(.genre-tabs, #characters-title) {
   flex-wrap: wrap;
   row-gap: 0.25rem;
 }
@@ -3460,12 +3460,195 @@ a.bars__label:hover .bars__name {
 }
 
 /* ── Favorite characters ── */
+/*
+ * The five I scored highest on cards with the whole portrait: a row on a computer, swiped on a
+ * phone. The picture fades into the color of the card, on which name, title and score stand.
+ */
+.ccs {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(60%, 13.5rem);
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  /* Room for the shadows, which the scrolling row would cut off. */
+  margin: -0.375rem calc(-1 * var(--gutter)) 0;
+  padding: 0.375rem var(--gutter) 1.75rem;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+  list-style: none;
+}
+.ccs::-webkit-scrollbar {
+  display: none;
+}
+.cc {
+  --edge: color-mix(in oklab, var(--cover-tint, var(--accent)) 45%, var(--border));
+  --card: color-mix(in oklab, var(--cover-tint, var(--accent)) 16%, var(--surface));
+  position: relative;
+  container-type: inline-size;
+  scroll-snap-align: start;
+}
+.cc--1 {
+  --metal: #ffe39a, #e0a02f;
+  --ink: #2b1c00;
+}
+.cc--2 {
+  --metal: #f2f5fb, #a3adc2;
+  --ink: #1c2130;
+}
+.cc--3 {
+  --metal: #ffcfa8, #cf7f47;
+  --ink: #2d1404;
+}
+.cc__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--edge), 0 14px 30px -18px rgb(0 0 0 / 0.6);
+}
+.cc__pic {
+  position: relative;
+  flex: none;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+}
+.cc__pic > :not(.foil) {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+/* Down to the plain color of the card, so the text never lies on the picture. */
+.cc__pic::after {
+  content: '';
+  position: absolute;
+  inset-block: auto -1px;
+  inset-inline: 0;
+  block-size: 28%;
+  background: linear-gradient(to top, var(--card), transparent);
+}
+.cc__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: 0.125rem 0.875rem 0.875rem;
+}
+.cc__name {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cc .rk__sub,
+.cc .also__first {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.cc .also summary {
+  min-block-size: 1.5rem;
+}
+.cc .also__more {
+  background: color-mix(in oklab, var(--accent) 14%, var(--bg));
+}
+/* Upwards over the picture: below the card there is no room in the swiped row. */
+.cc .also__list {
+  inset-block: auto calc(100% + 0.25rem);
+  inset-inline: 0;
+  max-block-size: 10rem;
+}
+/* All scores on one line, whatever the names above them take. */
+.cc .tier {
+  margin-block-start: auto;
+}
+.cc :is(.rk__sub, .also) {
+  margin-block-end: 0.625rem;
+}
+@container (max-width: 11rem) {
+  .cc__body {
+    padding-inline: 0.625rem;
+  }
+  .cc__name {
+    font-size: var(--fs-md);
+  }
+  .cc .tier__label {
+    display: none;
+  }
+}
+/* The place, in gold, silver or bronze for the first three. */
+.cc__num {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-end-end-radius: var(--radius);
+  background: linear-gradient(160deg, var(--metal, var(--card), var(--card)));
+  color: var(--ink, var(--text));
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+@media (max-width: 47.99rem) and (hover: hover) and (pointer: fine) {
+  .ccs {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+}
+@media (min-width: 48rem) {
+  .ccs {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: visible;
+    margin: 0 0 1.5rem;
+    padding: 0;
+  }
+}
+@media (min-width: 66rem) {
+  .ccs {
+    gap: 1rem;
+  }
+}
+/* The line over the portraits: what they are, and the order to see them in. */
+.chars-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block: 0.5rem 1.25rem;
+}
+.chars-head .rk-rest {
+  margin: 0;
+}
+/* The ones without a score: round portraits, the title in one line, "+1" on the portrait's edge. */
 .chars {
   display: grid;
   align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
-  gap: 1.75rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
+  gap: 1.5rem 0.75rem;
   list-style: none;
+}
+@media (min-width: 40rem) {
+  .chars {
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    column-gap: 1rem;
+  }
 }
 .char {
   display: flex;
@@ -3522,8 +3705,8 @@ a.bars__label:hover .bars__name {
     transform: scale(1.07);
     box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--ring), 0 10px 28px color-mix(in oklch, var(--ring) 35%, transparent);
   }
-  .char:hover .char__full,
-  .char:has(:focus-visible) .char__full {
+  .char:hover:not(:has(.also[open])) .char__full,
+  .char:has(:focus-visible):not(:has(.also[open])) .char__full {
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -3537,11 +3720,10 @@ a.bars__label:hover .bars__name {
   text-align: center;
 }
 .char__from {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  display: block;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--text-2);
   font-size: var(--fs-xs);
   line-height: 1.35;
@@ -3623,15 +3805,28 @@ a.bars__label:hover .bars__name {
   list-style: none;
   text-align: start;
 }
-.char .also summary {
-  flex-direction: column;
-  gap: 0.25rem;
+/* On the lower right edge of the round portrait; the list opens under the whole entry. */
+.also--badge {
+  position: static;
 }
-.char .also__first {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.also--badge summary {
+  position: absolute;
+  inset-block-start: 3.75rem;
+  inset-inline-start: calc(50% + 1.125rem);
+  /* Easier to hit than the badge is large. */
+  padding: 0.25rem;
+}
+.also--badge .also__more {
+  background: color-mix(in oklab, var(--accent) 22%, var(--surface));
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.also--badge .also__list {
+  inset-inline: -0.75rem;
+}
+@media (min-width: 80rem) {
+  .also--badge .also__list {
+    inset-inline: -3.25rem;
+  }
 }
 .also__list li + li {
   border-block-start: 1px solid var(--border);
@@ -3647,7 +3842,7 @@ a.bars__label:hover .bars__name {
   cursor: pointer;
 }
 @media (pointer: coarse) {
-  .also summary {
+  .also:not(.also--badge) summary {
     padding-block: 0.25rem;
   }
   .also__list button {
@@ -4070,16 +4265,20 @@ a.bars__label:hover .bars__name {
 
 /* ── Motion: covers lift under the pointer; cards settle into place as they scroll in ── */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.top-item__cover, .watch-card__cover, .take__cover, .char__img, .tl-item__open),
+  :is(.top-item__cover, .watch-card__cover, .take__cover, .char__img, .cc__card, .tl-item__open),
   .list[data-view='grid'] .item__cover {
     transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
   }
   :is(.top-item, .watch-card, .take):hover :is(.top-item__cover, .watch-card__cover, .take__cover),
   .list[data-view='grid'] .item:hover .item__cover,
-  .char:hover .char__img,
   .tl-item__open:hover {
     transform: translateY(-3px);
     box-shadow: 0 12px 24px -14px rgb(0 0 0 / 0.55);
+  }
+  /* The best characters keep their shadow: painting such a large one anew in every frame costs
+     too much. Portraits have a hover of their own. */
+  .cc:hover .cc__card {
+    transform: translateY(-3px);
   }
   .tl-item__open:hover {
     transform: translateY(-3px) scale(1.06);
@@ -4269,6 +4468,36 @@ body::after {
   }
   .motion .takes.is-in :is(.take__bar, .take__me) {
     transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 70ms), translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 70ms);
+  }
+
+  /* The best characters: face down until they come into view, then turned over one after another. */
+  .motion :not(.is-dealt) > .ccs .cc {
+    perspective: 900px;
+  }
+  .motion :not(.is-dealt) > .ccs :is(.cc__card, .cc::before) {
+    backface-visibility: hidden;
+  }
+  .motion :not(.is-dealt) > .ccs .cc::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    outline: 1px solid oklch(0.62 0.12 305 / 0.7);
+    outline-offset: -0.75rem;
+    background:
+      radial-gradient(circle at 50% 50%, oklch(0.42 0.13 305), transparent 62%),
+      repeating-linear-gradient(45deg, oklch(0.27 0.06 300) 0 2px, transparent 2px 12px),
+      repeating-linear-gradient(-45deg, oklch(0.27 0.06 300) 0 2px, transparent 2px 12px),
+      oklch(0.2 0.045 300);
+  }
+  .motion :not(.is-in) > .ccs .cc__card {
+    rotate: y 180deg;
+  }
+  .motion .is-in:not(.is-dealt) > .ccs .cc::before {
+    rotate: y -180deg;
+  }
+  .motion .is-in:not(.is-dealt) > .ccs :is(.cc__card, .cc::before) {
+    transition: rotate 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) calc(0.1s + var(--i) * 120ms);
   }
 
   /* Tier list: right after switching to it, the rows come in one after another, top tier first. */

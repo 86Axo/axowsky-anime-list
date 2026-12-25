@@ -433,6 +433,17 @@ export function favoriteCharacters(items: ViewItem[]): FavoriteCharacter[] {
   return [...groups.values()].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || best(b) - best(a) || a.name.localeCompare(b.name));
 }
 
+/** The orders for the characters without a score: by their best title, by how many titles I picked them for, by name. */
+export type CharacterOrder = 'rated' | 'titles' | 'name';
+
+/** The characters without a score. They come in the order of `favoriteCharacters`, which also settles a tie. */
+export function unscoredCharacters(chars: FavoriteCharacter[], order: CharacterOrder = 'rated'): FavoriteCharacter[] {
+  const rest = chars.filter((c) => c.score === null);
+  if (order === 'titles') rest.sort((a, b) => b.items.length - a.items.length);
+  if (order === 'name') rest.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  return rest;
+}
+
 /** Every title with a best episode: the episodes I scored first, highest first, then by the title's own score. */
 export function bestEpisodes(items: ViewItem[]): ViewItem[] {
   return items
