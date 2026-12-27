@@ -1,4 +1,5 @@
 import type { MalInfo } from '../../src/lib/types';
+import { isAnime } from './check';
 import type { Candidate } from './match';
 
 const BASE = 'https://api.jikan.moe/v4';
@@ -56,7 +57,8 @@ export class JikanClient {
         if (res.ok) return (await res.json()) as T;
         lastError = `HTTP ${res.status}`;
         // 429 = rate limited, 5xx = Jikan or MAL hiccup: back off and retry.
-        if (res.status !== 429 && res.status < 500) throw new Error(`Jikan ${path}: HTTP ${res.status}`);
+        // Any other refusal: no use asking again tonight, but the rest of the sync goes on without Jikan.
+        if (res.status !== 429 && res.status < 500) throw new JikanUnavailableError(`Jikan ${path}: HTTP ${res.status}`);
         const retryAfter = Number(res.headers.get('retry-after'));
         const backoff = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** (attempt - 1);
         await sleep(Math.min(backoff, 60_000));
@@ -73,12 +75,13 @@ export class JikanClient {
     const params = new URLSearchParams({ q: query, limit: String(limit) });
     if (type) params.set('type', type);
     const res = await this.get<{ data?: JikanAnime[] }>(`/anime?${params}`);
-    return res?.data ?? [];
+    return Array.isArray(res?.data) ? res.data.filter(isAnime) : [];
   }
 
   async byId(id: number): Promise<JikanAnime | null> {
     const res = await this.get<{ data?: JikanAnime }>(`/anime/${id}`);
-    return res?.data ?? null;
+    // Only the title that was asked for: an answer about another one must not replace that one's data.
+    return res?.data && isAnime(res.data) && res.data.mal_id === id ? res.data : null;
   }
 }
 
@@ -95,13 +98,14 @@ export function parseDuration(raw: string | null | undefined): number | null {
 
 /** Year a Jikan entry started airing (MAL only fills `year` for seasonal shows). */
 export function jikanYear(a: JikanAnime): number | null {
-  const aired = a.aired?.from ? Number(a.aired.from.slice(0, 4)) : null;
+  const aired = typeof a.aired?.from === 'string' ? Number(a.aired.from.slice(0, 4) || NaN) : null;
   return a.year ?? (aired !== null && Number.isFinite(aired) ? aired : null);
 }
 
-/** Reduce a Jikan anime object to the fields the site uses. */
+/** Reduce a Jikan anime object to the fields the site uses. Their values are checked in check.ts. */
 export function toMalInfo(a: JikanAnime): MalInfo {
-  const names = (list: { name: string }[] | undefined) => (list ?? []).map((x) => x.name);
+  const names = (list: { name: string }[] | undefined): string[] =>
+    Array.isArray(list) ? list.map((x) => x?.name) : ((list ?? []) as string[]);
   return {
     id: a.mal_id,
     url: a.url ?? `https://myanimelist.net/anime/${a.mal_id}`,

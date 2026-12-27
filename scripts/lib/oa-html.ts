@@ -1,5 +1,6 @@
 import { mapStatus, mapType, parseProgress, parseScore } from '../../src/lib/status';
 import type { OaEntry } from '../../src/lib/types';
+import { cleanTitleText } from './check';
 
 export const USER_AGENT =
   'AxowskyAnimeListSync/1.0 (+https://github.com/86Axo/axowsky-anime-list; personal list sync, 1 request/day)';
@@ -36,7 +37,7 @@ export function parseOaListHtml(html: string): OaEntry[] {
 
     const titleCell = cells[2]!;
     const link = /<a\s+href="\/anime\/([^"]+)"[^>]*>([\s\S]*?)<\/a>/.exec(titleCell);
-    const title = link ? cellText(link[2]!) : '';
+    const title = link ? cleanTitleText(cellText(link[2]!)) : '';
     if (!title) continue;
     const added = /Dodane:\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})/.exec(titleCell);
     const { watched, total } = parseProgress(cellText(cells[5]!));

@@ -42,7 +42,7 @@ const text = (v: unknown, max: number): string | null => {
   const t = v.replace(/\s+/g, ' ').trim().slice(0, max);
   return t === '' ? null : t;
 };
-const int = (v: unknown, min: number, max: number): number | null =>
+export const int = (v: unknown, min: number, max: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
 
 const pad = (n: number) => String(n).padStart(2, '0');

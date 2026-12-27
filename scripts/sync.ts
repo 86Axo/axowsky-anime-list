@@ -4,8 +4,9 @@
  *   npm run sync               full run
  *   npm run sync -- --no-oa    skip the live list request, use the CSV / previous data
  *   npm run sync -- --offline  no network at all; rebuild from the CSV and the cache
+ *   npm run sync -- --accept-big-change  believe the live list even if a lot of it changed at once
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SITE } from '../src/config/site';
@@ -14,6 +15,7 @@ import { AniListClient, AniListUnavailableError, aniListToMalInfo, BATCH_SIZE, t
 import { dateFromCsvName, decodeCsv, parseOaCsv } from './lib/csv';
 import { JikanClient, JikanUnavailableError, jikanYear, toMalInfo, type JikanAnime } from './lib/jikan';
 import { jikanTypeParam, matchKey, normalizeTitle, pickBestMatch, searchQueries, shortenQuery, type MatchResult } from './lib/match';
+import { checkMalInfo, isMalId, listProblems } from './lib/check';
 import { buildEntries, mergeSources, type ResolvedMatch } from './lib/merge';
 import { fetchOaList } from './lib/oa-html';
 import { renderReport } from './lib/report';
@@ -73,6 +75,7 @@ interface SyncMeta {
 const args = new Set(process.argv.slice(2));
 const OFFLINE = args.has('--offline');
 const SKIP_OA = OFFLINE || args.has('--no-oa');
+const ACCEPT_BIG_CHANGE = args.has('--accept-big-change');
 
 const today = new Date().toISOString().slice(0, 10);
 const daysSince = (date: string): number => (Date.parse(today) - Date.parse(date)) / 86_400_000;
@@ -141,6 +144,7 @@ async function main(): Promise<void> {
     csvIsNew: csvFile !== null && csvFile.name !== meta?.lastCsv,
     html: htmlRows,
     previous: previousRows,
+    acceptBigChange: ACCEPT_BIG_CHANGE,
   });
   for (const n of merged.notes) console.log(`  note: ${n}`);
   console.log(`List source: ${merged.source} (${merged.entries.length} entries)`);
@@ -169,10 +173,19 @@ async function main(): Promise<void> {
     writeIfChanged(PATHS.cache, stableJson({ version: 1, matches: sortedRecord(cache.matches), anime: sortedRecord(cache.anime) }));
     cacheDirty = false;
   };
-  const storeAnime = (a: JikanAnime) => {
-    cache.anime[String(a.mal_id)] = { fetchedAt: today, data: toMalInfo(a) };
+  /** Values from outside that could not be right; the ones known before were kept. */
+  const wrong: string[] = [];
+  const store = (data: MalInfo) => {
+    const id = String(data.id);
+    cache.anime[id] = { fetchedAt: today, data: checkMalInfo(data, cache.anime[id]?.data, wrong) };
     cacheDirty = true;
   };
+  const storeAnime = (a: JikanAnime) => store(toMalInfo(a));
+  // What an earlier run saved goes through the same check, so an old bad value heals by itself.
+  for (const [id, kept] of Object.entries(cache.anime)) {
+    if (String(kept.data?.id) !== id || !isMalId(kept.data.id)) delete cache.anime[id];
+    else kept.data = checkMalInfo(kept.data, null, wrong);
+  }
   const guard = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
     if (jikanDown) return undefined;
     try {
@@ -258,8 +271,7 @@ async function main(): Promise<void> {
     const storeAniList = (m: AniListMedia) => {
       const existing = cache.anime[String(m.idMal)];
       if (existing && existing.data.source !== 'anilist') return; // never replace MAL data with backup data
-      cache.anime[String(m.idMal)] = { fetchedAt: today, data: aniListToMalInfo(m) };
-      cacheDirty = true;
+      store(aniListToMalInfo(m));
     };
     try {
       for (let i = 0; i < leftoverIds.length; i += 50) {
@@ -383,6 +395,9 @@ async function main(): Promise<void> {
   // ── 4. Dataset + report ───────────────────────────────────────────────────
   const entries: AnimeEntry[] = buildEntries(merged.entries, resolveMatch);
   const dataset: Dataset = { version: 1, entries };
+  if (wrong.length > 0) console.warn(`  Refused ${wrong.length} values that cannot be right (what was known before stays): ${wrong.slice(0, 10).join('; ')}`);
+  const problems = listProblems(entries);
+  if (problems.length > 0) throw new Error(`Nothing was written, the list would be damaged: ${problems.slice(0, 10).join('; ')}`);
   const records = new Map<string, MatchRecord>();
   for (const e of entries) {
     const rec = cache.matches[matchKey(e.title, e.type)];
@@ -429,6 +444,15 @@ async function main(): Promise<void> {
       `Dataset:        ${changed ? 'updated' : 'unchanged'}`,
     ].join('\n'),
   );
+  if (merged.refused) reportRefused(merged.refused);
+}
+
+/** Say it where I see it: the workflow ends red after the rest of its work, a run on my computer at once. */
+function reportRefused(reason: string): void {
+  const text = `The live list was not used: ${reason}. If the change is real, run the sync with --accept-big-change (on GitHub: Run workflow, and tick the box).`;
+  console.warn(`\n${text}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `refused=${text}\n`);
+  else process.exitCode = 1;
 }
 
 main().catch((err) => {

@@ -1,4 +1,5 @@
 import type { AnimeEntry, MalInfo, MatchConfidence, OaEntry } from '../../src/lib/types';
+import { rowProblems, shrunk } from './check';
 import { matchKey, normalizeTitle } from './match';
 
 export type ListSource = 'html' | 'csv' | 'previous';
@@ -12,32 +13,63 @@ export interface MergeInput {
   html: OaEntry[] | null;
   /** Entries from the previous data/anime.json (keeps slugs and dates the CSV lacks). */
   previous: OaEntry[] | null;
+  /** I looked at it: this big change of my list is real. */
+  acceptBigChange?: boolean;
 }
 
 export interface MergeResult {
   entries: OaEntry[];
   source: ListSource;
+  /** Why the live list was not believed, or null. */
+  refused: string | null;
   notes: string[];
 }
 
 /**
+ * What makes a live list hard to believe next to the previous one: a cut-off page or a changed
+ * layout looks like this, a day of mine does not. null when nothing does.
+ */
+export function bigChange(rows: OaEntry[], previous: OaEntry[]): string | null {
+  const odd = rows.filter((r) => rowProblems(r).length > 0).length;
+  if (odd > 0) return `${odd} titles in it have values that cannot be right`;
+  const byId = new Map(rows.flatMap((r) => (r.oaId === null ? [] : [[r.oaId, r] as const])));
+  const byTitle = new Map(rows.map((r) => [matchKey(r.title, r.type), r]));
+  let kept = 0;
+  let scored = 0;
+  let stillScored = 0;
+  let sameStatus = 0;
+  for (const p of previous) {
+    const now = (p.oaId === null ? undefined : byId.get(p.oaId)) ?? byTitle.get(matchKey(p.title, p.type));
+    if (!now) continue;
+    kept++;
+    if (now.status === p.status) sameStatus++;
+    if (p.score !== null) scored++;
+    if (p.score !== null && now.score !== null) stillScored++;
+  }
+  const before = previous.length;
+  if (shrunk(kept, before) || rows.length < before * 0.5) return `${before - kept} of ${before} titles are missing from it`;
+  if (rows.length > before * 2 + 50) return `it has ${rows.length} titles, the last one had ${before}`;
+  if (shrunk(stillScored, scored)) return `${scored - stillScored} of ${scored} titles lost their score`;
+  if (shrunk(sameStatus, kept)) return `${kept - sameStatus} of ${kept} titles changed their status`;
+  return null;
+}
+
+/**
  * Decide which source describes my list right now.
- * - The live page is always the newest, so it wins when it was fetched.
+ * - The live page is always the newest, so it wins when it was fetched (unless it changed too
+ *   much at once, see bigChange).
  * - Otherwise a CSV I just dropped in wins, borrowing slug / id / date added
  *   from the previous dataset, because the CSV has none of them.
  * - Otherwise the previous dataset is kept as is.
  */
-export function mergeSources({ csv, csvIsNew, html, previous }: MergeInput): MergeResult {
+export function mergeSources({ csv, csvIsNew, html, previous, acceptBigChange = false }: MergeInput): MergeResult {
   const notes: string[] = [];
-  const prevCount = previous?.length ?? 0;
+  let refused: string | null = null;
 
   if (html && html.length > 0) {
-    // A page that suddenly lists far fewer rows is more likely a partial response than a real purge.
-    if (prevCount > 0 && html.length < prevCount * 0.5) {
-      notes.push(`Live list had only ${html.length} rows (previously ${prevCount}); ignored as suspicious.`);
-    } else {
-      return { entries: dedupe(html, notes), source: 'html', notes };
-    }
+    refused = previous && previous.length > 0 && !acceptBigChange ? bigChange(html, previous) : null;
+    if (!refused) return { entries: dedupe(html, notes), source: 'html', refused, notes };
+    notes.push(`The live list is suspicious and was ignored: ${refused}.`);
   }
 
   if (csv && csv.length > 0 && (csvIsNew || !previous || previous.length === 0)) {
@@ -47,10 +79,10 @@ export function mergeSources({ csv, csvIsNew, html, previous }: MergeInput): Mer
       const old = known.get(matchKey(row.title, row.type));
       return old ? { ...row, oaId: old.oaId, slug: old.slug, addedAt: old.addedAt } : row;
     });
-    return { entries: dedupe(entries, notes), source: 'csv', notes };
+    return { entries: dedupe(entries, notes), source: 'csv', refused, notes };
   }
 
-  if (previous && previous.length > 0) return { entries: previous, source: 'previous', notes };
+  if (previous && previous.length > 0) return { entries: previous, source: 'previous', refused, notes };
   throw new Error('No list data: add a CSV export to data/import/ or let the live list fetch succeed.');
 }
 

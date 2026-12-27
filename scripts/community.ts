@@ -10,7 +10,8 @@
  * MyAnimeList scores come from Jikan and stay empty while Jikan is down. Until then the page
  * compares against AniList's community score instead: it is on the same 1–100 scale as mine,
  * and every AniList entry carries its MAL id. Eight small requests cover the whole list.
- * If AniList cannot be reached, the previous file is kept and the run still succeeds.
+ * If AniList cannot be reached, or answers with far less than before or with values that cannot be
+ * right, the previous file is kept and the run still succeeds.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +20,7 @@ import type { CommunityFile } from '../src/lib/community';
 import { joinSeries } from '../src/lib/series';
 import { SITE } from '../src/config/site';
 import { AniListClient } from './lib/anilist';
+import { communityProblems, shrunk } from './lib/check';
 
 const DATA = join(import.meta.dirname, '..', 'data');
 const PATH = join(DATA, 'community.json');
@@ -72,7 +74,9 @@ try {
   const links: [number, number][] = [];
   for (let i = 0; i < ids.length; i += 50) {
     for (const [id, r] of await client.communityScores(ids.slice(i, i + 50))) {
-      if (r.score !== null) scores[String(id)] = r.score;
+      // A score that cannot be right: the one known before stays.
+      const score = r.score === undefined ? previous?.scores[String(id)] : r.score;
+      if (score) scores[String(id)] = score;
       if (r.color) colors[String(id)] = r.color;
       if (r.airs.length > 0) airs[String(id)] = r.airs;
       for (const other of r.related) links.push([id, other]);
@@ -88,8 +92,12 @@ try {
     // Every id asked about, so a title AniList has no score for is not asked again every day.
     checked: Object.fromEntries(ids.map((id) => [String(id), true])),
   };
+  const before = Object.keys(previous?.scores ?? {}).filter((id) => file.checked[id]).length;
+  if (shrunk(Object.keys(scores).length, before)) throw new Error(`only ${Object.keys(scores).length} scores came back, there were ${before}`);
+  const problems = communityProblems(file);
+  if (problems.length > 0) throw new Error(`values that cannot be right: ${problems.slice(0, 5).join('; ')}`);
   writeFileSync(PATH, JSON.stringify(file, null, 2) + '\n');
   console.log(`Community scores: ${Object.keys(scores).length} of ${ids.length} titles (AniList, ${client.requests} requests).`);
 } catch (err) {
-  console.warn(`AniList could not be reached (${(err as Error).message}); keeping the previous community scores.`);
+  console.warn(`The community scores were not refreshed (${(err as Error).message}); keeping the previous ones.`);
 }

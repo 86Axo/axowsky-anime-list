@@ -48,7 +48,10 @@ export function initThemeToggle(): void {
       /* private mode or blocked storage: the choice lasts for this page view */
     }
     if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.startViewTransition(apply);
+      const { ready, finished } = document.startViewTransition(apply);
+      // On a very busy computer the browser gives the fade up; the theme is changed all the same.
+      ready.catch(() => {});
+      finished.catch(() => {});
     } else apply();
   });
   media.addEventListener('change', label);

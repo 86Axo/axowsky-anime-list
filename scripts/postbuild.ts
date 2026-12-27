@@ -1,13 +1,15 @@
 /**
  * Runs after `astro build`. Writes dist/_headers (Cloudflare Pages) with security
- * headers and a Content-Security-Policy. Inline scripts are allowed by hash, so
- * the policy never needs 'unsafe-inline' for scripts.
+ * headers and a Content-Security-Policy. My own inline script (src/layouts/Layout.astro) is
+ * allowed by hash, so the policy never needs 'unsafe-inline' for scripts. Any other script found
+ * in a built page did not come from the sources: the build stops.
  *
  * Also gives the list data an address that changes with its content (see below).
  */
 import { createHash } from 'node:crypto';
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { inlineScripts, ownInlineScripts } from './lib/inline-scripts';
 
 const dist = resolve('dist');
 
@@ -28,18 +30,19 @@ const homeHtml = readFileSync(home, 'utf8');
 if (!homeHtml.includes('href="/data.json"')) throw new Error('postbuild: the home page does not preload /data.json');
 writeFileSync(home, homeHtml.replace('href="/data.json"', `href="${dataPath}"`));
 
-const hashes = new Set<string>();
+const own = ownInlineScripts(readFileSync(resolve('src/layouts/Layout.astro'), 'utf8').replace(/\r\n/g, '\n'));
+if (own.length === 0) throw new Error('postbuild: the inline script of src/layouts/Layout.astro was not found');
 for (const file of htmlFiles(dist)) {
-  const html = readFileSync(file, 'utf8');
-  for (const m of html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g)) {
-    if (/type="application\/(ld\+)?json"/.test(m[1]!)) continue;
-    hashes.add(`'sha256-${createHash('sha256').update(m[2]!).digest('base64')}'`);
+  const foreign = inlineScripts(readFileSync(file, 'utf8')).find((code) => !own.includes(code));
+  if (foreign !== undefined) {
+    throw new Error(`postbuild: a script that is not from src/layouts/Layout.astro is in ${relative(dist, file)}: ${foreign.trim().slice(0, 120)}`);
   }
 }
+const hashes = own.map((code) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
 
 const csp = [
   "default-src 'self'",
-  `script-src 'self' ${[...hashes].join(' ')}`.trim(),
+  `script-src 'self' ${hashes.join(' ')}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://cdn.myanimelist.net https://s4.anilist.co",
   "font-src 'self'",
@@ -70,4 +73,4 @@ const headers = `/*
 `;
 
 writeFileSync(join(dist, '_headers'), headers);
-console.log(`postbuild: wrote dist/_headers (${hashes.size} inline script hash${hashes.size === 1 ? '' : 'es'})`);
+console.log(`postbuild: wrote dist/_headers (${hashes.length} inline script hash${hashes.length === 1 ? '' : 'es'})`);

@@ -52,6 +52,7 @@ You can also run it by hand: GitHub → Actions → *Sync anime list* → *Run w
 npm run sync               # full run
 npm run sync -- --no-oa    # do not contact OglądajAnime, use the CSV
 npm run sync -- --offline  # no network at all
+npm run sync -- --accept-big-change  # believe the live list even if a lot of it changed at once
 npm run community          # community scores, cover colors and series (weekly; add -- --force to refresh now)
 ```
 
@@ -60,6 +61,15 @@ Notes and hand-added titles are built into the page and the newest ones are load
 The daily workflow runs `npm run community` right after the sync. If AniList cannot be reached it keeps the previous file and the run still succeeds.
 
 The sync commits `data/anime.json` only when something changed, and then starts the deploy.
+
+**Nothing from outside is believed blindly** (`scripts/lib/check.ts`):
+
+- Every value from Jikan and AniList has to be of the right kind and in a sane range (a year, an episode count, a score, a cover from the two known image hosts). One that is not is refused and what was known before stays.
+- A live list in which more than a fifth of the titles is missing, has no score any more or has another status, or that is more than twice as long, is not used: yesterday's list stays. If you really changed that much, run the sync with `--accept-big-change` (on GitHub: *Run workflow* and tick the box).
+- Community scores that come back with a fifth of them missing are not used either.
+- Before the commit the tests run on the new data and the page is built from it. If that fails, yesterday's data is put back, so it can never stand in the way of the next deploys.
+
+In each case the rest of the run is finished (the copy of my notes, too), and a refused list or a failed build ends the workflow red, so GitHub sends an e-mail that says what was refused.
 
 Status mapping: Oglądam → Watching, Obejrzane → Completed, Planuje → Plan to Watch, Wstrzymane → On Hold, Porzucone → Dropped. OA's "Nie oglądam" (progress without a list status) becomes Completed when every episode is watched, otherwise On Hold.
 
@@ -147,10 +157,11 @@ For an older copy, take the file from an earlier commit first: `git show <commit
 ## If someone wants to break the site
 
 - **Writing** needs the signed session of the one GitHub account and a request from the site itself; both are checked on the server at every save (`server/auth.ts`).
-- **Text is never code.** Titles, notes and names from other services are escaped wherever they are shown, and the Content-Security-Policy allows no script that is not part of the build.
+- **Text is never code.** Titles, notes and names from other services are escaped wherever they are shown, and the Content-Security-Policy allows the site's own files and one known inline script (the theme, in `src/layouts/Layout.astro`). The build stops if it finds any other script in a page (`scripts/postbuild.ts`).
+- **Bad data from other services** cannot get into the page or block its updates, see [Updating the list](#updating-the-list).
 - **The database's daily limit.** Visitors get a copy of the notes that Cloudflare keeps for a minute (`server/public-read.ts`), so many requests cannot use up the rows the free plan allows per day. Signed in, you always see the database itself, and after a save the next visitor gets the new version.
 - **Old versions.** Every deployment stays online at an address of its own, with its old code. The Deploy workflow keeps the newest ten and deletes the rest (`scripts/prune-deployments.ts`).
-- **The Cloudflare token** is given only to the steps that talk to Cloudflare. Packages may not run programs while they are installed (`.npmrc`).
+- **The Cloudflare token** is given only to the steps that talk to Cloudflare. Packages may not run programs while they are installed (`.npmrc`), and the workflows may use only GitHub's own actions (a repository setting).
 - **What stays possible:** using up the 100,000 function calls a day. The page then shows the notes it was built with, the panel waits until midnight UTC, and nothing costs anything.
 - **To end every session at once** (a lost laptop), set a new `SESSION_SECRET`, see [Admin setup](#admin-setup-github-sign-in). Protect the GitHub and Cloudflare accounts with two-factor sign-in: whoever has the GitHub account has the panel.
 

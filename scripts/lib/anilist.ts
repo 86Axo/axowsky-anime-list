@@ -7,6 +7,7 @@
  * the sync replaces AniList data with MAL data entry by entry.
  */
 import type { MalInfo } from '../../src/lib/types';
+import { communityPoints, isAirDate, isMalId } from './check';
 import type { Candidate } from './match';
 
 const ENDPOINT = 'https://graphql.anilist.co';
@@ -127,12 +128,17 @@ interface CommunityMedia {
   airingSchedule?: { nodes: { episode: number; airingAt: number }[] | null } | null;
 }
 export interface CommunityInfo {
-  score: number | null;
+  /** null: AniList has none. undefined: it gave one that cannot be right. */
+  score: number | null | undefined;
   color: string | null;
   related: number[];
   /** The episodes still to come out, soonest first: number and time (unix seconds). */
   airs: [number, number][];
 }
+
+/** Entries that can be worked with: an object with a title object. */
+const usable = (list: AniListMedia[] | null | undefined): AniListMedia[] =>
+  (Array.isArray(list) ? list : []).filter((m) => m && typeof m.title === 'object' && m.title !== null && (m.idMal === null || isMalId(m.idMal)));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -186,7 +192,7 @@ export class AniListClient {
     if (titles.length === 0) return [];
     const variables = Object.fromEntries(titles.map((t, i) => [`s${i}`, t]));
     const data = await this.post<Record<string, { media: AniListMedia[] } | null>>(buildSearchQuery(titles.length), variables);
-    return titles.map((_, i) => data[`q${i}`]?.media ?? []);
+    return titles.map((_, i) => usable(data[`q${i}`]?.media));
   }
 
   /** Look entries up by MAL id (used for manual overrides). */
@@ -196,7 +202,7 @@ export class AniListClient {
       `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) { ${FIELDS} } } }`,
       { ids },
     );
-    return data.Page?.media ?? [];
+    return usable(data.Page?.media);
   }
 
   /**
@@ -216,19 +222,20 @@ export class AniListClient {
       { ids },
     );
     for (const m of data.Page?.media ?? []) {
-      const score = m.averageScore ?? m.meanScore;
-      if (m.idMal === null) continue;
-      const color = m.coverImage?.color ?? null;
+      const score = m?.averageScore ?? m?.meanScore;
+      if (!isMalId(m?.idMal)) continue;
+      const color = m.coverImage?.color;
       out.set(m.idMal, {
-        score: typeof score === 'number' && score > 0 ? score : null,
-        color: color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null,
+        score: score === null || score === undefined || score === 0 ? null : (communityPoints(score) ?? undefined),
+        color: typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : null,
         related: (m.relations?.edges ?? []).flatMap((e) =>
-          e.node?.type === 'ANIME' && e.node.idMal !== null && SAME_SERIES.has(e.relationType) ? [e.node.idMal] : [],
+          e?.node?.type === 'ANIME' && isMalId(e.node.idMal) && SAME_SERIES.has(e.relationType) ? [e.node.idMal] : [],
         ),
         airs: (m.airingSchedule?.nodes ?? [])
-          .filter((n) => Number.isInteger(n.episode) && Number.isInteger(n.airingAt))
-          .map((n): [number, number] => [n.episode, n.airingAt])
-          .sort((a, b) => a[1] - b[1]),
+          .map((n) => [n?.episode, n?.airingAt])
+          .filter(isAirDate)
+          .sort((a, b) => a[1] - b[1])
+          .slice(0, 25),
       });
     }
     return out;

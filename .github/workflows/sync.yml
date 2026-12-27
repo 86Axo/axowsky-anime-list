@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
+    inputs:
+      accept_big_change:
+        description: 'A large part of my list really changed: believe the live list'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -26,6 +31,7 @@ jobs:
       contents: write
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
+      refused: ${{ steps.check.outputs.refused || steps.sync.outputs.refused }}
     steps:
       # Without the token that may write: only the last step gets it.
       - uses: actions/checkout@v7
@@ -41,8 +47,11 @@ jobs:
 
       # Reads the newest CSV, asks OglądajAnime for my public list once (falls back to
       # the CSV if that is blocked), then fills in MAL data from Jikan through the cache.
+      # A list that lost or changed a large part at once is not believed: yesterday's stays and
+      # the last job says so.
       - name: Sync
-        run: npm run sync
+        id: sync
+        run: npm run sync -- ${{ inputs.accept_big_change && '--accept-big-change' || '' }}
 
       # The community's scores, to set mine against (AniList's while Jikan is down).
       # Refreshed weekly; if AniList is unreachable the previous file is kept.
@@ -54,8 +63,16 @@ jobs:
       - name: Back up my notes
         run: npm run backup
 
-      - name: Unit tests
-        run: npm test
+      # The new data must pass the tests and give a page. If it does not, yesterday's is put back,
+      # so it never stands in the way of the next builds; the copy of my notes is saved either way.
+      - name: Check the new data
+        id: check
+        env:
+          BAKE_ANNOTATIONS: '0'
+        run: |
+          if npm test && npm run build; then exit 0; fi
+          git checkout -- data ':(exclude)data/backup'
+          echo "refused=The page cannot be made from the new data, so yesterday's was kept. See the step \"Check the new data\"." >> "$GITHUB_OUTPUT"
 
       # No change, no commit. A commit is followed by the deploy job below.
       - name: Commit if the data changed
@@ -75,6 +92,21 @@ jobs:
             git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+  # Something was refused: a red run, so GitHub writes me an e-mail. Everything else is done by then.
+  attention:
+    needs: sync
+    if: needs.sync.outputs.refused != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: What was refused
+        env:
+          REFUSED: ${{ needs.sync.outputs.refused }}
+        run: |
+          echo "::error::$REFUSED"
+          exit 1
 
   # A push made with the built-in token does not start other workflows, so the deploy is called directly.
   deploy:

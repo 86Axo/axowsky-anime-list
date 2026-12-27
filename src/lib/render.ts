@@ -303,7 +303,7 @@ function episodeTicks(item: ViewItem): string {
     return `<span class="ticks" ${attrs}><span class="progress__track"><span class="progress__fill" style="inline-size:${pct}%"></span></span></span>`;
   }
   // Drawn by the styles from these numbers: an element per tick would be a thousand of them.
-  return `<span class="ticks ticks--each" style="--n:${item.total};--at:${item.watched}${best ? `;--best:${best}` : ''}" ${attrs}>${best ? '<i></i>' : ''}</span>`;
+  return `<span class="ticks ticks--each" style="--n:${Number(item.total)};--at:${Number(item.watched)}${best ? `;--best:${best}` : ''}" ${attrs}>${best ? '<i></i>' : ''}</span>`;
 }
 
 /** "airs Fri 1 Jan" for an episode that is not out yet (`now` in ms); empty when it is, or nobody knows. */
