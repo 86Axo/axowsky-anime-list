@@ -3,7 +3,7 @@ import { sanitizeAnnotation } from '../../src/lib/annotations';
 import { communityScore, type CommunityFile } from '../../src/lib/community';
 import { annotate, bestByGenre, canRankGenres, communityOf, computeStats, favoriteCharacters, gapStats, hotTakes, scoreGap, type ListItem } from '../../src/lib/model';
 import { editDistance, parseState, searchList, stateToQuery, DEFAULT_STATE } from '../../src/lib/query';
-import { renderCharacters, renderDetails, renderGenreBest, renderHotTakes, renderItems, renderStats, renderTierList } from '../../src/lib/render';
+import { genresMore, renderCharacters, renderDetails, renderGenreBest, renderGenreRest, renderHotTakes, renderItems, renderStats, renderTierList } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
@@ -143,27 +143,27 @@ describe('best by genre', () => {
       ],
       {},
     );
-    const groups = bestByGenre(view);
+    const { cards: groups, ...rest } = bestByGenre(view);
     expect(groups.map((g) => g.genre)).toEqual(['Action', 'Drama']);
     expect(groups[0]!.items.map((i) => i.title)).toEqual(['A1', 'A3', 'A4']);
     // A2 is in both genres. It shows once: Drama had its turn first, while Action still had a better one.
     expect(groups[1]!.items.map((i) => i.title)).toEqual(['D1', 'A2']);
     // The count is what the linked list will show: Plan to Watch titles included.
     expect(groups.map((g) => g.count)).toEqual([5, 2]);
-    const html = renderGenreBest(groups);
+    const html = renderGenreBest({ cards: groups, ...rest });
     // The genre name links to the list filtered by that genre.
     expect(html).toContain('<a class="gbest__open" href="?genre=Action#list" data-genre-link="Action">Action<span class="vh">: show all 5 in the list</span></a>');
     expect(html).toContain('<span class="gbest__count" aria-hidden="true">5 titles');
     expect(html).not.toContain('>P<');
     // My mean score, from the four Action titles I rated (90, 80, 70, 60), and how they spread.
     expect(groups[0]).toMatchObject({ mean: 75, rated: 4 });
-    expect(html).toContain('Mean score <strong>75.0</strong>');
+    expect(html).toContain('Mean<span class="gbest__word"> score</span> <strong>75.0</strong>');
     expect(html).toContain('aria-label="Scores of 4 titles by tier: S: 1 · A: 1 · B: 1 · C: 1"');
   });
 
   it('puts the tiers of the scores into bands: S+ alone, then a letter each, the low ones together', () => {
     const view = annotate([9.8, 9, 8.7, 8, 7, 5, 4, 2, 1].map((score, n) => item(`T${n}`, { score, genres: ['Action'] })), {});
-    const [action] = bestByGenre(view);
+    const [action] = bestByGenre(view).cards;
     expect(action!.spread.map((b) => `${b.name} ${b.count}`)).toEqual(['S+ 1', 'S 1', 'A 2', 'B 1', 'D 1', 'E or lower 3']);
     expect(action!.spread.reduce((n, b) => n + b.count, 0)).toBe(action!.rated);
   });
@@ -171,10 +171,58 @@ describe('best by genre', () => {
   it('can go by my mean score instead, leaving out genres with few rated titles', () => {
     const many = (genre: string, score: number, n: number) => Array.from({ length: n }, (_, i) => item(`${genre}${i}`, { score, genres: [genre] }));
     const view = annotate([...many('Common', 6, 12), ...many('Loved', 9, 10), ...many('Tiny', 10, 9)], {});
-    expect(bestByGenre(view).map((g) => g.genre)).toEqual(['Common', 'Loved', 'Tiny']);
-    expect(bestByGenre(view, 'rated').map((g) => g.genre)).toEqual(['Loved', 'Common']);
+    expect(bestByGenre(view).cards.map((g) => g.genre)).toEqual(['Common', 'Loved', 'Tiny']);
+    expect(bestByGenre(view, 'rated').cards.map((g) => g.genre)).toEqual(['Loved', 'Common']);
     expect(canRankGenres(view)).toBe(true);
     expect(canRankGenres(view.filter((i) => i.genres[0] === 'Tiny'))).toBe(false);
+  });
+
+  describe('with more genres than fit', () => {
+    // G0 has the most titles, G10 the fewest that still count; Few has fewer than ten.
+    const many = (genre: string, n: number, score: number, theirs: number | null) =>
+      Array.from({ length: n }, (_, i) => item(`${genre}-${i}`, { score, genres: [genre], community: theirs === null ? null : { score: theirs, source: 'anilist' } }));
+    const list = (theirs: number | null) => annotate([...Array.from({ length: 11 }, (_, g) => many(`G${g}`, 21 - g, g === 3 ? 9 : 6, theirs)).flat(), ...many('Few', 9, 10, theirs)], {});
+
+    it('shows seven and the comparison, or eight without community scores; the rest on request', () => {
+      const view = bestByGenre(list(70));
+      expect(view.shown).toBe(7);
+      expect(view.cards.map((g) => g.genre)).toEqual(Array.from({ length: 11 }, (_, g) => `G${g}`));
+      expect(genresMore(view, false)).toBe('Show 4 more genres');
+      expect(genresMore(view, true)).toBe('Show fewer');
+      const [some, all] = [renderGenreBest(view), renderGenreBest(view, true)];
+      const cards = (html: string) => html.match(/class="gbest"/g)?.length;
+      expect([cards(some), cards(all)]).toEqual([7, 11]);
+      // The comparison comes last and takes what the last row of four has left.
+      expect(some.indexOf('class="gcmp" style="--of4:1;--of3:2')).toBeGreaterThan(some.lastIndexOf('class="gbest"'));
+      expect(all).toContain('class="gcmp" style="--of4:1;--of3:1');
+      expect(all).toBe(renderGenreBest(view).replace(/<li class="gcmp".*$/, '') + renderGenreRest(view));
+
+      const plain = bestByGenre(list(null));
+      expect(plain).toMatchObject({ shown: 8, gaps: [] });
+      expect(renderGenreBest(plain)).not.toContain('gcmp');
+      expect(renderGenreBest(plain)).not.toContain('gbest__them');
+    });
+
+    it('puts my mean next to theirs, the kindest genre first', () => {
+      const view = bestByGenre(list(70));
+      expect(view.cards[0]).toMatchObject({ mean: 60, them: 70, gap: -10 });
+      expect(view.gaps.map((g) => [g.genre, g.gap]).slice(0, 3)).toEqual([['G3', 20], ['G0', -10], ['G1', -10]]);
+      const html = renderGenreBest(view);
+      expect(html).toContain('<span class="gbest__them">AniList <strong>70.0</strong></span>');
+      // From the common line, a third of the way from -10 to +20.
+      expect(html).toContain('--zero:33.3%');
+      expect(html).toContain('<i class="gcmp__bar gcmp__bar--up" style="inset-inline-start:33.3%;inline-size:66.7%"></i></span><span class="gcmp__gap">+20.0</span>');
+      expect(html).toContain('<i class="gcmp__bar gcmp__bar--down" style="inset-inline-start:0%;inline-size:33.3%"></i></span><span class="gcmp__gap">−10.0</span>');
+      expect(html).toContain('<a class="gcmp__row" href="?genre=G3#list" data-genre-link="G3" title="18 rated: my mean 90.0, AniList 70.0">');
+    });
+
+    it('lets the genres on the page pick before the others, so that they do not change', () => {
+      // One title in the first and the last genre: the first one keeps it.
+      const both = annotate([item('Both', { score: 10, genres: ['G0', 'G10'] })], {});
+      const { cards } = bestByGenre([...both, ...list(70)]);
+      expect(cards[0]!.items[0]!.title).toBe('Both');
+      expect(cards[10]!.items.map((i) => i.title)).not.toContain('Both');
+    });
   });
 });
 

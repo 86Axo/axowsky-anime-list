@@ -37,6 +37,7 @@ import {
   episodesNote,
   renderCharacters,
   renderEpisodes,
+  genresMore,
   renderGenreBest,
   renderHeroCovers,
   renderHotTakes,
@@ -88,6 +89,7 @@ const imageOrigins = [...new Set(items.flatMap((i) => (i.image ? [new URL(i.imag
 const hasCommunity = items.some((i) => communityOf(i) !== null);
 const communitySource = items.some((i) => communityOf(i)?.source === 'anilist') ? COMMUNITY_NAME.anilist : COMMUNITY_NAME.mal;
 const hasSeries = Object.keys((community as CommunityFile).series ?? {}).length > 0;
+const genres = bestByGenre(items);
 const takes = hotTakes(items);
 const characters = favoriteCharacters(items);
 const episodes = bestEpisodes(items);
@@ -257,7 +259,10 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
           <button class="tab" type="button" data-order="rated" aria-pressed="false" title="The genres with my highest mean score, from at least 10 rated titles">Rated highest</button>
         </div>
       </div>
-      <ul class="genres-best" id="genre-best" set:html={renderGenreBest(bestByGenre(items))} />
+      <ul class="genres-best" id="genre-best" set:html={renderGenreBest(genres)} />
+      <div class="rk-toggle" hidden={genres.cards.length <= genres.shown}>
+        <button class="btn" type="button" id="genres-toggle" aria-controls="genre-best" aria-expanded="false">{genresMore(genres, false)}</button>
+      </div>
     </section>
 
     {
