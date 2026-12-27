@@ -47,6 +47,7 @@ import {
   renderTierList,
   renderTop,
 } from '../lib/render';
+import type { AirDates } from '../lib/community';
 import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
 import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
@@ -66,14 +67,14 @@ initTitlesToggle();
 runOnlyOnScreen(ENDLESS_EFFECTS);
 
 sectionMenu(document.querySelector<HTMLElement>('.nav')!);
-// The status tabs and the filter by tier fade out at the right edge only while more of them is hidden there.
-for (const row of [$('status-tabs'), $('filter-tier')]) {
+// The status tabs, the filter by tier and the tabs of "Currently watching" fade out at the right edge only while more of them is hidden there.
+for (const row of [$('status-tabs'), $('filter-tier'), $('watch-tabs')]) {
   const hasMore = () => row.toggleAttribute('data-more', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
   row.addEventListener('scroll', hasMore, { passive: true });
   // Also reports once at the start, when the layout is known.
   if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(row);
 }
-// The arrows of "Currently watching" work at once; its tabs, and those of the genres, need the list.
+// The arrows of "Currently watching" work at once; its tabs and order, and the tabs of the genres, need the list.
 let listReady = false;
 const watching = watchingSection(() => (listReady ? items : []));
 const genreCards = genreSection(() => (listReady ? items : []));
@@ -98,6 +99,7 @@ interface ListData {
   annotations: AnnotationMap;
   entries?: unknown;
   series?: SeriesMap;
+  airs?: AirDates;
 }
 /** The list data. A hiccup is tried again quietly; after that a note at the bottom says so and offers another try. */
 async function loadData(): Promise<ListData> {
@@ -147,6 +149,7 @@ let entries: ManualEntry[] = sanitizeEntries(data.entries);
 const bakedEntries = entries;
 let items: ViewItem[] = annotate(mergeEntries(data.items, entries), annotations);
 listReady = true;
+watching.ready(data.airs ?? {});
 
 const state: ListState = parseState(new URLSearchParams(location.search));
 // "Group seasons" is remembered between visits; an address that says it (…?group=1) wins.

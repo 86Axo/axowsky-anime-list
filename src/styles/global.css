@@ -752,12 +752,11 @@ html[data-titles='en'] .t-en {
   padding-inline: 0.625rem;
 }
 .row-nav {
-  display: none;
+  display: flex;
   align-items: center;
   gap: 0.375rem;
 }
 .row-nav__page {
-  margin-inline-end: 0.375rem;
   color: var(--text-3);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
@@ -767,9 +766,20 @@ html[data-titles='en'] .t-en {
   opacity: 0.4;
   cursor: default;
 }
-@media (hover: hover) and (pointer: fine) {
-  .row-nav:not([hidden]) {
-    display: flex;
+@media (hover: none), (pointer: coarse) {
+  .row-nav .icon-btn {
+    display: none;
+  }
+}
+/* A phone: the tabs over the full width, below them the order and which page this is. */
+@media (max-width: 44.99rem) {
+  .watch__bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.625rem 1rem;
+  }
+  .watch__bar .tabs {
+    flex: 1 1 100%;
   }
 }
 .watch-row {

@@ -245,7 +245,8 @@ test('the shows I am watching: the same card for every one, tabs, and pages to t
         const [seen, total] = el.querySelector('.watch-card__left strong')!.textContent!.split(' / ').map(Number);
         const ticks = el.querySelector<HTMLElement>('.ticks--each')?.style;
         return (
-          el.querySelector('.watch-card__next span')!.textContent !== `Next: episode ${seen! + 1}` ||
+          // (After it, the day it airs, as long as it is not out.)
+          el.querySelector('.watch-card__next span')!.textContent!.split(' · ')[0] !== `Next: episode ${seen! + 1}` ||
           (ticks && (Number(ticks.getPropertyValue('--n')) !== total || Number(ticks.getPropertyValue('--at')) !== seen))
         );
       })
@@ -253,15 +254,20 @@ test('the shows I am watching: the same card for every one, tabs, and pages to t
   );
   expect(wrong).toEqual([]);
 
+  const at = page.locator('#watch-page');
+  await expect(at).toHaveText(/^1 \/ \d+$/);
   const [back, next] = [page.locator('#watch-nav [data-step="-1"]'), page.locator('#watch-nav [data-step="1"]')];
   if (info.project.name === 'mobile') {
     // A finger swipes the pages, and the next one peeks in from the edge without widening the page.
     await expect(next).toBeHidden();
     expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // The number says which page it is, up to the last one.
+    await row.evaluate((el) => el.scrollTo({ left: el.clientWidth * 0.9, behavior: 'instant' }));
+    await expect(at).toHaveText(/^2 \/ \d+$/);
+    await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+    await expect(at).toHaveText(/^(\d+) \/ \1$/);
   } else {
-    const at = page.locator('#watch-page');
-    await expect(at).toHaveText(/^1 \/ \d+$/);
     await expect(back).toHaveAttribute('aria-disabled', 'true');
     await next.click();
     await expect(at).toHaveText(/^2 \/ \d+$/);
@@ -282,8 +288,18 @@ test('the shows I am watching: the same card for every one, tabs, and pages to t
   await fresh.click();
   await expect(fresh).toHaveAttribute('aria-pressed', 'true');
   await expect(cards).toHaveCount(Number(await fresh.locator('.tab__count').innerText()));
-  expect(await cards.locator('.watch-card__next > span:first-child').evaluateAll((els) => [...new Set(els.map((el) => el.textContent))])).toEqual(['Next: episode 2']);
+  expect(await cards.locator('.watch-card__next > span:first-child').evaluateAll((els) => [...new Set(els.map((el) => el.textContent!.split(' · ')[0]))])).toEqual(['Next: episode 2']);
   expect(await row.evaluate((el) => el.scrollLeft)).toBe(0);
+
+  // The soonest finished come first; another order starts from the first page again.
+  const toGo = () => cards.locator('.watch-card__left').evaluateAll((els) => els.map((el) => Number(/(\d+) to go/.exec(el.textContent!)?.[1] ?? Infinity)));
+  expect((await toGo())[0]).toBeLessThanOrEqual(12);
+  await page.locator('#watch-order').selectOption('title');
+  const names = await cards.locator('.watch-card__title').evaluateAll((els) => els.map((el) => (el.querySelector('.t-ro') ?? el).textContent!));
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  // The tabs hold every title marked Watching between them.
+  const counts = await page.locator('#watch-tabs .tab:not([data-watch="nearly"]) .tab__count').allInnerTexts();
+  expect(counts.reduce((n, c) => n + Number(c), 0)).toBe(Number(await page.locator('.watch-card__more-num').innerText()));
 
   const title = await cards.first().locator('.watch-card__title').innerText();
   await cards.first().locator('.watch-card__title').click();

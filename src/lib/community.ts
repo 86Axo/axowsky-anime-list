@@ -16,6 +16,9 @@ export interface Community {
   source: CommunitySource;
 }
 
+/** MAL id → the episodes still to come out, soonest first: `[number, unix seconds]`. */
+export type AirDates = Record<string, number[][]>;
+
 export interface CommunityFile {
   /** `YYYY-MM-DD` of the last refresh. */
   updated: string;
@@ -26,6 +29,8 @@ export interface CommunityFile {
   colors?: Record<string, string>;
   /** MAL id → its series, for titles with other seasons on my list (see series.ts). */
   series?: SeriesMap;
+  /** MAL id → the episodes that were still to come out at the refresh. */
+  airs?: AirDates;
   /** Every MAL id asked about, including those AniList has no score for. */
   checked: Record<string, true>;
 }

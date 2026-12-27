@@ -208,12 +208,35 @@ describe('model', () => {
     expect(total).toBe(1);
   });
 
-  it('keeps shows past their first episode apart from those I only started, the latest first', () => {
-    const at = (title: string, watched: number, added: string) => item(title, { status: 'Watching', watched, added });
-    const shows = [at('tried', 1, '2026-05-02'), at('older', 3, '2026-01-01'), at('newer', 2, '2026-03-01'), at('tried before', 1, '2026-05-01')];
-    const { going, fresh } = watchGroups(annotate(shows, {}));
-    expect(going.map((i) => i.title)).toEqual(['newer', 'older']);
-    expect(fresh.map((i) => i.title)).toEqual(['tried', 'tried before']);
+  it('keeps shows past their first episode apart from those I only started, and those I have not', () => {
+    const at = (title: string, watched: number, total: number | null = 12) => item(title, { status: 'Watching', watched, total });
+    const shows = [at('tried', 1), at('two', 2), at('three', 3), at('tried a short one', 1, 6), at('not yet', 0), at('nobody knows', 0, null)];
+    const groups = watchGroups(annotate(shows, {}));
+    const titles = (t: 'going' | 'fresh' | 'none') => groups[t].map((i) => i.title);
+    expect(titles('going')).toEqual(['three', 'two']);
+    expect(titles('fresh')).toEqual(['tried a short one', 'tried']);
+    expect(titles('none')).toEqual(['not yet', 'nobody knows']);
+    // Every title marked Watching is in one of them.
+    expect(groups.going.length + groups.fresh.length + groups.none.length).toBe(groups.total);
+  });
+
+  it('orders the shows by the time still to watch, the community, the year or the title', () => {
+    const at = (title: string, extra: Partial<ListItem>) => item(title, { status: 'Watching', watched: 2, total: 12, ...extra });
+    const shows = annotate(
+      [
+        at('B long', { total: 24, year: 2026, community: { score: 70, source: 'anilist' } }),
+        at('C film-length', { watched: 10, duration: 120, year: null, community: null }),
+        at('A further', { watched: 14, total: 24, year: 2020, community: { score: 90, source: 'mal' } }),
+        at('D', { year: 2024, community: { score: 80, source: 'anilist' } }),
+      ],
+      {},
+    );
+    const by = (order?: 'left' | 'community' | 'year' | 'title') => watchGroups(shows, order).going.map((i) => i.title[0]).join('');
+    // 10 episodes each for A and D, and 240 minutes for C: the one with more behind it leads.
+    expect(by()).toBe('ACDB');
+    expect(by('community')).toBe('ADBC');
+    expect(by('year')).toBe('BDAC');
+    expect(by('title')).toBe('ABCD');
   });
 
   it('counts a show as nearly done with three episodes to go or fewer, the closest to its end first', () => {

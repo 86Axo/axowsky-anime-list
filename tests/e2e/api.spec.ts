@@ -608,6 +608,65 @@ test('the status of several titles changes at once, and back', async ({ browser,
   }
 });
 
+test('"+1" adds an episode straight from the list, several clicks at once, and takes them back', async ({ browser, request }) => {
+  const data = await (await request.get('/data.json')).json();
+  type Item = { key: string; title: string; status: string; watched: number; total: number | null };
+  const free = (i: Item) => data.items.filter((o: Item) => o.title.includes(i.title)).length === 1;
+  const show: Item = data.items.find((i: Item) => i.status === 'Watching' && i.watched > 1 && (i.total ?? 0) - i.watched > 3 && free(i));
+  const planned: Item = data.items.find((i: Item) => i.status === 'Plan to Watch' && (i.total ?? 0) > 1 && free(i));
+  const { headers, context, page, row, find, stored } = await panel(browser, request, show.title);
+  const saves: string[] = [];
+  page.on('request', (r) => r.method() === 'PUT' && saves.push(r.url()));
+  const count = row.locator('.adm-ep__n');
+  const [plus, undo] = [row.locator('.adm-ep__plus'), row.locator('[data-ep="undo"]')];
+  const at = (n: number, i = show) => `${n} / ${i.total}`;
+  try {
+    await request.put(await urlOf(request, show.title), { data: { review: 'Stays.' }, headers });
+    await find(show.title);
+    await expect(count).toHaveText(at(show.watched));
+    await expect(undo).toBeHidden();
+
+    // Three clicks show at once and are one save; the notes around them stay.
+    for (let i = 0; i < 3; i++) await plus.click();
+    await expect(count).toHaveText(at(show.watched + 3));
+    await expect(undo).toHaveText('Undo +3');
+    await expect.poll(async () => (await stored())?.progress?.watched).toBe(show.watched + 3);
+    expect(saves).toHaveLength(1);
+    expect((await stored()).review).toBe('Stays.');
+    // The row stays closed, and its editor starts from the new number.
+    await expect(page.locator('.adm-form:visible')).toHaveCount(0);
+    await row.locator('.adm-row__head').click();
+    await expect(row.locator('[name="watched"]')).toHaveValue(String(show.watched + 3));
+
+    await undo.click();
+    await expect(count).toHaveText(at(show.watched));
+    await expect.poll(async () => (await stored())?.progress).toBeNull();
+    await expect(row.locator('[name="watched"]')).toHaveValue(String(show.watched));
+    await expect(undo).toBeHidden();
+
+    // Seen to the end: Completed, with nothing more to add. The first episode of a planned title starts it.
+    for (let i = show.watched; i < show.total!; i++) await plus.click();
+    await expect(plus).toBeHidden();
+    await expect(row.locator('.adm-row__meta')).toContainText('Completed');
+    await undo.click();
+    await expect(row.locator('.adm-row__meta')).toContainText('Watching');
+    await page.locator('#adm-search').fill(planned.title);
+    await expect(row).toHaveCount(1);
+    await plus.click();
+    await expect(row.locator('.adm-row__meta')).toContainText('Watching');
+    await expect(count).toHaveText(at(planned.watched + 1, planned));
+
+    // Not saved: said in the row, and the number goes back to what is stored.
+    await context.route('**/api/annotations/*', (route) => route.fulfill({ status: 500, json: { error: 'no luck' } }));
+    await plus.click();
+    await expect(row.locator('.adm-row__problem')).toHaveText('Not saved: no luck');
+    await expect(count).toHaveText(at(planned.watched + 1, planned));
+  } finally {
+    await Promise.all([show, planned].map(async (i) => request.delete(await urlOf(request, i.title), { headers })));
+    await context.close();
+  }
+});
+
 test('characters and episodes can be scored from one list', async ({ browser, request }) => {
   const cookie = await sessionCookie(E2E.adminGithubId);
   const headers = { Origin: origin, Cookie: cookie };

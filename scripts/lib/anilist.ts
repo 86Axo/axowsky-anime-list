@@ -124,11 +124,14 @@ interface CommunityMedia {
   meanScore: number | null;
   coverImage: { color: string | null } | null;
   relations: { edges: { relationType: string; node: { idMal: number | null; type: string } | null }[] } | null;
+  airingSchedule?: { nodes: { episode: number; airingAt: number }[] | null } | null;
 }
 export interface CommunityInfo {
   score: number | null;
   color: string | null;
   related: number[];
+  /** The episodes still to come out, soonest first: number and time (unix seconds). */
+  airs: [number, number][];
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -198,8 +201,8 @@ export class AniListClient {
 
   /**
    * AniList's community score (0–100) for up to 50 MAL ids (the weighted average where there is
-   * one, else the plain mean), the main color of each cover as AniList gives it (#rrggbb), and the
-   * MAL ids of the other parts of the same series.
+   * one, else the plain mean), the main color of each cover as AniList gives it (#rrggbb), the
+   * MAL ids of the other parts of the same series, and when its next episodes come out.
    */
   async communityScores(ids: number[]): Promise<Map<number, CommunityInfo>> {
     const out = new Map<number, CommunityInfo>();
@@ -208,6 +211,7 @@ export class AniListClient {
       `query ($ids: [Int]) { Page(perPage: 50) { media(idMal_in: $ids, type: ANIME) {
         idMal averageScore meanScore coverImage { color }
         relations { edges { relationType(version: 2) node { idMal type } } }
+        airingSchedule(notYetAired: true, perPage: 25) { nodes { episode airingAt } }
       } } }`,
       { ids },
     );
@@ -221,6 +225,10 @@ export class AniListClient {
         related: (m.relations?.edges ?? []).flatMap((e) =>
           e.node?.type === 'ANIME' && e.node.idMal !== null && SAME_SERIES.has(e.relationType) ? [e.node.idMal] : [],
         ),
+        airs: (m.airingSchedule?.nodes ?? [])
+          .filter((n) => Number.isInteger(n.episode) && Number.isInteger(n.airingAt))
+          .map((n): [number, number] => [n.episode, n.airingAt])
+          .sort((a, b) => a[1] - b[1]),
       });
     }
     return out;

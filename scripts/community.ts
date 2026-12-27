@@ -1,7 +1,8 @@
 /**
  * Community scores for comparing my ratings with everyone else's, each cover's main color
- * (AniList provides it; the Top 10 podium tints its steps with it), and which titles are seasons
- * of one series (for "Group seasons" in the list).
+ * (AniList provides it; the Top 10 podium tints its steps with it), which titles are seasons
+ * of one series (for "Group seasons" in the list), and when the next episodes of a show that is
+ * still coming out are due (for "Currently watching").
  *
  *   npm run community            refresh when the file is older than a week or new titles appeared
  *   npm run community -- --force refresh now
@@ -58,7 +59,7 @@ const age = previous ? (Date.parse(today) - Date.parse(previous.updated)) / 86_4
 const known = new Set(Object.keys(previous?.checked ?? {}).map(Number));
 const missing = ids.filter((id) => !known.has(id));
 
-if (!FORCE && age < REFRESH_DAYS && missing.length === 0 && previous?.series) {
+if (!FORCE && age < REFRESH_DAYS && missing.length === 0 && previous?.series && previous.airs) {
   console.log(`Community scores are ${Math.round(age)} days old and cover every title; nothing to do.`);
   process.exit(0);
 }
@@ -67,11 +68,13 @@ try {
   const client = new AniListClient();
   const scores: Record<string, number> = {};
   const colors: Record<string, string> = {};
+  const airs: Record<string, [number, number][]> = {};
   const links: [number, number][] = [];
   for (let i = 0; i < ids.length; i += 50) {
     for (const [id, r] of await client.communityScores(ids.slice(i, i + 50))) {
       if (r.score !== null) scores[String(id)] = r.score;
       if (r.color) colors[String(id)] = r.color;
+      if (r.airs.length > 0) airs[String(id)] = r.airs;
       for (const other of r.related) links.push([id, other]);
     }
   }
@@ -81,6 +84,7 @@ try {
     scores,
     colors,
     series: joinSeries(links, ids),
+    airs,
     // Every id asked about, so a title AniList has no score for is not asked again every day.
     checked: Object.fromEntries(ids.map((id) => [String(id), true])),
   };

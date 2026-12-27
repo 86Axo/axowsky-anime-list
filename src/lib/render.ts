@@ -5,7 +5,7 @@
  * Every value that comes from data goes through esc().
  */
 import { PERFECT_LABEL, PERFECT_SCORE, tierById, tierFor, TIERS, TOP_TIER_ID } from '../config/rating';
-import { COMMUNITY_NAME } from './community';
+import { COMMUNITY_NAME, type AirDates } from './community';
 import {
   communityOf,
   episodesLeft,
@@ -22,7 +22,7 @@ import {
   type HotTakes,
   type Stats,
   type ViewItem,
-  type WatchGroups,
+  type WatchOrder,
 } from './model';
 import { statusSlug, type ListHead } from './query';
 import { STATUSES } from './types';
@@ -284,10 +284,10 @@ const plural = (n: number, one: string): string => `${fmt(n)} ${one}${n === 1 ? 
 /** "2 h 48 min", "24 min". */
 const minutesText = (min: number): string => [min >= 60 ? `${Math.floor(min / 60)} h` : '', min % 60 ? `${min % 60} min` : ''].filter(Boolean).join(' ');
 
-/** What is still to see in the shows on the go: "304 episodes · 123 h left". */
-export function watchNote({ going }: WatchGroups): string {
-  const left = going.reduce((n, i) => n + (episodesLeft(i) ?? 0), 0);
-  const hours = Math.round(going.reduce((n, i) => n + (episodesLeft(i) ?? 0) * (i.duration ?? 24), 0) / 60);
+/** What is still to see in the shows of a tab: "304 episodes · 123 h left". */
+export function watchNote(shown: ViewItem[]): string {
+  const left = shown.reduce((n, i) => n + (episodesLeft(i) ?? 0), 0);
+  const hours = Math.round(shown.reduce((n, i) => n + (episodesLeft(i) ?? 0) * (i.duration ?? 24), 0) / 60);
   return left === 0 ? 'In progress' : `${plural(left, 'episode')}${hours > 0 ? ` · ${hours} h` : ''} left`;
 }
 
@@ -306,8 +306,29 @@ function episodeTicks(item: ViewItem): string {
   return `<span class="ticks ticks--each" style="--n:${item.total};--at:${item.watched}${best ? `;--best:${best}` : ''}" ${attrs}>${best ? '<i></i>' : ''}</span>`;
 }
 
-/** The shows of one tab, all on the same kind of card; the last one leads to every title marked Watching. */
-export function renderWatching(shown: ViewItem[], totalWatching: number): string {
+/** "airs Fri 1 Jan" for an episode that is not out yet (`now` in ms); empty when it is, or nobody knows. */
+export function airsText(item: Pick<ViewItem, 'malId' | 'watched'>, airs: AirDates, now: number): string {
+  const at = (item.malId !== null ? airs[String(item.malId)] : undefined)?.find(([episode]) => episode === item.watched + 1)?.[1];
+  if (at === undefined || at * 1000 <= now) return '';
+  const day = (ms: number): string => new Date(ms).toDateString();
+  const when = new Date(at * 1000);
+  if (day(+when) === day(now)) return `airs today at ${when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  if (day(+when) === day(now + 86_400_000)) return 'airs tomorrow';
+  return `airs ${when.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`;
+}
+
+/** The first line of a card: the next episode, when it airs, and what the cards are ordered by if they do not say it anyway. */
+export function watchNext(item: ViewItem, order: WatchOrder, airs: AirDates, now: number): string {
+  const c = order === 'community' ? communityOf(item) : null;
+  const by = c ? `${COMMUNITY_NAME[c.source]} ${c.score}` : order === 'year' && item.year ? String(item.year) : '';
+  return [item.total === 1 ? item.type : `Next: episode ${item.watched + 1}`, airsText(item, airs, now), by].filter(Boolean).join(' · ');
+}
+
+/**
+ * The shows of one tab, all on the same kind of card; the last one leads to every title marked
+ * Watching. `airs` is left out at build time: the dates are in the reader's own time zone.
+ */
+export function renderWatching(shown: ViewItem[], totalWatching: number, order: WatchOrder = 'left', airs: AirDates = {}, now = Date.now()): string {
   if (shown.length === 0) return `<li class="watch-empty">Nothing in progress right now.</li>`;
   const cards = shown.map((item) => {
     const left = episodesLeft(item);
@@ -315,7 +336,7 @@ export function renderWatching(shown: ViewItem[], totalWatching: number): string
       `<li class="${marks(item, 'watch-card')}"${tintStyle(item)}>` +
       `<div class="watch-card__cover">${cover(item)}${ribbon(item)}${ring(item)}</div>` +
       `<div class="watch-card__body">` +
-      `<p class="watch-card__next"><span>Next: episode ${item.watched + 1}</span>${scoreChip(item.final)}</p>` +
+      `<p class="watch-card__next"><span>${esc(watchNext(item, order, airs, now))}</span>${scoreChip(item.final)}</p>` +
       `<p class="watch-card__line"><button class="watch-card__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
       episodeTicks(item) +
       `<p class="watch-card__left"><strong>${esc(progressText(item))}</strong>${left === null ? '' : ` · ${left} to go${item.duration ? ` · ${minutesText(left * item.duration)}` : ''}`}</p>` +

@@ -417,6 +417,20 @@ describe('AniList backup', () => {
     const fakeFetch = (async () => new Response('nope', { status: 400 })) as typeof fetch;
     await expect(new AniListClient(fakeFetch).searchMany(['x'])).rejects.toBeInstanceOf(AniListUnavailableError);
   });
+
+  it('reads the community score, and which episodes are still to come out, the soonest first', async () => {
+    const media = (idMal: number, extra: object) => ({ idMal, averageScore: 80, meanScore: 79, coverImage: { color: '#AABBCC' }, relations: { edges: [] }, ...extra });
+    const answer = [
+      media(1, { airingSchedule: { nodes: [{ episode: 9, airingAt: 1767900000 }, { episode: 8, airingAt: 1767300000 }] } }),
+      media(2, { averageScore: null, airingSchedule: { nodes: [] } }),
+      media(3, { airingSchedule: null }),
+    ];
+    const fakeFetch = (async () => new Response(JSON.stringify({ data: { Page: { media: answer } } }), { status: 200 })) as typeof fetch;
+    const info = await new AniListClient(fakeFetch).communityScores([1, 2, 3]);
+    expect(info.get(1)).toEqual({ score: 80, color: '#aabbcc', related: [], airs: [[8, 1767300000], [9, 1767900000]] });
+    expect(info.get(2)).toMatchObject({ score: 79, airs: [] });
+    expect(info.get(3)!.airs).toEqual([]);
+  });
 });
 
 describe('catalogue decorations, years and naming variants', () => {

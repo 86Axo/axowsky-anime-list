@@ -238,25 +238,37 @@ export const topRated = (items: ViewItem[], n = 10): ViewItem[] => rankRated(ite
 
 /**
  * Shows I am part-way through, for the tabs of "Currently watching". One watched episode is often
- * just a title I meant to try, so those are apart from the shows I am really following. Each group
- * starts with the most recently added, the nearly done ones with the fewest episodes to go.
+ * just a title I meant to try, so those are apart from the shows I am really following, and so are
+ * the ones without a single episode seen. By default the soonest finished comes first.
  */
-export function watchGroups(items: ViewItem[]): WatchGroups {
+export function watchGroups(items: ViewItem[], order: WatchOrder = 'left'): WatchGroups {
   const watching = items.filter((i) => i.status === 'Watching');
-  const partial = watching
-    .filter((i) => i.watched > 0 && (i.total === null || i.watched < i.total))
-    .sort((a, b) => cmpAddedDesc(a, b) || a.title.localeCompare(b.title));
-  const going = partial.filter((i) => i.watched > 1);
+  const open = watching.filter((i) => i.total === null || i.watched < i.total).sort(WATCH_ORDER[order]);
+  const going = open.filter((i) => i.watched > 1);
   return {
     going,
-    nearly: going.filter((i) => (episodesLeft(i) ?? Infinity) <= NEARLY_DONE).sort((a, b) => episodesLeft(a)! - episodesLeft(b)!),
-    fresh: partial.filter((i) => i.watched === 1),
+    nearly: going.filter((i) => (episodesLeft(i) ?? Infinity) <= NEARLY_DONE),
+    fresh: open.filter((i) => i.watched === 1),
+    none: open.filter((i) => i.watched === 0),
     total: watching.length,
   };
 }
-export type WatchTab = 'going' | 'nearly' | 'fresh';
+export type WatchTab = 'going' | 'nearly' | 'fresh' | 'none';
+export type WatchOrder = 'left' | 'community' | 'year' | 'title';
+/** Minutes still to see (a usual episode where the length is not known); Infinity without an end in sight. */
+const minutesLeft = (i: ViewItem): number => (i.total === null ? Infinity : episodesLeft(i)! * (i.duration ?? 24));
+/** Biggest first; -1 for what is not known. */
+const desc = (a: number, b: number): number => b - a;
+const byTitle = (a: ViewItem, b: ViewItem): number => a.title.localeCompare(b.title);
+const WATCH_ORDER: Record<WatchOrder, (a: ViewItem, b: ViewItem) => number> = {
+  // With as much left in both, the longer show is the one I am further through.
+  left: (a, b) => (minutesLeft(a) === minutesLeft(b) ? b.watched - a.watched : minutesLeft(a) - minutesLeft(b)) || byTitle(a, b),
+  community: (a, b) => desc(communityOf(a)?.score ?? -1, communityOf(b)?.score ?? -1) || byTitle(a, b),
+  year: (a, b) => desc(a.year ?? -1, b.year ?? -1) || byTitle(a, b),
+  title: byTitle,
+};
 export interface WatchGroups extends Record<WatchTab, ViewItem[]> {
-  /** Everything marked Watching, also what has not been started or is seen to the end. */
+  /** Everything marked Watching. */
   total: number;
 }
 /** With this many episodes to go, or fewer, a show counts as nearly done. */

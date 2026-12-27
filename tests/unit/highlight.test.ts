@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isEmptyAnnotation, sanitizeAnnotation } from '../../src/lib/annotations';
 import { annotate, drawPool, watchGroups, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE } from '../../src/lib/query';
-import { renderHeroCovers, renderItem, renderTop, renderWatching, tierBadge, watchNote } from '../../src/lib/render';
+import { airsText, renderHeroCovers, renderItem, renderTop, renderWatching, tierBadge, watchNote } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
@@ -92,10 +92,33 @@ describe('the watching cards', () => {
     expect(renderWatching([open!], 1)).not.toContain('to go');
   });
 
-  it('come under a line with what is still to see in the shows on the go', () => {
-    const shows = [at('A'), at('B', { watched: 11 }), at('Only tried', { watched: 1 })];
-    expect(watchNote(watchGroups(annotate(shows, {})))).toBe('9 episodes · 4 h left');
-    expect(watchNote(watchGroups([]))).toBe('In progress');
+  it('come under a line with what is still to see in the shows of their tab', () => {
+    const { going, fresh } = watchGroups(annotate([at('A'), at('B', { watched: 11 }), at('Only tried', { watched: 1 })], {}));
+    expect(watchNote(going)).toBe('9 episodes · 4 h left');
+    expect(watchNote(fresh)).toBe('11 episodes · 4 h left');
+    expect(watchNote([])).toBe('In progress');
+  });
+
+  it('say when the next episode airs, as long as it is not out', () => {
+    const now = new Date(2026, 11, 27, 12).getTime();
+    const day = (n: number, hour = 18) => new Date(2026, 11, 27 + n, hour, 30).getTime() / 1000;
+    const text = (episode: number, at: number) => airsText({ malId: 5, watched: 4 }, { 5: [[episode, at]] }, now);
+    expect(text(5, day(5))).toBe('airs Fri 1 Jan');
+    expect(text(5, day(1))).toBe('airs tomorrow');
+    expect(text(5, day(0))).toBe('airs today at 18:30');
+    // Out already, or it is a later episode that is still to come.
+    expect(text(5, day(0, 9))).toBe('');
+    expect(text(6, day(5))).toBe('');
+    expect(airsText({ malId: null, watched: 4 }, { 5: [[5, day(5)]] }, now)).toBe('');
+    const [show] = annotate([at('Show', { malId: 5 })], {});
+    expect(renderWatching([show!], 1, 'left', { 5: [[5, day(5)]] }, now)).toContain('<span>Next: episode 5 · airs Fri 1 Jan</span>');
+  });
+
+  it('say what they are ordered by, and call a film a film', () => {
+    const [show, film] = annotate([at('Show', { year: 2024, community: { score: 81, source: 'anilist' } }), at('Film', { type: 'Movie', total: 1, watched: 0 })], {});
+    expect(renderWatching([show!], 1, 'community')).toContain('<span>Next: episode 5 · AniList 81</span>');
+    expect(renderWatching([show!], 1, 'year')).toContain('<span>Next: episode 5 · 2024</span>');
+    expect(renderWatching([film!], 1)).toContain('<span>Movie</span>');
   });
 });
 

@@ -223,7 +223,7 @@ async function patchAnnotation(item: ListItem, change: Partial<Annotation>, fits
 
 // Leaving with unsaved changes asks first.
 window.addEventListener('beforeunload', (e) => {
-  if (list.querySelector('.adm-row[data-unsaved]') || touched.size > 0 || picked || pickEdits.size > 0 || bulkBusy) e.preventDefault();
+  if (list.querySelector('.adm-row[data-unsaved]') || touched.size > 0 || picked || pickEdits.size > 0 || bulkBusy || countsUnsaved()) e.preventDefault();
 });
 
 function setStatus(node: HTMLElement, text: string, kind: 'ok' | 'error' | 'dirty' | '' = ''): void {
@@ -331,6 +331,13 @@ function updateHead(item: ListItem): void {
   if (progressInEffect(item)) add('own progress');
   for (const why of toCheck(item)) marks.append(el('span', 'adm-mark adm-mark--check', `⚠ ${why}`));
   row.querySelector('.adm-row__meta')!.textContent = metaLine(item);
+  // Changed elsewhere since (in the editor, or with many others): there is nothing left to undo.
+  const c = counted.get(item.key);
+  if (c && !c.saving && !sameProgress(c.stored, shownProgress(item))) {
+    clearTimeout(c.timer);
+    counted.delete(item.key);
+  }
+  updateCount(item);
 }
 
 /** Every tag in use, most used first: offered as one-click suggestions. */
@@ -918,7 +925,17 @@ function buildRow(item: ListItem): HTMLLIElement {
   text.append(titleEl('adm-row__title', item));
   text.append(el('span', 'adm-row__meta', metaLine(item)));
   head.append(thumb, text, el('span', 'adm-row__marks'), el('span', 'adm-row__chevron'));
-  li.append(tick, head);
+  const ep = el('span', 'adm-ep');
+  const undo = el('button', 'group-btn', 'Undo');
+  const plus = el('button', 'btn adm-ep__plus', '+1');
+  undo.type = plus.type = 'button';
+  undo.dataset.ep = 'undo';
+  plus.setAttribute('aria-label', `+1 episode of ${item.title}`);
+  plus.title = 'One more episode watched';
+  plus.disabled = !canSave;
+  ep.append(undo, el('span', 'adm-ep__n'), plus);
+  li.dataset.key = item.key;
+  li.append(tick, head, ep, el('p', 'adm-row__problem'));
 
   head.addEventListener('click', () => {
     if (selecting) return tick.click();
@@ -956,7 +973,11 @@ function applyFilter(): void {
     const show =
       row.hasAttribute('data-dirty') ||
       (tokens.every((t) => hay.includes(t)) &&
-        (!status || (status === 'barely' ? now.status === 'Watching' && now.watched <= 1 : now.status === status)) &&
+        (!status || (status === 'going'
+          ? now.status === 'Watching' && now.watched > 1
+          : status === 'barely'
+            ? now.status === 'Watching' && now.watched <= 1
+            : now.status === status)) &&
         (!onlyAnnotated.checked || hasNotes(current(item))) &&
         (!onlyToCheck.checked || toCheck(item).length > 0) &&
         // The row I am scoring in stays until I close it, so that it does not vanish at "Save".
@@ -967,12 +988,110 @@ function applyFilter(): void {
   }
   $('adm-none').hidden = visible > 0;
   $('adm-count').textContent = `${visible} of ${items.length} shown`;
+  refreshSummary();
+  refreshBulk();
+}
+
+/** The numbers over the list. */
+function refreshSummary(): void {
   const noted = items.filter((i) => hasNotes(current(i))).length;
   $('adm-summary').textContent = `${items.length} titles · ${noted} with notes`;
   $('adm-tocheck-count').textContent = `(${items.filter((i) => toCheck(i).length > 0).length})`;
   $('adm-unscored-count').textContent = `(${items.filter((i) => picksToScore(current(i))).length})`;
-  refreshBulk();
 }
+
+/** Save a title's status and episodes: in its own entry when I added it by hand, else in its notes. */
+async function storeProgress(item: ListItem, to: Progress): Promise<void> {
+  const entry = item.manual ? entries.find((e) => e.malId === item.malId) : undefined;
+  if (entry) {
+    const stored = await putEntry({ ...entry, ...to });
+    entries = entries.map((e) => (e.malId === stored.malId ? stored : e));
+  } else await patchAnnotation(item, { progress: progressNote(item, to) });
+}
+
+// ── One more episode ─────────────────────────────────────────────────────────
+
+/**
+ * What "+1" counted: `from` is where the title stood before the first click, `to` where it stands
+ * now, `stored` what the database said when I last looked. Several clicks in a row are one save,
+ * and one "Undo" takes them all back.
+ */
+const counted = new Map<string, { from: Progress; to: Progress; stored: Progress; timer: ReturnType<typeof setTimeout> | undefined; saving: boolean }>();
+const COUNT_PAUSE_MS = 600;
+const sameProgress = (a: Progress, b: Progress): boolean => a.status === b.status && a.watched === b.watched;
+/** Clicks not in the database yet. */
+const countsUnsaved = (): boolean => [...counted].some(([key, c]) => c.saving || !sameProgress(c.to, shownProgress(rowItems.get(key)!)));
+
+/** The row's "12 / 24", its "+1", and "Undo" while the last count still stands. */
+function updateCount(item: ListItem): void {
+  const box = rows.get(item.key)!.querySelector<HTMLElement>('.adm-ep')!;
+  const [undo, plus] = [...box.querySelectorAll('button')] as [HTMLButtonElement, HTMLButtonElement];
+  const c = counted.get(item.key);
+  const now = c?.to ?? shownProgress(item);
+  box.querySelector('.adm-ep__n')!.textContent = `${now.watched} / ${item.total ?? '?'}`;
+  const held = document.activeElement;
+  plus.hidden = item.total !== null && now.watched >= item.total;
+  undo.hidden = !c || sameProgress(c.from, now);
+  if (!undo.hidden) {
+    undo.textContent = `Undo +${now.watched - c!.from.watched}`;
+    undo.setAttribute('aria-label', `${undo.textContent}: ${item.title}`);
+  }
+  // The button that was just pressed may be gone: the keyboard goes on with the other one.
+  if (held === plus && plus.hidden) undo.focus();
+  if (held === undo && undo.hidden) plus.focus();
+}
+
+function count(item: ListItem, to: Progress): void {
+  const stored = shownProgress(item);
+  const c = counted.get(item.key) ?? { from: stored, to, stored, timer: undefined, saving: false };
+  c.to = to;
+  counted.set(item.key, c);
+  clearTimeout(c.timer);
+  c.timer = setTimeout(() => void saveCount(item), COUNT_PAUSE_MS);
+  setStatus(rows.get(item.key)!.querySelector('.adm-row__problem')!, '');
+  updateCount(item);
+}
+
+async function saveCount(item: ListItem): Promise<void> {
+  const c = counted.get(item.key);
+  if (!c || c.saving) return; // the running save picks up what was clicked meanwhile
+  c.saving = true;
+  try {
+    while (!sameProgress(c.stored, c.to)) {
+      const [was, to] = [c.stored, c.to];
+      await storeProgress(item, to);
+      if (item.manual) setEntries(entries, false);
+      c.stored = shownProgress(item);
+      if (!sameProgress(c.stored, to)) throw new Error('the server kept another number of episodes');
+      updateHead(item);
+      followSaved.get(item.key)?.progress(was);
+    }
+    if (sameProgress(c.from, c.to)) counted.delete(item.key);
+    const now = shownProgress(item);
+    $('adm-said').textContent = `${item.title}: ${now.watched} of ${item.total ?? 'an unknown number of'} episodes, ${now.status}. Saved.`;
+  } catch (err) {
+    counted.delete(item.key); // back to what is stored
+    setProblem(rows.get(item.key)!.querySelector('.adm-row__problem')!, 'Not saved', err);
+  }
+  c.saving = false;
+  updateHead(item);
+  refreshSummary();
+}
+
+list.addEventListener('click', (e) => {
+  const button = (e.target as Element).closest<HTMLButtonElement>('.adm-ep button');
+  const key = button?.closest<HTMLElement>('.adm-row')?.dataset.key;
+  const item = key === undefined ? undefined : rowItems.get(key);
+  if (!button || !item) return;
+  const c = counted.get(item.key);
+  if (button.dataset.ep === 'undo') {
+    if (c) count(item, c.from);
+    return;
+  }
+  const now = c?.to ?? shownProgress(item);
+  // Another episode seen means that I am watching it, also when it was planned, on hold or dropped.
+  count(item, settleStatus({ status: now.status === 'Completed' ? now.status : 'Watching', watched: now.watched + 1 }, item.total));
+});
 
 // ── The status of many titles at once ────────────────────────────────────────
 
@@ -1025,11 +1144,7 @@ async function runBulk(steps: ProgressStep[], done: string): Promise<void> {
       const step = queue.shift()!;
       const { item, to } = step;
       try {
-        const entry = item.manual ? entries.find((e) => e.malId === item.malId) : undefined;
-        if (entry) {
-          const stored = await putEntry({ ...entry, ...to });
-          entries = entries.map((e) => (e.malId === stored.malId ? stored : e));
-        } else await patchAnnotation(item, { progress: progressNote(item, to) });
+        await storeProgress(item, to);
         saved.push(step);
         selected.delete(item.key);
         setStatus(bulkStatus, `Saving ${saved.length} of ${steps.length}…`);
@@ -1710,7 +1825,8 @@ function renderAddList(): void {
 }
 
 /** Take a new set of hand-added titles: rebuild the merged list and every view that shows it. */
-function setEntries(next: ManualEntry[]): void {
+/** `refilter` false keeps every row where it is, for a change made in the row itself. */
+function setEntries(next: ManualEntry[], refilter = true): void {
   entries = next;
   // A row that is already there keeps its item object (its open editor holds it): the new
   // status and progress are copied into it.
@@ -1724,6 +1840,8 @@ function setEntries(next: ManualEntry[]): void {
     row.remove();
     rows.delete(key);
     rowItems.delete(key);
+    clearTimeout(counted.get(key)?.timer);
+    counted.delete(key);
   }
   for (const item of items) {
     if (!rows.has(item.key)) {
@@ -1732,7 +1850,7 @@ function setEntries(next: ManualEntry[]): void {
     }
     updateHead(item);
   }
-  applyFilter();
+  if (refilter) applyFilter();
   renderAddList();
   if (touched.size === 0) loadGroups();
 }

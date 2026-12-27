@@ -40,7 +40,7 @@ import { STATUSES } from '../lib/types';
 
     <!-- Notes and scores -->
     <section id="panel-notes" aria-label="Notes and scores">
-      <p class="adm-help">Pick a title to set your own score, an honorable mention, tags, favorite character, best episode and review. Changes appear on the public page as soon as you save.</p>
+      <p class="adm-help">Pick a title to set your own score, an honorable mention, tags, favorite character, best episode and review. Changes appear on the public page as soon as you save. Watched another episode? “+1” adds it straight from the list and saves itself.</p>
       <div class="filters adm-filters">
         <div class="field field--search">
           <label class="vh" for="adm-search">Search titles</label>
@@ -51,6 +51,7 @@ import { STATUSES } from '../lib/types';
           <select class="select" id="adm-status">
             <option value="">All statuses</option>
             {STATUSES.map((s) => <option value={s}>{s}</option>)}
+            <option value="going">Watching, on the go</option>
             <option value="barely">Watching, episode 0–1</option>
           </select>
         </div>
@@ -71,6 +72,7 @@ import { STATUSES } from '../lib/types';
         </div>
       </div>
       <ul class="adm-list" id="adm-list"></ul>
+      <p class="vh" id="adm-said" role="status"></p>
       <p class="adm-none" id="adm-none" hidden>No title matches these filters.</p>
       <div class="adm-actions adm-actions--sticky" id="bulk-bar" role="group" aria-label="Change the status of the selected titles" hidden>
         <span class="bulk-count" id="bulk-count" role="status"></span>
@@ -357,7 +359,48 @@ import { STATUSES } from '../lib/types';
     border-block-start: 1px solid var(--border-strong);
   }
   .adm-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.875rem;
     border-block-end: 1px solid var(--border);
+  }
+  .adm-row[hidden] {
+    display: none;
+  }
+  .adm-row > :is(form, .adm-row__problem) {
+    grid-column: 1 / -1;
+  }
+  .adm-row__problem:empty {
+    display: none;
+  }
+  .adm-row__problem {
+    color: var(--st-dropped);
+    font-size: var(--fs-sm);
+    padding-block-end: 0.5rem;
+    text-align: end;
+  }
+  /* The episodes, and one more of them with a click. As wide in every row, so that they line up. */
+  .adm-ep {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.625rem;
+    min-inline-size: 11rem;
+  }
+  .adm-ep .group-btn {
+    margin: 0;
+  }
+  .adm-ep__n {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .adm-ep__plus {
+    min-inline-size: 2.75rem;
+    padding-inline: 0.5rem;
+    font-variant-numeric: tabular-nums;
   }
   .adm-row[data-open] {
     background: color-mix(in oklch, var(--surface-2) 55%, transparent);
@@ -370,12 +413,9 @@ import { STATUSES } from '../lib/types';
     accent-color: var(--accent);
   }
   .adm-list[data-selecting] .adm-row {
-    display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.875rem;
   }
-  .adm-list[data-selecting] .adm-row[hidden] {
+  .adm-list[data-selecting] .adm-ep {
     display: none;
   }
   .adm-list[data-selecting] .adm-row__tick {
@@ -383,9 +423,6 @@ import { STATUSES } from '../lib/types';
   }
   .adm-list[data-selecting] .adm-row__chevron {
     visibility: hidden;
-  }
-  .adm-list[data-selecting] .adm-form {
-    grid-column: 1 / -1;
   }
   .bulk-count {
     min-inline-size: 5.5rem;
@@ -402,7 +439,7 @@ import { STATUSES } from '../lib/types';
   .adm-listbar .group-btn {
     margin: 0;
   }
-  .adm-status a {
+  :is(.adm-status, .adm-row__problem) a {
     color: inherit;
     text-decoration: underline;
   }
@@ -919,6 +956,34 @@ import { STATUSES } from '../lib/types';
     }
     .adm-row__head {
       grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    }
+    /* The number stands over its button, so that the title keeps the width; "Undo" gets a line of its own. */
+    .adm-list:not([data-selecting]) .adm-ep {
+      display: contents;
+    }
+    .adm-list:not([data-selecting]) .adm-row__head {
+      grid-area: 1 / 1 / span 2;
+    }
+    .adm-ep__n {
+      grid-area: 1 / 2;
+      place-self: end center;
+      padding-block: 0.5rem 0.25rem;
+    }
+    .adm-ep__n:has(+ [hidden]) {
+      grid-row-end: span 2;
+      align-self: center;
+      padding: 0;
+    }
+    .adm-ep__plus {
+      grid-area: 2 / 2;
+      align-self: start;
+      margin-block-end: 0.5rem;
+    }
+    .adm-ep [data-ep='undo'] {
+      grid-area: 3 / 1 / auto / -1;
+      justify-self: end;
+      min-block-size: 2rem;
+      margin-block-end: 0.5rem;
     }
     .adm-score {
       grid-template-columns: 5rem minmax(0, 1fr);
