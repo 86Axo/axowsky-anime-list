@@ -109,7 +109,7 @@ describe('the rankings', () => {
     expect(order(html)).toEqual(['b', 'a', 'c']);
     expect(html).toContain('>Episode 1</button>');
     expect(html).toContain('&lt;i&gt;End&lt;/i&gt;');
-    expect(episodesNote(bestEpisodes(v))).toBe('2 ranked, 1 not scored yet');
+    expect(episodesNote(bestEpisodes(v))).toBe('3 episodes, 2 ranked');
   });
 
   it('keeps the section as it was while nothing has a score', () => {
@@ -132,8 +132,21 @@ describe('the rankings', () => {
     expect(Object.values(episodesByPlace(v)).map((l) => l.length)).toEqual([1, 1, 1, 3, 3]);
     const html = renderEpisodes(bestEpisodes(v));
     // Three late ones and three finales: the later place wins.
-    expect(html).toContain('<strong>3</strong><span>of 9 are the finale</span>');
-    expect(html).toContain('First: 1, Early: 1, Middle: 1, Late: 3, Finale: 3.');
+    expect(html).toContain('<p class="places__sum"><strong>3</strong> <span>of 9 are the finale</span>');
+    // Every column can be picked, and says what it stands for.
+    const says = [...html.matchAll(/places__says vh">(.*?)<\/label>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ''));
+    expect(says).toEqual([
+      '1 of 9 is the first episode',
+      '1 of 9 comes early in the season',
+      '1 of 9 comes from the middle of the season',
+      '3 of 9 come late in the season',
+      '3 of 9 are the finale',
+    ]);
+    // Its link finds exactly these titles in the list.
+    const found = (q: string) => searchList(v, { ...DEFAULT_STATE, q }).items.map((i) => i.title).sort();
+    for (const [place, items] of Object.entries(episodesByPlace(v))) expect(found(`best:${place}`), place).toEqual(items.map((i) => i.title).sort());
+    expect(found('Best:Finale t2')).toEqual(['T2']);
+    expect(found('best:nowhere')).toEqual([]);
     expect(html.match(/class="places__tile"/g)).toHaveLength(9);
     // Too few episodes make no chart.
     expect(renderEpisodes(bestEpisodes(v).slice(0, 7))).not.toContain('places');

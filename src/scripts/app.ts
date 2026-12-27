@@ -54,9 +54,9 @@ import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { sectionMenu } from './menu';
 import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import type { Charts } from './charts';
+import { pickColumns } from './columns';
 import { genreSection } from './genres';
 import type { Wall } from './wall';
-import { gapChart } from './takes';
 import { topSection } from './top';
 import { watchingSection } from './watching';
 import { initThemeToggle, initTitlesToggle } from './theme';
@@ -90,7 +90,26 @@ revealOnce($('top-list'), 0.25);
 revealOnce($('genre-best'), 0.15, genreCards.deal);
 const takes = document.getElementById('hot-takes'); // null without community scores
 revealOnce(takes, 0.2);
-if (takes) gapChart(takes);
+if (takes) {
+  pickColumns(takes, {
+    card: '.tilt',
+    chart: '.tilt__chart',
+    column: '.tilt__step',
+    says: '.tilt__says',
+    pick: '.tilt__pick',
+    sentence: (says, link) => `${says}. ${link}`,
+    link: (at) => `?q=gap:${at}&amp;sort=gap${Number(at) < 0 ? '&amp;dir=asc' : ''}`,
+  });
+}
+pickColumns($('eps'), {
+  card: '.places',
+  chart: '.places__chart',
+  column: '.places__col',
+  says: '.places__says',
+  pick: '.places__pick',
+  sentence: (says, link) => says.replace(/<\/span>$/, ` ${link}</span>`),
+  link: (place) => `?q=best:${place}`,
+});
 // The cards of the best characters lie face down until then; `is-dealt` clears that away afterwards.
 revealOnce($('chars'), 0.2, () => setTimeout(() => $('chars').classList.add('is-dealt'), 1400));
 revealOnce($('eps'), 0.2);
@@ -541,8 +560,8 @@ document.addEventListener('click', (e) => {
   if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   const to = parseState(new URLSearchParams(link.search));
-  // Sorted by the gap, a series folded into one row would hide most of what the link promises.
-  Object.assign(state, { ...to, view: state.view, group: to.sort !== 'gap' && state.group });
+  // From the small charts, a series folded into one row would hide some of what the link promises.
+  Object.assign(state, { ...to, view: state.view, group: to.sort !== 'gap' && !to.q.startsWith('best:') && state.group });
   commit();
   holdLoadingUntilAt($('list'));
   $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });

@@ -629,7 +629,7 @@ function renderTilt(stats: GapStats, source: string): string {
   return (
     `<div class="tilt"><div class="tilt__sum">` +
     `<p class="tilt__mean"><strong class="tilt__num tilt__num--${dir}">${Math.abs(mean)}</strong> <span>${esc(verdict)}</span></p>` +
-    // The sentence about a picked bar lies over the first one, so that nothing moves (takes.ts).
+    // The sentence about a picked bar lies over the first one, so that nothing moves (columns.ts).
     `<p class="tilt__split"><span class="tilt__all">Of ${stats.rated} titles I score <strong>${stats.lower}</strong> lower, <strong>${stats.higher}</strong> higher and <strong>${stats.same}</strong> the same.</span><span class="tilt__pick"></span></p></div>` +
     `<div class="tilt__chart" role="radiogroup" aria-label="${esc(`How far my scores are from ${source}'s`)}">${bars}</div></div>`
   );
@@ -759,19 +759,13 @@ function rankRows(ranked: RankEntry[], from: number, all: boolean): string {
 }
 
 /** The heading over the picks without a score; only needed below a ranking. */
-const unscoredHead = (ranked: number, rest: number, words = 'Not scored yet'): string => (ranked > 0 && rest > 0 ? `<h3 class="rk-rest">${words}</h3>` : '');
+const unscoredHead = (ranked: number, rest: number): string => (ranked > 0 && rest > 0 ? '<h3 class="rk-rest">More favorites</h3>' : '');
 
-/** "12 ranked, 161 not scored yet", or what the order is while nothing has a score. */
+/** "175 characters, 31 ranked", or what the order is while nothing has a score. */
 const picksNote = (what: string, ranked: number, total: number): string =>
-  ranked === 0
-    ? `${total} ${what}${total === 1 ? '' : 's'}, from my best-rated titles down`
-    : `${ranked} ranked${total > ranked ? `, ${total - ranked} not scored yet` : ''}`;
-/** "175 characters, 31 ranked" */
-export function charactersNote(chars: FavoriteCharacter[]): string {
-  const ranked = chars.filter((c) => c.score !== null).length;
-  if (ranked === 0) return picksNote('character', 0, chars.length);
-  return `${chars.length} character${chars.length === 1 ? '' : 's'}, ${ranked === chars.length ? 'all' : ranked} ranked`;
-}
+  `${total} ${what}${total === 1 ? '' : 's'}, ` + (ranked === 0 ? 'from my best-rated titles down' : `${ranked === total ? 'all' : ranked} ranked`);
+export const charactersNote = (chars: FavoriteCharacter[]): string =>
+  picksNote('character', chars.filter((c) => c.score !== null).length, chars.length);
 export const episodesNote = (items: ViewItem[]): string =>
   picksNote('episode', items.filter((i) => i.bestEpisodeScore !== null).length, items.length);
 
@@ -855,7 +849,7 @@ export function renderCharacters(chars: FavoriteCharacter[], all = false, order:
           ([id, name, title]) => `<button class="tab" type="button" data-order="${id}" aria-pressed="${id === order}" title="${title}">${name}</button>`,
         ).join('') +
         `</div>`;
-  const head = unscoredHead(scored.length, rest, 'More favorites');
+  const head = unscoredHead(scored.length, rest);
   return (
     (scored.length ? `<ol class="ccs">${scored.slice(0, CARDS).map(characterCard).join('')}</ol>` : '') +
     rankRows(rows, CARDS, all) +
@@ -917,13 +911,17 @@ function renderPlaces(items: ViewItem[]): string {
   const top = SEASON_PLACES.reduce((best, p) => (by[p].length >= by[best].length ? p : best));
   const tile = (i: ViewItem): string =>
     `<span class="places__tile"${tintStyle(i)} data-open="${esc(i.key)}" title="${esc(`${i.bestEpisodeTitle ?? `Episode ${i.bestEpisode}`} · ${i.title}, episode ${i.bestEpisode} of ${i.total}`)}"></span>`;
+  const says = (p: SeasonPlace): string => `<strong>${by[p].length}</strong> <span>of ${total} ${by[p].length === 1 ? PLACES[p].one : PLACES[p].many}</span>`;
   return (
-    `<div class="places"><p class="places__sum"><strong>${by[top].length}</strong><span>of ${total} ${by[top].length === 1 ? PLACES[top].one : PLACES[top].many}</span></p>` +
-    `<div class="places__chart" role="img" aria-label="${esc(`Where in the season my best episodes fall. ${SEASON_PLACES.map((p) => `${PLACES[p].label}: ${by[p].length}`).join(', ')}.`)}">` +
+    // The sentence about a picked column lies over the first one, so that nothing moves (columns.ts).
+    `<div class="places"><p class="places__sum">${says(top)}<span class="places__pick"></span></p>` +
+    `<div class="places__chart" role="radiogroup" aria-label="Where in the season my best episodes fall">` +
     SEASON_PLACES.map(
       (p) =>
-        `<div class="places__col"><div class="places__tiles">${by[p].map(tile).join('')}</div>` +
-        `<span class="places__label">${PLACES[p].label} <b>${by[p].length}</b></span></div>`,
+        `<label class="places__col"><input class="vh" type="radio" name="place" value="${p}"${by[p].length === 0 ? ' disabled' : ''}>` +
+        `<span class="places__tiles" aria-hidden="true">${by[p].map(tile).join('')}</span>` +
+        `<span class="places__label" aria-hidden="true">${PLACES[p].label} <b>${by[p].length}</b></span>` +
+        `<span class="places__says vh">${says(p)}</span></label>`,
     ).join('') +
     `</div></div>`
   );

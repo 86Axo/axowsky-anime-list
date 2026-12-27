@@ -672,7 +672,7 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     );
     await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
     await ready(page);
-    await expect(page.locator(`#${id}-note`)).toHaveText(id === 'characters' ? '60 characters, 20 ranked' : '20 ranked, 40 not scored yet');
+    await expect(page.locator(`#${id}-note`)).toHaveText(`60 ${id}, 20 ranked`);
     const entries = page.locator(`#${box} :is(.char, .cc, .ep, .rk-row)`);
     // Five characters on cards, four episodes on the film strip.
     await expect(page.locator(`#${box} :is(.cc, .ep) .tier__num`)).toHaveText(['100', '99', '98', '97', ...(id === 'characters' ? ['96'] : [])]);
@@ -736,7 +736,7 @@ test('the film strip runs in, and its frames and the tiles of the season chart o
   expect(await moved()).toBe('-200%');
   await page.locator('#episodes').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await expect.poll(moved).toBe('none');
-  await expect(page.locator('#eps .places__sum')).toHaveText('5of 10 are the finale');
+  await expect(page.locator('#eps .places__sum')).toHaveText('5 of 10 are the finale');
   await expect(page.locator('#eps .places__label')).toHaveText(['First 5', 'Early 0', 'Middle 0', 'Late 0', 'Finale 5']);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
@@ -753,6 +753,58 @@ test('the film strip runs in, and its frames and the tiles of the season chart o
   await page.locator('#eps .places__tile').last().click();
   await expect(page.locator('#details .details__picks')).toContainText(/Name [1-4]/);
   expect(await title()).not.toBe(first);
+});
+
+test('a column of the season chart tells its episodes, and leads to their titles in the list', async ({ page, isMobile }) => {
+  const { items } = (await (await page.request.get('/data.json')).json()) as { items: { key: string; malId: number | null; total: number | null }[] };
+  // Ten titles with a known length: six finales, four first episodes.
+  const picked = items.filter((i) => i.malId && (i.total ?? 0) > 5).slice(0, 10);
+  const annotations = Object.fromEntries(picked.map((i, n) => [i.key, { bestEpisode: n < 6 ? i.total : 1 }]));
+  await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
+  await ready(page);
+  const card = page.locator('#eps .places');
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const column = (place: string) => card.locator(`.places__col:has([value=${place}])`);
+  const [sum, pick] = [card.locator('.places__sum > strong'), card.locator('.places__pick')];
+  const box = await card.boundingBox();
+  await expect(sum).toBeVisible();
+  await expect(column('early').locator('input')).toBeDisabled();
+
+  if (isMobile) {
+    // A tile is too small for a finger: it picks the column, and opens nothing.
+    await column('first').locator('.places__tile').first().tap();
+    await expect(pick).toContainText('4 of 10 are the first episode Show in the list');
+    await expect(sum).toBeHidden();
+    await expect(page.locator('#details')).toBeHidden();
+    await column('early').tap({ force: true }); // empty, so it changes nothing
+    await expect(pick).toContainText('4 of 10');
+    await column('first').tap();
+    await expect(pick).toBeEmpty();
+    await expect(sum).toBeVisible();
+    await column('first').tap();
+  } else {
+    await column('finale').locator('.places__label').hover();
+    await expect(pick).toContainText('6 of 10 are the finale Show in the list');
+    await column('first').locator('.places__label').hover();
+    await expect(sum).toBeHidden();
+    await page.locator('#episodes-title').hover();
+    await expect(pick).toBeEmpty();
+    // The arrows skip the empty columns.
+    await column('first').locator('input').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(pick).toContainText('6 of 10 are the finale');
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(pick).toContainText('4 of 10 are the first episode');
+  expect(await card.boundingBox()).toEqual(box); // nothing moved
+  expect(new URL(page.url()).search).toBe('');
+
+  await (isMobile ? pick.locator('a').tap() : column('first').locator('.places__label').click());
+  await expect(page).toHaveURL(/[?&]q=best%3Afirst/);
+  await expect(page.locator('#list')).toBeInViewport();
+  await expect(page.locator('#result-count')).toContainText(/^4 of /);
+  // Seasons of one series are not folded into one row here.
+  await expect(page.locator('#anime-list .item')).toHaveCount(4);
 });
 
 test('the best characters turn over when they come into view, and the others go in three orders', async ({ page, isMobile }) => {
