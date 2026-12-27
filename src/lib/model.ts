@@ -1,7 +1,7 @@
 import { finalScore, tierFor, TIERS, TOP_TIER_ID } from '../config/rating';
 import { applyProgress, characterKey, findAnnotation, indexAnnotations, settleStatus } from './annotations';
 import { groupBySeries } from './series';
-import { communityScore, coverColor, type Community, type CommunityFile, type CommunitySource } from './community';
+import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
 
 /** What the page needs per entry. Built at build time and embedded as JSON for the client. */
@@ -390,28 +390,10 @@ export interface GenreBest {
   /** My mean score in the genre and how many titles it comes from. */
   mean: number;
   rated: number;
-  /** The community's mean score of the same titles, and how far mine is from it; null without community scores. */
-  them: number | null;
-  gap: number | null;
   /** How those scores spread, best first: S+, S, then a letter at a time, the last one for the rest. */
   spread: { id: string; name: string; count: number }[];
   items: ViewItem[];
 }
-
-export interface GenreView {
-  /** Every genre worth a card, in order. */
-  cards: GenreBest[];
-  /** How many of them stand on the page before the rest is asked for. */
-  shown: number;
-  /** The genres to compare with the community, from where I am kindest to where I am harshest. */
-  gaps: GenreBest[];
-  /** Whose scores `them` and the gaps are from. */
-  source: CommunitySource;
-}
-/** Two rows of four: with the comparison as the last one, seven are left for the genres. */
-const GENRE_CELLS = 8;
-/** Fewer genres than this are no comparison. */
-const GENRE_GAPS_MIN = 3;
 
 /** Whether any genre has enough rated titles for the order by my mean score. */
 export const canRankGenres = (items: ViewItem[]): boolean => genreCounts(items.filter(isRated)).some((g) => g.count >= GENRE_MIN_RATED);
@@ -429,55 +411,32 @@ function genreSpread(rated: ViewItem[]): GenreBest['spread'] {
   return out.filter((b) => b.count > 0);
 }
 
-const meanOf = (list: number[]): number => (list.length ? list.reduce((sum, n) => sum + n, 0) / list.length : 0);
-const oneDecimal = (n: number): number => Math.round(n * 10) / 10;
-
 /**
- * My best-rated titles in each genre: the most common genres among the titles I have started come
- * first, or the ones with my highest mean score. Every title shows once: the genres take turns,
+ * My best-rated titles in each of eight genres: the most common ones among the titles I have
+ * started, or the ones with my highest mean score. Every title shows once: the genres take turns,
  * each picking its best title still free, so a strong title in five genres does not fill five
- * cards. The genres on the page at the start pick before the rest, so showing the rest changes
- * nothing on their cards. Genres with nothing rated are left out, and so are those with few rated
- * titles, unless they are among the most common.
+ * cards. Genres with nothing rated are left out.
  */
-export function bestByGenre(items: ViewItem[], order: GenreOrder = 'watched', per = 3): GenreView {
+export function bestByGenre(items: ViewItem[], order: GenreOrder = 'watched', genres = 8, per = 3): GenreBest[] {
   const free = new Set(rankRated(items)); // a Set keeps the order: best first
   let cards: GenreBest[] = genreCounts(items).map(({ name }) => {
     const all = items.filter((i) => i.genres.includes(name));
     const rated = all.filter(isRated);
-    const both = rated.filter((i) => communityOf(i) !== null);
-    const them = both.length ? meanOf(both.map((i) => communityOf(i)!.score)) : null;
-    return {
-      genre: name,
-      count: all.length,
-      mean: meanOf(rated.map((i) => i.final!)),
-      rated: rated.length,
-      them,
-      // From the rounded means, so that it is the difference of the two numbers a reader sees.
-      gap: them === null ? null : oneDecimal(oneDecimal(meanOf(both.map((i) => i.final!))) - oneDecimal(them)),
-      spread: genreSpread(rated),
-      items: [],
-    };
+    const mean = rated.length ? rated.reduce((sum, i) => sum + i.final!, 0) / rated.length : 0;
+    return { genre: name, count: all.length, mean, rated: rated.length, spread: [], items: [] };
   });
-  const enough = cards.filter((g) => g.rated >= GENRE_MIN_RATED);
-  const compared = enough.filter((g) => g.gap !== null).sort((a, b) => b.gap! - a.gap! || a.genre.localeCompare(b.genre));
-  const gaps = compared.length < GENRE_GAPS_MIN ? [] : compared;
-  const first = GENRE_CELLS - (gaps.length > 0 ? 1 : 0);
-  cards = order === 'rated' ? enough.sort((a, b) => b.mean - a.mean) : cards.filter((g, n) => n < first || g.rated >= GENRE_MIN_RATED);
-  const deal = (group: GenreBest[]): GenreBest[] => {
-    for (let turn = 0; turn < per; turn++) {
-      for (const card of group) {
-        const pick = [...free].find((i) => i.genres.includes(card.genre));
-        if (!pick) continue;
-        card.items.push(pick);
-        free.delete(pick);
-      }
+  if (order === 'rated') cards = cards.filter((g) => g.rated >= GENRE_MIN_RATED).sort((a, b) => b.mean - a.mean);
+  cards = cards.slice(0, genres);
+  for (const card of cards) card.spread = genreSpread(items.filter((i) => isRated(i) && i.genres.includes(card.genre)));
+  for (let turn = 0; turn < per; turn++) {
+    for (const card of cards) {
+      const pick = [...free].find((i) => i.genres.includes(card.genre));
+      if (!pick) continue;
+      card.items.push(pick);
+      free.delete(pick);
     }
-    return group.filter((g) => g.items.length > 0);
-  };
-  const start = deal(cards.slice(0, first));
-  const source = items.some((i) => communityOf(i)?.source === 'anilist') ? 'anilist' : 'mal';
-  return { cards: [...start, ...deal(cards.slice(first))], shown: start.length, gaps, source };
+  }
+  return cards.filter((g) => g.items.length > 0);
 }
 
 // ── Favorite characters ──────────────────────────────────────────────────────

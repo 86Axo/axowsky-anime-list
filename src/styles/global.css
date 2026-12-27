@@ -3806,11 +3806,9 @@ html[data-titles='en'] .t-en {
   position: relative;
   cursor: pointer;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.375rem 0.5rem;
-  margin-block: 0.25rem 0.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.25rem 0.625rem;
   color: var(--text-2);
   font-size: var(--fs-xs);
   white-space: nowrap;
@@ -3821,12 +3819,9 @@ html[data-titles='en'] .t-en {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.gbest__them strong {
-  color: var(--text-2);
-}
 .gbest__spread {
   display: flex;
-  flex: 1 0 100%;
+  flex: 1;
   gap: 2px;
   block-size: 6px;
 }
@@ -3962,118 +3957,8 @@ html[data-titles='en'] .t-en {
     margin-block-end: 0.75rem;
   }
 }
-/* The comparison with the community: the last card of the grid, a bar per genre from a common line. */
-.gcmp {
-  --up: var(--tier-dp-solid);
-  --down: var(--tier-f-solid);
-  display: flex;
-  flex-direction: column;
-  grid-row: span 5;
-  padding: 0.875rem 1rem 0.5rem;
-  scroll-snap-align: start;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.gcmp__title {
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.gcmp__note {
-  margin-block: 0.125rem 0.625rem;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-}
-.gcmp__list {
-  flex: 1;
-  column-gap: 2rem;
-  list-style: none;
-}
-.gcmp__row {
-  display: grid;
-  grid-template-columns: 5.75rem minmax(0, 1fr) 2.5rem;
-  align-items: center;
-  gap: 0.5rem;
-  min-block-size: 1.5rem;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  text-decoration: none;
-  break-inside: avoid;
-}
-.gcmp__row:hover {
-  color: var(--text);
-}
-.gcmp__row:hover .gcmp__name {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-.gcmp__track {
-  position: relative;
-  align-self: stretch;
-}
-/* The common line: where I score just like them. It runs through all rows. */
-.gcmp__track::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: var(--zero);
-  inline-size: 1px;
-  background: var(--border-strong);
-}
-.gcmp__bar {
-  position: absolute;
-  inset-block: 0.4375rem;
-}
-.gcmp__bar--up {
-  border-start-end-radius: 3px;
-  border-end-end-radius: 3px;
-  background: var(--up);
-}
-.gcmp__bar--down {
-  border-start-start-radius: 3px;
-  border-end-start-radius: 3px;
-  background: var(--down);
-}
-.gcmp__gap {
-  color: var(--text);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-@media (max-width: 55.99rem) and (hover: hover) and (pointer: fine) {
-  .gcmp {
-    margin-block-end: 0.75rem;
-  }
-}
-/* From three columns on it takes what the last row has left. */
-@media (min-width: 50.5rem) and (max-width: 55.99rem) and (hover: hover) and (pointer: fine) {
-  .genres-best {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .gcmp {
-    grid-column: span var(--of3);
-  }
-  /* Next to a card it is as tall as one; on a row of its own it need not be. */
-  .gcmp__list {
-    column-count: max(1, (var(--of3) - 2) * 3);
-  }
-}
-@media (min-width: 56rem) {
-  .gcmp {
-    grid-column: span var(--of4);
-    margin-block-end: 0.75rem;
-  }
-  .gcmp__list {
-    column-count: max(1, (var(--of4) - 3) * 3);
-  }
-}
 /* The narrowest of the four columns: a third line, so that the season at the end of a title shows. */
 @media (min-width: 56rem) and (max-width: 69.99rem) {
-  .gbest__word {
-    display: none;
-  }
   .gbest-item__title {
     -webkit-line-clamp: 3;
     line-clamp: 3;
@@ -4083,7 +3968,7 @@ html[data-titles='en'] .t-en {
   .genres-best {
     column-gap: 1rem;
   }
-  :is(.gbest, .gcmp) {
+  .gbest {
     margin-block-end: 1rem;
   }
 }
@@ -5449,7 +5334,7 @@ html[data-titles='en'] .t-en {
   }
   /* Only movement, never fading: text is readable at every point of the animation. */
   @supports (animation-timeline: view()) {
-    :is(.top-item, .gbest, .gcmp, .takes__col, .char, .chart) {
+    :is(.top-item, .gbest, .takes__col, .char, .chart) {
       animation: settle linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 40%;
@@ -5598,7 +5483,7 @@ body::after {
   }
 
   /* The covers of a genre lie in a pile until the cards are dealt, then spread, card after card. */
-  .motion :is(.genres-best:not(.is-in), .is-piled) .gbest-item .gbest-item__cover {
+  .motion .genres-best:not(.is-in) .gbest-item .gbest-item__cover {
     --x: 0%;
     --y: 6%;
     --turn: 0deg;

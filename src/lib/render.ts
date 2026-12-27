@@ -5,7 +5,7 @@
  * Every value that comes from data goes through esc().
  */
 import { PERFECT_LABEL, PERFECT_SCORE, tierById, tierFor, TIERS, TOP_TIER_ID } from '../config/rating';
-import { COMMUNITY_NAME, type AirDates, type CommunitySource } from './community';
+import { COMMUNITY_NAME, type AirDates } from './community';
 import {
   communityOf,
   episodesLeft,
@@ -19,7 +19,6 @@ import {
   type FavoriteCharacter,
   type GapStats,
   type GenreBest,
-  type GenreView,
   type HotTakes,
   type Stats,
   type ViewItem,
@@ -677,46 +676,9 @@ export function renderHotTakes(takes: HotTakes, stats: GapStats): string {
 
 // ── Best titles per genre ────────────────────────────────────────────────────
 
-/** The section's grid: the first genres, or all of them, and the comparison with the community as the last card. */
-export function renderGenreBest(view: GenreView, all = false): string {
-  if (view.cards.length === 0) return `<li class="chart-empty">Genre data is not available yet.</li>`;
-  return renderGenreCards(view.cards.slice(0, view.shown), view.source) + (all ? renderGenreRest(view) : renderGenreGaps(view, view.shown));
-}
-
-/** What "Show 8 more genres" puts in the place of the comparison: the other genres, and the comparison after them. */
-export const renderGenreRest = (view: GenreView): string => renderGenreCards(view.cards.slice(view.shown), view.source) + renderGenreGaps(view, view.cards.length);
-
-/** The words on the button under the grid. */
-export const genresMore = (view: GenreView, all: boolean): string => {
-  const more = view.cards.length - view.shown;
-  return all ? 'Show fewer' : `Show ${more} more ${more === 1 ? 'genre' : 'genres'}`;
-};
-
-/** Where I am kinder than the community and where I am harsher, a bar per genre. Each row opens the genre in the list. */
-function renderGenreGaps({ gaps, source }: GenreView, cards: number): string {
-  if (gaps.length === 0) return '';
-  const name = COMMUNITY_NAME[source];
-  // The line for "the same" stands where the longest bar on each side just fits.
-  const [least, most] = [Math.min(0, ...gaps.map((g) => g.gap!)), Math.max(0, ...gaps.map((g) => g.gap!))];
-  const place = (n: number): number => Math.round(((n - least) / (most - least || 1)) * 1000) / 10;
-  const rows = gaps.map((g) => {
-    const gap = g.gap!;
-    return (
-      `<li><a class="gcmp__row" href="?genre=${encodeURIComponent(g.genre)}#list" data-genre-link="${esc(g.genre)}" title="${esc(`${g.rated} rated: my mean ${g.mean.toFixed(1)}, ${name} ${g.them!.toFixed(1)}`)}">` +
-      `<span class="gcmp__name">${esc(g.genre)}</span>` +
-      `<span class="gcmp__track" aria-hidden="true"><i class="gcmp__bar gcmp__bar--${gap < 0 ? 'down' : 'up'}" style="inset-inline-start:${place(Math.min(0, gap))}%;inline-size:${Math.round((place(Math.max(0, gap)) - place(Math.min(0, gap))) * 10) / 10}%"></i></span>` +
-      `<span class="gcmp__gap">${gap > 0 ? '+' : gap < 0 ? '−' : '±'}${Math.abs(gap).toFixed(1)}</span></a></li>`
-    );
-  });
-  return (
-    // It fills what the last row has left, of four cards or of three.
-    `<li class="gcmp" style="--of4:${4 - (cards % 4)};--of3:${3 - (cards % 3)};--zero:${place(0)}%"><h3 class="gcmp__title">Me and ${esc(name)}</h3>` +
-    `<p class="gcmp__note">My mean score against theirs</p><ol class="gcmp__list">${rows.join('')}</ol></li>`
-  );
-}
-
-/** One card per genre: my three best as a hand of cards, the mean scores, how mine spread, and the titles. */
-function renderGenreCards(groups: GenreBest[], source: CommunitySource): string {
+/** One card per genre: my three best as a hand of cards, my mean score, how the scores spread, and the titles. */
+export function renderGenreBest(groups: GenreBest[]): string {
+  if (groups.length === 0) return `<li class="chart-empty">Genre data is not available yet.</li>`;
   return groups
     .map((g, n) => {
       const tint = g.items[0]!.coverColor;
@@ -726,8 +688,7 @@ function renderGenreCards(groups: GenreBest[], source: CommunitySource): string 
         // The genre name is a link whose hit area covers the card; the titles inside stay above it.
         `<h3 class="gbest__name"><a class="gbest__open" href="?genre=${encodeURIComponent(g.genre)}#list" data-genre-link="${esc(g.genre)}">${esc(g.genre)}<span class="vh">: show all ${g.count} in the list</span></a>` +
         `<span class="gbest__count" aria-hidden="true">${g.count} titles<span class="gbest__arrow">→</span></span></h3>` +
-        `<p class="gbest__mean" title="${esc(`${g.rated} rated · ${spread}`)}"><span>Mean<span class="gbest__word"> score</span> <strong>${g.mean.toFixed(1)}</strong></span>` +
-        (g.them === null ? '' : `<span class="gbest__them">${esc(COMMUNITY_NAME[source])} <strong>${g.them.toFixed(1)}</strong></span>`) +
+        `<p class="gbest__mean" title="${esc(`${g.rated} rated · ${spread}`)}"><span>Mean score <strong>${g.mean.toFixed(1)}</strong></span>` +
         `<span class="gbest__spread" role="img" aria-label="${esc(`Scores of ${g.rated} titles by tier: ${spread}`)}">` +
         `${g.spread.map((b) => `<i data-tier="${b.id}" style="flex-grow:${b.count}"></i>`).join('')}</span></p>` +
         `<ol class="gbest__list">` +

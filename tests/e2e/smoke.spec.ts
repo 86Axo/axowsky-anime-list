@@ -767,7 +767,7 @@ test('the covers of a genre are spread when it comes into view, and open their t
   const box = page.locator('#genre-best');
   await expect(box).not.toHaveClass(/is-in/);
   await page.locator('#genres').scrollIntoViewIfNeeded();
-  await box.locator('.gbest').first().evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await box.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(box).toHaveClass(/is-in/);
   await expect(box).not.toHaveClass(/is-dealing/);
   const card = box.locator('.gbest').first();
@@ -792,7 +792,7 @@ test('best by genre can show the genres I rate highest', async ({ page }) => {
   await ready(page);
   const tabs = page.locator('#genre-tabs');
   test.skip(await tabs.isHidden(), 'no genre has ten rated titles');
-  const means = async () => (await page.locator('#genre-best .gbest__mean > :first-child strong').allInnerTexts()).map(Number);
+  const means = async () => (await page.locator('#genre-best .gbest__mean strong').allInnerTexts()).map(Number);
   const names = async () => (await page.locator('#genre-best .gbest__open').evaluateAll((all) => all.map((a) => (a as HTMLElement).dataset.genreLink))).join();
   const before = await names();
   await tabs.getByRole('button', { name: 'Rated highest' }).click();
@@ -806,41 +806,6 @@ test('best by genre can show the genres I rate highest', async ({ page }) => {
   const card = page.locator('#genre-best .gbest').first();
   await card.locator('.gbest__mean').click();
   await expect(page.locator('#filter-genre')).toHaveValue((await card.locator('.gbest__open').getAttribute('data-genre-link'))!);
-});
-
-test('the other genres come on request, and a chart compares all of them with the community', async ({ page, isMobile }) => {
-  await ready(page);
-  const cards = page.locator('#genre-best .gbest');
-  const toggle = page.locator('#genres-toggle');
-  const chart = page.locator('#genre-best .gcmp');
-  test.skip((await chart.count()) === 0 || (await toggle.isHidden()), 'too few genres, or no community scores');
-  const names = () => page.locator('#genre-best .gbest__open').evaluateAll((all) => all.map((a) => (a as HTMLElement).dataset.genreLink));
-  const first = await names();
-  expect(first).toHaveLength(7);
-  const more = Number((await toggle.innerText()).match(/\d+/)![0]);
-  // The picture of a card on the page stays the same element: nothing loads again.
-  await cards.first().evaluate((el) => el.setAttribute('data-mine', ''));
-  await toggle.click();
-  await expect(cards).toHaveCount(7 + more);
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  expect((await names()).slice(0, 7)).toEqual(first);
-  await expect(page.locator('#genre-best .gbest[data-mine]')).toHaveCount(1);
-  // The chart is the last card, one row per genre with enough scores, the kindest first.
-  await expect(page.locator('#genre-best > :last-child')).toHaveClass('gcmp');
-  const gaps = (await chart.locator('.gcmp__gap').allInnerTexts()).map((t) => Number(t.replace('−', '-').replace('±', '')));
-  expect(gaps.length).toBeGreaterThanOrEqual(3);
-  expect(gaps).toEqual([...gaps].sort((a, b) => b - a));
-  // A phone goes on to the first new card.
-  if (isMobile) await expect.poll(() => cards.nth(7).evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBeLessThan(60);
-  else expect(await page.locator('#genre-best').evaluate((el) => el.lastElementChild!.getBoundingClientRect().right - el.getBoundingClientRect().right)).toBeCloseTo(0, 0);
-  await toggle.click();
-  await expect(cards).toHaveCount(7);
-
-  const row = chart.locator('.gcmp__row').first();
-  const genre = (await row.getAttribute('data-genre-link'))!;
-  await row.click();
-  await expect(page.locator('#filter-genre')).toHaveValue(genre);
-  await expect(page.locator('#list')).toBeInViewport();
 });
 
 test('the Charts link lands on the charts even while the page is still scrolling', async ({ page }) => {
