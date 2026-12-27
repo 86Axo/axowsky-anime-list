@@ -552,9 +552,17 @@ function holdLoadingUntilAt(target: HTMLElement): void {
   window.addEventListener('scrollend', onEnd);
   releaseHold = release;
 }
+/** What a `#section` in an address points at, or null. */
+function sectionOf(hash: string): HTMLElement | null {
+  try {
+    return document.getElementById(decodeURIComponent(hash.slice(1)));
+  } catch {
+    return null; // "#%": a "%" that stands for nothing
+  }
+}
 document.addEventListener('click', (e) => {
   const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
-  const target = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
+  const target = link && sectionOf(link.hash);
   if (target) holdLoadingUntilAt(target);
 });
 
@@ -1286,7 +1294,7 @@ if (untouched) {
 
 // A link straight to a section (…#list) lands there before everything above it has its final
 // height (fonts, the newest notes). Until the reader moves, the page is kept at that section.
-const hashTarget = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+const hashTarget = sectionOf(location.hash);
 let readerMoved = false;
 for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
   window.addEventListener(type, () => (readerMoved = true), { once: true, passive: true });

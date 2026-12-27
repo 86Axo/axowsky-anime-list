@@ -100,8 +100,9 @@ export interface SavedAnnotation {
  *   title (its aliases name another `oa:` slug). That can only happen after a sync has
  *   matched a second title to the same MAL id; the admin panel then saves elsewhere.
  * - Aliases are only ever added, never dropped, so a title can always be found again.
- * - A body with `baseUpdatedAt` (the `updatedAt` of the notes it was edited from, null for none) is
- *   refused when the stored notes are not that version: an old tab cannot overwrite newer notes.
+ * - `baseUpdatedAt` is the `updatedAt` of the notes the body was edited from (null or missing: there
+ *   were none). A save is refused when the stored notes are not that version, so neither an old tab
+ *   nor a body that does not know of them can overwrite or delete them.
  *
  * The character picture comes from the admin panel (it looks the character up on AniList
  * in the browser). sanitizeAnnotation only lets through https URLs on the known image hosts.
@@ -125,12 +126,18 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
     a.aliases = a.aliases.filter((k) => k !== key);
   }
   const base = (input as { baseUpdatedAt?: unknown } | null)?.baseUpdatedAt;
-  if (base !== undefined && base !== (previous?.updated_at ?? null)) {
-    throw new AnnotationChangedError(previous ? fromRow(previous) : null);
-  }
+  const version = previous?.updated_at ?? null;
+  if ((base ?? null) !== version) throw new AnnotationChangedError(previous ? fromRow(previous) : null);
+  // Another save can come between the look above and the write below. So the write itself names the
+  // version it replaces, and changes nothing when that one is gone.
+  const overtaken = async (): Promise<never> => {
+    const now = await db.prepare('SELECT * FROM annotations WHERE key = ?').bind(key).first<Row>();
+    throw new AnnotationChangedError(now ? fromRow(now) : null);
+  };
 
   if (isEmptyAnnotation(a)) {
-    await db.prepare('DELETE FROM annotations WHERE key = ?').bind(key).run();
+    const gone = await db.prepare('DELETE FROM annotations WHERE key = ? AND updated_at IS ?').bind(key, version).run();
+    if (previous && gone.meta.changes === 0) await overtaken();
     return { annotation: null, also: [] };
   }
   if (a.favoriteCharacter && !a.favoriteCharacterImage) {
@@ -160,7 +167,8 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
          quote_by = excluded.quote_by,
          progress = excluded.progress,
          aliases = excluded.aliases,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at
+       WHERE annotations.updated_at IS ?19`,
     )
     .bind(
       key,
@@ -181,11 +189,16 @@ export async function saveAnnotation(db: D1Database, key: string, input: unknown
       a.bestEpisodeTitle,
       a.favoriteCharacterScore,
       a.bestEpisodeScore,
+      version,
     );
   // All or nothing, so the character's score can never differ between titles.
   const also = await scoredElsewhere(db, key, a);
-  const share = db.prepare('UPDATE annotations SET favorite_character_score = ?, updated_at = ? WHERE key = ?');
-  await db.batch([save, ...also.map((k) => share.bind(a.favoriteCharacterScore, updatedAt, k))]);
+  const share = db.prepare(
+    `UPDATE annotations SET favorite_character_score = ?1, updated_at = ?2
+     WHERE key = ?3 AND EXISTS (SELECT 1 FROM annotations WHERE key = ?4 AND updated_at = ?2)`,
+  );
+  const [saved] = await db.batch([save, ...also.map((k) => share.bind(a.favoriteCharacterScore, updatedAt, k, key))]);
+  if (saved!.meta.changes === 0) await overtaken();
   return { annotation: { ...a, updatedAt }, also };
 }
 

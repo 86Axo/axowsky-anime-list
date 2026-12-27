@@ -1,8 +1,7 @@
-import { json, type Env } from '../../../server/auth';
+import type { Env } from '../../../server/auth';
 import { listEntries } from '../../../server/entries';
+import { publicRead } from '../../../server/public-read';
 
 /** Public, read-only: the titles I added by hand. */
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
-  const entries = await listEntries(env.DB);
-  return json({ entries }, 200, { 'Cache-Control': 'public, max-age=30' });
-};
+export const onRequestGet: PagesFunction<Env> = ({ request, env }) =>
+  publicRead(request, env, '/api/entries', async () => ({ entries: await listEntries(env.DB) }));

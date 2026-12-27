@@ -214,6 +214,16 @@ test('a click on a column sorts by it, a second one turns the order; titles go b
   expect(await names()).toEqual(sorted(await names()));
 });
 
+test('a link with a broken end still opens the page and its title', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  const key = await page.locator('#anime-list .item').first().getAttribute('data-key');
+  await page.goto(`/?anime=${encodeURIComponent(key!)}#%`);
+  await expect(page.locator('dialog[open] .details__title')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('a shared URL restores filters and sorting', async ({ page }) => {
   await page.goto('/?status=dropped&sort=title&dir=desc');
   await expect(page.locator('#status-tabs .tab[data-status="dropped"]')).toHaveAttribute('aria-pressed', 'true');

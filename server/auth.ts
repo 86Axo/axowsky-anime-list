@@ -195,10 +195,17 @@ export async function renewSession(request: Request, env: Env): Promise<string |
   return cookie(SESSION_COOKIE, await signSession(next, env.SESSION_SECRET!), next.exp - Math.floor(Date.now() / 1000));
 }
 
+/** The headers of dist/_headers do not reach what the functions answer. An answer is data: it may never act as a page. */
+export const ANSWER_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+} as const;
+
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+    headers: { ...ANSWER_HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...headers },
   });
 
 /**

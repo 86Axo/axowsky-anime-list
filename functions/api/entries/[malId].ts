@@ -1,5 +1,6 @@
 import { json, requireAdmin, type Env } from '../../../server/auth';
 import { deleteEntry, saveEntry } from '../../../server/entries';
+import { forgetRead } from '../../../server/public-read';
 
 const MAX_BODY_BYTES = 16_384;
 
@@ -26,6 +27,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params })
   }
   const entry = await saveEntry(env.DB, malId, body);
   if (!entry) return json({ error: 'A title is required.' }, 400);
+  await forgetRead(request, '/api/entries');
   return json({ entry });
 };
 
@@ -36,5 +38,6 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env, params
   const malId = malIdParam(params);
   if (malId === null) return json({ error: 'Invalid MAL id.' }, 400);
   await deleteEntry(env.DB, malId);
+  await forgetRead(request, '/api/entries');
   return json({ malId, entry: null });
 };

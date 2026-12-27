@@ -1,4 +1,4 @@
-import { authenticate, authMode, type Env } from '../../server/auth';
+import { ANSWER_HEADERS, authenticate, authMode, type Env } from '../../server/auth';
 
 /** Server-side gate for the /admin page itself: no session, no page. */
 export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
@@ -6,13 +6,13 @@ export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
   if (mode === 'none') {
     return new Response('Admin sign-in is not configured yet. See the README, section "Admin setup".', {
       status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      headers: { ...ANSWER_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
   const user = await authenticate(request, env);
   if (!user) {
     if (mode === 'github') return Response.redirect(`${new URL(request.url).origin}/api/auth/login`, 302);
-    return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    return new Response('Forbidden', { status: 403, headers: ANSWER_HEADERS });
   }
   const res = await next();
   const out = new Response(res.body, res);

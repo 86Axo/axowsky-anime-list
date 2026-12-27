@@ -138,12 +138,15 @@ test('notes stored for one title are never overwritten through another title', a
   const headers = await adminHeaders();
   const key = '/api/annotations/mal%3A999999002';
   try {
-    expect((await request.put(key, { data: { refinedScore: 88, aliases: ['oa:e2e-title-a'] }, headers })).status()).toBe(200);
+    const first = await request.put(key, { data: { refinedScore: 88, aliases: ['oa:e2e-title-a'] }, headers });
+    expect(first.status()).toBe(200);
+    const baseUpdatedAt = (await first.json()).annotation.updatedAt;
     // Same MAL key, but saved on behalf of a different OglądajAnime title: refused.
-    const clash = await request.put(key, { data: { refinedScore: 10, aliases: ['oa:e2e-title-b'] }, headers });
+    const clash = await request.put(key, { data: { refinedScore: 10, aliases: ['oa:e2e-title-b'], baseUpdatedAt }, headers });
     expect(clash.status()).toBe(409);
+    expect((await clash.json()).error).toContain('belong to another title');
     // Saving the same title again works, and the alias is kept even when a client leaves it out.
-    expect((await request.put(key, { data: { refinedScore: 90 }, headers })).status()).toBe(200);
+    expect((await request.put(key, { data: { refinedScore: 90, baseUpdatedAt }, headers })).status()).toBe(200);
     const stored = (await (await request.get('/api/annotations')).json()).annotations['mal:999999002'];
     expect(stored).toMatchObject({ refinedScore: 90, aliases: ['oa:e2e-title-a'] });
   } finally {

@@ -23,7 +23,7 @@ Browser ─► /api/annotations (Pages Function) ─► D1      refined scores, 
 - **Everything else** (covers, genres, studios, episode length, MAL score, links) comes from MyAnimeList through the keyless [Jikan API](https://jikan.moe), cached in `data/mal-cache.json`.
 - **Backup source.** When Jikan is unreachable, the sync asks [AniList](https://anilist.co) instead (also free and keyless). AniList entries carry their MAL id, so titles are still keyed by and linked to MAL. See "When Jikan is down" below.
 - **Community scores** (what everyone else rates a title, to set my score against) are the MAL score when Jikan has it. While Jikan is down, AniList's community score stands in: it is on the same 1–100 scale and every AniList entry carries its MAL id. `npm run community` keeps them in `data/community.json` for my OglądajAnime list and the titles I added by hand (read from the public `/api/entries`, else from the daily backup; eight small requests for the whole list, refreshed weekly by the daily workflow); the page always names which community a number comes from. The same file holds each cover's main color as AniList gives it, which titles are seasons of one series (`series`, from AniList's relations; see `src/lib/series.ts`), and when the next episodes of a show that is still coming out are due (`airs`).
-- **Annotations** (refined score, review, tags, favorite character, best episode) live in a Cloudflare D1 database. The page is built with the annotations that exist at build time and re-checks the API on load, so an edit shows up without a rebuild.
+- **Annotations** (refined score, review, tags, favorite character, best episode) live in a Cloudflare D1 database. The page is built with the annotations that exist at build time and re-checks the API on load, so an edit shows up without a rebuild (for other visitors within a minute).
 
 ## Stack
 
@@ -125,6 +125,8 @@ Annotations are keyed by MAL id (`mal:123`) and also remember the title’s OA s
 What you set in the admin panel (your own scores, reviews, tags, favorite characters and best episodes with their scores, honorable mentions, Top 10 order, hand-added titles) lives only in the D1 database. Nothing in the sync, the build or a deployment writes to it.
 
 - **The panel never saves blindly.** If the notes cannot be loaded, the panel says so and saving is off, because saving empty fields would wipe them. If a title's notes changed in another tab or on another device since the panel loaded them, the server refuses the save (HTTP 409) and the panel tells you: "Discard changes" shows the newer version, "Save" replaces it with yours. Leaving the panel with unsaved changes asks first.
+- **An empty save deletes nothing by accident.** Emptying a title's notes deletes them, so the server takes that only from someone who has seen the stored version; anything else is refused.
+- **The site is never published without them.** If the database does not answer while the site is built (it is down, or its free daily limit is used up), the notes come from the page that is live now, else from the daily copy below. Without any of the three the build stops and the site stays as it is (`src/lib/baked-annotations.ts`).
 - **Nothing typed is lost.** What you type while a save is on its way stays as the next change to save. When the session has ended, saving says so with a link that signs you in in a new tab; come back and press Save again.
 - **A list update never overwrites them.** The sync only refreshes the OglądajAnime data in `data/anime.json`. Your own score always wins over the OglądajAnime score; a title without your own score shows its OglądajAnime score × 10, so changing a score on OglądajAnime updates only those titles.
 - **A change of MAL match does not lose them.** Notes are stored under the title’s MAL id and remember its OglądajAnime slug as well. If a later sync matches the title to a different MAL entry (for example when Jikan is back and finds a better match), the notes are found again through the slug. If two list rows ever end up with the same MAL id, the server refuses to overwrite one title’s notes with the other’s (HTTP 409) and the panel stores the second title’s notes under its own slug.
@@ -141,6 +143,16 @@ npx wrangler d1 execute DB --remote --file restore.sql
 ```
 
 For an older copy, take the file from an earlier commit first: `git show <commit>:data/backup/annotations.json > old.json`, then `npx tsx scripts/restore.ts restore.sql old.json`. A full export of the database is `npx wrangler d1 export DB --remote --output backup.sql`.
+
+## If someone wants to break the site
+
+- **Writing** needs the signed session of the one GitHub account and a request from the site itself; both are checked on the server at every save (`server/auth.ts`).
+- **Text is never code.** Titles, notes and names from other services are escaped wherever they are shown, and the Content-Security-Policy allows no script that is not part of the build.
+- **The database's daily limit.** Visitors get a copy of the notes that Cloudflare keeps for a minute (`server/public-read.ts`), so many requests cannot use up the rows the free plan allows per day. Signed in, you always see the database itself, and after a save the next visitor gets the new version.
+- **Old versions.** Every deployment stays online at an address of its own, with its old code. The Deploy workflow keeps the newest ten and deletes the rest (`scripts/prune-deployments.ts`).
+- **The Cloudflare token** is given only to the steps that talk to Cloudflare. Packages may not run programs while they are installed (`.npmrc`).
+- **What stays possible:** using up the 100,000 function calls a day. The page then shows the notes it was built with, the panel waits until midnight UTC, and nothing costs anything.
+- **To end every session at once** (a lost laptop), set a new `SESSION_SECRET`, see [Admin setup](#admin-setup-github-sign-in). Protect the GitHub and Cloudflare accounts with two-factor sign-in: whoever has the GitHub account has the panel.
 
 ## Changing the rating system
 
@@ -301,7 +313,7 @@ If you prefer Cloudflare Access (Zero Trust), create an Access application cover
 | `CLOUDFLARE_API_TOKEN` | GitHub repository secret | yes | Lets the Deploy workflow upload to Cloudflare Pages (Pages: Edit only) |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub repository secret | no, but kept out of the public repo | Which Cloudflare account to deploy to |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Pages variables | no | Only for the Cloudflare Access alternative |
-| `BAKE_ANNOTATIONS` | build environment | no | Set to `0` to build without fetching annotations (used by the tests) |
+| `BAKE_ANNOTATIONS` | build environment | no | Set to `0` to build without any notes (used by the tests) |
 | `DB` | `wrangler.toml` D1 binding | no | The database: annotations and hand-added titles |
 
 The sync itself needs no secrets: it uses the built-in `GITHUB_TOKEN` to commit. No secret is ever committed; `.dev.vars` and `.env*` are git-ignored.

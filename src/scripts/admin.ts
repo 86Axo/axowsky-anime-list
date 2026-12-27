@@ -67,6 +67,10 @@ const [data, me, annRes, entRes] = await Promise.all([
   getJson<{ entries: unknown }>('/api/entries'),
 ]);
 
+// Written in another way (/%61dmin/), the address of this page does not pass the server's gate. The
+// page holds nothing secret and nothing can be saved, but the way in is through the gate.
+if (me && !me.authenticated && !/^\/admin(\/|$)/.test(location.pathname)) location.replace('/admin/');
+
 /** My OglądajAnime list as built; hand-added titles are merged into `items`. */
 const baseItems = data?.items ?? [];
 let entries: ManualEntry[] = sanitizeEntries(entRes?.entries);

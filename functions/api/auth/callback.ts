@@ -1,4 +1,5 @@
 import {
+  ANSWER_HEADERS,
   authMode,
   clearCookie,
   newSessionPayload,
@@ -12,7 +13,7 @@ import {
 const fail = (message: string, status: number): Response =>
   new Response(`${message}\n\nGo back to /admin to try again.`, {
     status,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Set-Cookie': clearCookie(STATE_COOKIE) },
+    headers: { ...ANSWER_HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Set-Cookie': clearCookie(STATE_COOKIE) },
   });
 
 /** GitHub redirects here after sign-in. Only the configured GitHub account gets a session. */

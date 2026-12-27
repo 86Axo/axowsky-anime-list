@@ -1,13 +1,17 @@
 import { AnnotationChangedError, AnnotationConflictError, deleteAnnotation, saveAnnotation } from '../../../server/annotations';
 import { json, requireAdmin, type Env } from '../../../server/auth';
+import { forgetRead } from '../../../server/public-read';
 import { isValidKey } from '../../../src/lib/annotations';
 
 const MAX_BODY_BYTES = 16_384;
 
 function keyParam(params: Record<string, string | string[]>): string | null {
-  const raw = params.key;
-  const key = typeof raw === 'string' ? decodeURIComponent(raw) : '';
-  return isValidKey(key) ? key : null;
+  try {
+    const key = typeof params.key === 'string' ? decodeURIComponent(params.key) : '';
+    return isValidKey(key) ? key : null;
+  } catch {
+    return null; // a "%" that stands for nothing
+  }
 }
 
 /** Create or replace one annotation. Admin only. */
@@ -27,8 +31,12 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, params })
   } catch {
     return json({ error: 'Body is not valid JSON.' }, 400);
   }
+  // Notes with nothing in them delete the stored ones, so anything that is no notes at all is refused.
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Send the notes as an object.' }, 400);
   try {
-    return json({ key, ...(await saveAnnotation(env.DB, key, body)) });
+    const saved = await saveAnnotation(env.DB, key, body);
+    await forgetRead(request, '/api/annotations');
+    return json({ key, ...saved });
   } catch (err) {
     if (err instanceof AnnotationChangedError) return json({ error: err.message, current: err.current }, 409);
     if (err instanceof AnnotationConflictError) return json({ error: err.message }, 409);
@@ -43,5 +51,6 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env, params
   const key = keyParam(params);
   if (!key) return json({ error: 'Invalid annotation key.' }, 400);
   await deleteAnnotation(env.DB, key);
+  await forgetRead(request, '/api/annotations');
   return json({ key, annotation: null });
 };

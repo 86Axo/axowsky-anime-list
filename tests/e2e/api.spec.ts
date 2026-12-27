@@ -23,6 +23,12 @@ async function sessionCookie(githubId: string): Promise<string> {
   return `${SESSION_COOKIE}=${token}`;
 }
 
+/** A save on top of whatever is stored now, the way the panel does it. */
+async function saveOver(request: APIRequestContext, target: string, data: object, headers: Record<string, string>) {
+  const now = (await (await request.get('/api/annotations', { headers })).json()).annotations[decodeURIComponent(target.split('/').pop()!)];
+  return request.put(target, { data: { ...data, baseUpdatedAt: now?.updatedAt ?? null }, headers });
+}
+
 /** Where the notes of a title on my list are stored. */
 async function urlOf(request: APIRequestContext, title: string): Promise<string> {
   const data = await (await request.get('/data.json')).json();
@@ -105,7 +111,7 @@ test('a signed-in admin can save, and the public page shows the result', async (
   expect(read.quoteBy).toBe('Test Character');
 
   // Out-of-range scores are dropped rather than stored.
-  const clamped = await request.put(url, { data: { ...body, refinedScore: 500 }, headers });
+  const clamped = await saveOver(request, url, { ...body, refinedScore: 500 }, headers);
   expect((await clamped.json()).annotation.refinedScore).toBeNull();
 
   const removed = await request.delete(url, { headers });
@@ -130,10 +136,7 @@ test('a signed-in admin can save, and the public page shows the result', async (
     await expect(row.locator('.tier')).toHaveClass(/tier--top/);
 
     // A title with an honorable mention keeps its own tier badge; a gold bookmark and the words mark it.
-    await request.put(targetUrl, {
-      data: { refinedScore: 72, highlight: true, tags: ['e2e-tag'], review: 'Shown inline.', favoriteCharacter: 'E2E Hero' },
-      headers,
-    });
+    await saveOver(request, targetUrl, { refinedScore: 72, highlight: true, tags: ['e2e-tag'], review: 'Shown inline.', favoriteCharacter: 'E2E Hero' }, headers);
     await page.reload();
     await expect(row).toHaveClass(/item--highlight/);
     await expect(row).not.toHaveClass(/item--top/);
@@ -154,6 +157,66 @@ test('a signed-in admin can save, and the public page shows the result', async (
   } finally {
     await request.delete(targetUrl, { headers });
   }
+});
+
+test('a save that is no notes, or does not know the stored ones, never deletes them', async ({ request }) => {
+  const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId), 'Content-Type': 'application/json' };
+  const target = '/api/annotations/mal%3A999999301';
+  const stored = async () => (await (await request.get('/api/annotations')).json()).annotations['mal:999999301'];
+  try {
+    const first = (await (await request.put(target, { data: { review: 'Keep me.' }, headers })).json()).annotation;
+    for (const data of ['null', '[]', '"x"', '7']) expect((await request.put(target, { data: Buffer.from(data), headers })).status(), data).toBe(400);
+    for (const data of [{}, { review: '' }, { baseUpdatedAt: null }, { review: 'Over it.', baseUpdatedAt: '2020-01-01' }]) {
+      expect((await request.put(target, { data, headers })).status()).toBe(409);
+    }
+    expect((await stored()).review).toBe('Keep me.');
+    // Of several saves at the very same moment one wins, and the others are told.
+    for (let round = 0; round < 5; round++) {
+      const baseUpdatedAt = (await stored()).updatedAt;
+      const all = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => request.put(target, { data: { review: `Tab ${n}.`, baseUpdatedAt }, headers })));
+      const won = all.filter((r) => r.status() === 200);
+      expect(all.map((r) => r.status()).sort()).toEqual([200, 409, 409, 409, 409, 409]);
+      expect((await stored()).review).toBe((await won[0]!.json()).annotation.review);
+    }
+    // Emptied by someone who has seen them: deleted.
+    expect((await request.put(target, { data: { baseUpdatedAt: first.updatedAt }, headers })).status()).toBe(409);
+    expect((await request.put(target, { data: { baseUpdatedAt: (await stored()).updatedAt }, headers })).status()).toBe(200);
+    expect(await stored()).toBeUndefined();
+    // A key that cannot be read is an ordinary "no".
+    expect((await request.put('/api/annotations/%E0%A4%A', { data: { review: 'x' }, headers })).status()).toBe(400);
+  } finally {
+    await request.delete(target, { headers });
+  }
+});
+
+test('visitors share a kept copy of the notes; I and the next visitor see a change at once', async ({ request }) => {
+  const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId) };
+  const target = '/api/annotations/mal%3A999999302';
+  const review = async (path: string, as?: Record<string, string>) => (await (await request.get(path, { headers: as })).json()).annotations['mal:999999302']?.review;
+  try {
+    const open = await request.get('/api/annotations');
+    expect(open.headers()['cache-control']).toBe('public, max-age=60');
+    expect(open.headers()['x-content-type-options']).toBe('nosniff');
+    expect(open.headers()['content-security-policy']).toContain("default-src 'none'");
+    expect((await request.get('/api/annotations', { headers })).headers()['cache-control']).toBe('no-store');
+    expect((await request.get('/api/entries')).headers()['cache-control']).toBe('public, max-age=60');
+
+    await request.put(target, { data: { review: 'One.' }, headers });
+    expect(await review('/api/annotations', headers)).toBe('One.');
+    expect(await review('/api/annotations')).toBe('One.');
+    await saveOver(request, target, { review: 'Two.' }, headers);
+    expect(await review('/api/annotations?x=1')).toBe('Two.');
+    await request.delete(target, { headers });
+    expect(await review('/api/annotations')).toBeUndefined();
+  } finally {
+    await request.delete(target, { headers });
+  }
+});
+
+test('the panel at an address written in another way leads to the sign-in', async ({ page }) => {
+  await page.route('https://github.com/**', (route) => route.fulfill({ body: 'GitHub' }));
+  await page.goto('/%61dmin/');
+  await page.waitForURL(/github\.com\/login/);
 });
 
 test('/admin is gated on the server', async ({ request }) => {
@@ -456,7 +519,7 @@ test('the panel keeps notes safe: not loaded, changed in another tab, not saved 
     // Another tab saves in the meantime.
     await open();
     await expect(row.locator('[name="review"]')).toHaveValue('Worth keeping.');
-    await request.put(targetUrl, { data: { review: 'Newer.' }, headers });
+    await saveOver(request, targetUrl, { review: 'Newer.' }, headers);
     await row.locator('[name="refinedScore"]').fill('77');
     await save.click();
     await expect(row.locator('.adm-status')).toContainText('changed in another tab');
@@ -545,7 +608,7 @@ test('"To check" also names picks and scores that do not fit', async ({ browser,
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('character is “62”');
     await expect(row).not.toContainText('best episode is');
-    await request.put(target, { data: { bestEpisode: 13, progress: { status: 'On Hold', watched: 6, baseStatus: 'Completed', baseWatched: 13 } }, headers });
+    await saveOver(request, target, { bestEpisode: 13, progress: { status: 'On Hold', watched: 6, baseStatus: 'Completed', baseWatched: 13 } }, headers);
     await find('angel beats');
     await page.locator('#adm-tocheck').check();
     await expect(row).toContainText('best episode is 13, watched 6');
@@ -740,7 +803,7 @@ test('"no score" is stored, keeps my score, and the page shows the title without
 test('a character has one score in every title they are picked for', async ({ request }) => {
   const headers = { Origin: origin, Cookie: await sessionCookie(E2E.adminGithubId) };
   const at = (n: number) => `/api/annotations/${encodeURIComponent(`mal:99999910${n}`)}`;
-  const put = (n: number, data: object) => request.put(at(n), { data, headers });
+  const put = (n: number, data: object) => saveOver(request, at(n), data, headers);
   const scores = async () => {
     const all = (await (await request.get('/api/annotations')).json()).annotations;
     return [1, 2, 3].map((n) => all[`mal:99999910${n}`]?.favoriteCharacterScore);
