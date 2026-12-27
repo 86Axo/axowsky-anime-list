@@ -445,17 +445,8 @@ html[data-titles='en'] .t-en {
   position: absolute;
   inset: -2px 0 auto;
   block-size: 3px;
+  /* It stands still: growing while the page starts, six of them held up a phone for half a second. */
   background: var(--bar, none);
-  transform-origin: left;
-  animation: stat-bar 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-}
-.stats.is-set .stat::before {
-  animation: none;
-}
-@keyframes stat-bar {
-  from {
-    transform: scaleX(0);
-  }
 }
 /* The whole field takes the click. */
 .stat__link::after {

@@ -1045,10 +1045,7 @@ $('chars').addEventListener('click', (e) => {
 /** Re-render every section that depends on the list or on my notes. */
 function renderAll(): void {
   const stats = renderStats(computeStats(items));
-  if (stats !== statsHtml) {
-    $('stats').classList.add('is-set'); // the bars have grown once already
-    $('stats').innerHTML = statsHtml = stats;
-  }
+  if (stats !== statsHtml) $('stats').innerHTML = statsHtml = stats;
   watching.render();
   const top = topRated(items);
   $('top-list').innerHTML = renderTop(top);
