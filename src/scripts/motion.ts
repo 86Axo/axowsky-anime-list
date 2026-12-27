@@ -17,7 +17,7 @@ const GLIDE = 'cubic-bezier(0.2, 0, 0, 1)';
 export function countUp(container: HTMLElement, duration = 900): void {
   if (reducedMotion.matches) return;
   const counters = [...container.querySelectorAll('.stat__value')].flatMap((el) => {
-    const node = el.firstChild;
+    const node = (el.querySelector('.stat__link') ?? el).firstChild;
     if (!(node instanceof Text)) return [];
     const text = node.data;
     const m = /^(\d{1,3}(?:,\d{3})*|\d+)(\.\d+)?$/.exec(text.trim());

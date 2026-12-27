@@ -822,6 +822,56 @@ test('the back-to-top button shows once the header is gone and the page is scrol
   await expect(button).toBeHidden();
 });
 
+test('the menu marks the section on the screen, and keeps the mark in sight on a phone', async ({ page }) => {
+  await ready(page);
+  const marked = page.locator('.nav [aria-current]');
+  await expect(marked).toHaveCount(0);
+  // (Without notes there are no characters and no episodes.)
+  for (const id of ['top', 'takes', 'charts', 'watching']) {
+    await page.locator(`#${id}`).evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute('href', `#${id}`);
+    await expect(marked).toBeInViewport({ ratio: 1 });
+  }
+  // Back at the very top nothing is marked; the name of the site leads there without loading it again.
+  await page.evaluate(() => Object.assign(window, { samePage: true }));
+  await page.locator('.brand').click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(marked).toHaveCount(0);
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
+});
+
+test('every number in the header leads to what it counts', async ({ page }) => {
+  await ready(page);
+  const stat = (label: string) => page.locator('.stat', { hasText: label });
+  const number = async (label: string) => (await stat(label).locator('.stat__link').innerText()).split(/[\n,] /)[0]!.trim();
+  await page.waitForTimeout(1000); // the numbers count up
+  const completed = await number('Completed');
+  await stat('Completed').click();
+  await expect(page.locator('#list')).toBeInViewport();
+  await expect(page.locator('#result-count')).toContainText(new RegExp(`^${completed} of `));
+  expect(new URL(page.url()).searchParams.get('status')).toBe('completed');
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await stat('Anime').click();
+  await expect(page.locator('#result-count')).toContainText('Showing all');
+  for (const [label, id] of [['Hours watched', 'time'], ['Mean score', 'tier-scale'], ['Episodes', 'watching']] as const) {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await stat(label).click();
+    await expect(page.locator(`#${id}`)).toBeInViewport();
+  }
+});
+
+test('the magnifier in the top bar leads to the search from anywhere', async ({ page }) => {
+  await ready(page);
+  await page.locator('#top').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await page.locator('#top-search').click();
+  await expect(page.locator('#search')).toBeFocused();
+  await expect(page.locator('#search')).toBeInViewport();
+  await page.keyboard.type('gosick');
+  await expect(page.locator('#anime-list .item').first()).toContainText('Gosick');
+});
+
 test('the header numbers count up and end on the exact values', async ({ page }) => {
   await page.goto('/');
   const anime = page.locator('#stats .stat__value').first();

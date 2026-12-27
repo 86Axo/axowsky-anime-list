@@ -235,7 +235,46 @@ describe('look', () => {
     // Action leads among titles I have started (2 vs 1), and counts 3 with the planned one.
     expect(computeStats(view).topGenre).toEqual({ name: 'Action', count: 3, started: 2 });
     // The header names both numbers, so it agrees with the genre chart (started titles only).
-    expect(renderStats(computeStats(view))).toContain('3 titles (1 planned)');
+    expect(renderStats(computeStats(view)).replace(/<[^>]+>/g, '')).toContain('3 titles (1 planned)');
+  });
+
+  it('leads from every number to what is behind it, with a bar for its share', () => {
+    const view = annotate(
+      [
+        item('Done', { genres: ['Slice of Life'], score: 7 }),
+        item('On the go', { status: 'Watching', watched: 4, total: 12, score: null }),
+        item('Not begun', { status: 'Watching', watched: 0, total: 12, score: null }),
+        item('Later', { status: 'Plan to Watch', watched: 0, score: null }),
+      ],
+      {},
+    );
+    const stats = computeStats(view);
+    expect(stats.statuses).toMatchObject({ Watching: 2, Completed: 1, 'Plan to Watch': 1, Dropped: 0 });
+    // The same number as in the heading of "Currently watching": titles past their first episode.
+    expect(stats.left).toBe(8);
+    const html = renderStats(stats);
+    const links = [...html.matchAll(/href="([^"]+)"( data-list-link)?/g)].map((m) => [m[1], Boolean(m[2])]);
+    expect(links).toEqual([
+      ['?#list', true],
+      ['?status=completed#list', true],
+      ['#watching', false],
+      ['#time', false],
+      ['#tier-scale', false],
+      ['?genre=Slice%20of%20Life#list', true],
+    ]);
+    expect(html).toContain('25% of my list');
+    expect(html).toContain('8 to go');
+    // The whole list by status: only those that have titles, one after another up to the end.
+    expect(html).toContain('var(--st-watching) 0.0% calc(50.0% - 2px)');
+    expect(html).toContain('var(--st-plan-to-watch) 75.0% calc(100.0% - 2px)');
+    expect(html).not.toContain('--st-dropped');
+    expect(html).toContain('stat__value--long');
+  });
+
+  it('has no bars and no notes for an empty list', () => {
+    const html = renderStats(computeStats([]));
+    expect(html).not.toContain('NaN');
+    expect(html.match(/<div class="stat"/g)).toHaveLength(6);
   });
 });
 

@@ -45,36 +45,50 @@ export function buildWall(hero: HTMLElement, wall: HTMLElement, items: ViewItem[
 
   const outer = fill(items);
   if (!reducedMotion.matches) lean(hero, wall);
-  if (outer.length > 0 && !reducedMotion.matches && window.scrollY < window.innerHeight / 2) void flyIn(outer, hero);
+  if (outer.length > 0 && !reducedMotion.matches && window.scrollY < window.innerHeight / 2) flyIn(outer, hero);
   return { fill };
 }
 
 /** The covers on screen come out of the depth, one shortly after another, and settle into the wall. */
-async function flyIn(rows: HTMLElement[], hero: HTMLElement): Promise<void> {
+function flyIn(rows: HTMLElement[], hero: HTMLElement): void {
   const box = hero.getBoundingClientRect();
   const covers = rows.flatMap((r) => [...r.querySelectorAll('img')]);
   const seen = covers.filter((img) => {
     const r = img.getBoundingClientRect();
     return r.right > -50 && r.left < box.right + 50;
   });
-  for (const r of rows) r.style.opacity = '0';
-  // Not before the pictures are there (or two and a half seconds have passed).
-  await Promise.race([Promise.allSettled(seen.map((i) => i.decode())), new Promise((ok) => setTimeout(ok, 2500))]);
   const [cx, cy] = [box.left + box.width / 2, box.top + box.height / 2];
-  const flights = seen.map((img) => {
+  const from = seen.map((img) => {
     const r = img.getBoundingClientRect();
-    const [x, y] = [cx - (r.left + r.width / 2), cy - (r.top + r.height / 2)];
-    return img.animate(
-      [
-        { opacity: 0, transform: `translate(${x * 0.55}px, ${y * 0.55}px) scale(0.25)` },
-        { opacity: 1, offset: 0.45 },
-        { opacity: 1, transform: 'none' },
-      ],
-      { duration: 850, delay: Math.random() * 380, easing: 'cubic-bezier(0.16, 0.9, 0.3, 1)', fill: 'backwards' },
-    ).finished;
+    return `translate(${(cx - (r.left + r.width / 2)) * 0.55}px, ${(cy - (r.top + r.height / 2)) * 0.55}px) scale(0.25)`;
   });
-  for (const r of rows) r.style.opacity = '';
-  await Promise.allSettled(flights);
+  for (const img of seen) img.style.opacity = '0';
+  const flights = new Set<Animation>();
+  let over = false;
+  // Whoever scrolls on finds them in place: covers in flight would make every frame of it dearer.
+  const land = () => {
+    if (window.scrollY < window.innerHeight * 0.15) return;
+    over = true;
+    window.removeEventListener('scroll', land);
+    for (const flight of flights) flight.finish();
+    for (const img of seen) img.style.opacity = '';
+  };
+  window.addEventListener('scroll', land, { passive: true });
+  const landed = seen.map(async (img, n) => {
+    // Each sets off when its own picture is there; one that is slow keeps none of the others waiting.
+    await img.decode().catch(() => undefined);
+    if (over) return;
+    const flight = img.animate([{ opacity: 0, transform: from[n] }, { opacity: 1, offset: 0.45 }, { opacity: 1, transform: 'none' }], {
+      duration: 850,
+      delay: Math.random() * 200,
+      easing: 'cubic-bezier(0.16, 0.9, 0.3, 1)',
+      fill: 'backwards',
+    });
+    img.style.opacity = '';
+    flights.add(flight);
+    await flight.finished.catch(() => undefined);
+  });
+  void Promise.all(landed).then(() => window.removeEventListener('scroll', land));
 }
 
 /** The wall leans after the mouse, a few degrees at most. */

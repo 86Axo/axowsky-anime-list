@@ -25,6 +25,7 @@ import {
   type WatchGroups,
 } from './model';
 import { statusSlug, type ListHead } from './query';
+import { STATUSES } from './types';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: unknown): string => String(s).replace(/[&<>"']/g, (ch) => ESC[ch]!);
@@ -204,26 +205,76 @@ function progressBar(item: ViewItem): string {
 
 export function renderStats(s: Stats): string {
   const tier = tierFor(s.meanScore === null ? null : Math.round(s.meanScore));
-  const stat = (label: string, value: string, note = ''): string =>
-    `<div class="stat"><dt class="stat__label">${esc(label)}</dt><dd class="stat__value">${value}` +
-    (note ? `<span class="stat__note">${note}</span>` : '') +
+  const share = (part: number): number => (s.total ? Math.round((part / s.total) * 100) : 0);
+  /** A bar over the first `percent` of the line above a number. */
+  const bar = (percent: number, color = 'var(--accent)'): string => `linear-gradient(to right, ${color} ${percent}%, transparent 0)`;
+  // The whole list by status, in the colors the list uses, with a small gap after each.
+  let from = 0;
+  const parts = STATUSES.filter((st) => s.statuses[st] > 0).map((st) => {
+    const [start, end] = [from, (from += (s.statuses[st] / s.total) * 100)];
+    return `var(--st-${statusSlug(st)}) ${start.toFixed(1)}% calc(${end.toFixed(1)}% - 2px), transparent 0 ${end.toFixed(1)}%`;
+  });
+  const stat = (o: { label: string; value: string; to: string; about: string; note?: string; more?: string; bar?: string }): string =>
+    `<div class="stat"${o.bar ? ` style="--bar:${esc(o.bar)}"` : ''}><dt class="stat__label">${o.label}</dt>` +
+    `<dd class="stat__value${o.value.length > 8 ? ' stat__value--long' : ''}">` +
+    // Links into the list set its filters in place (see app.ts).
+    `<a class="stat__link" href="${esc(o.to)}"${o.to.endsWith('#list') ? ' data-list-link' : ''}>${o.value}<span class="vh">, ${o.about}</span></a>` +
+    (o.note ? `<span class="stat__note">${o.note}${o.more ? `<span class="stat__more">${o.more}</span>` : ''}</span>` : '') +
     `</dd></div>`;
+  const { Watching: watching, 'Plan to Watch': planned } = s.statuses;
+  const genre = s.topGenre;
   return [
-    stat('Anime', fmt(s.total)),
-    stat('Completed', fmt(s.completed)),
-    stat('Episodes', fmt(s.episodes)),
-    stat('Hours watched', s.hours === null ? '–' : fmt(s.hours), s.hours === null ? '' : `${(s.hours / 24).toFixed(1)} days`),
-    stat(
-      'Mean score',
-      s.meanScore === null ? '–' : s.meanScore.toFixed(1),
-      tier ? `${esc(tier.name)} · ${esc(tier.label)} · ${s.rated} rated · <a class="stat__link" href="#tier-scale">the scale</a>` : '',
-    ),
-    stat(
-      'Top genre',
-      s.topGenre ? esc(s.topGenre.name) : '–',
+    stat({
+      label: 'Anime',
+      value: fmt(s.total),
+      to: '?#list', // the question mark: without any filter that is set now
+      about: 'all in the list',
+      note: `${fmt(watching)} watching`,
+      more: planned ? `, ${fmt(planned)} planned` : '',
+      bar: parts.length ? `linear-gradient(to right, ${parts.join(', ')})` : '',
+    }),
+    stat({
+      label: 'Completed',
+      value: fmt(s.completed),
+      to: '?status=completed#list',
+      about: 'show them in the list',
+      note: `${share(s.completed)}% of my list`,
+      bar: bar(share(s.completed), 'var(--st-completed)'),
+    }),
+    stat({
+      label: 'Episodes',
+      value: fmt(s.episodes),
+      to: '#watching',
+      about: 'to what I am watching',
+      note: s.left ? `${fmt(s.left)} to go` : '',
+      bar: bar(s.episodes ? Math.floor((s.episodes / (s.episodes + s.left)) * 100) : 0),
+    }),
+    stat({
+      label: 'Hours watched',
+      value: s.hours === null ? '–' : fmt(s.hours),
+      to: '#time',
+      about: 'where the time went',
+      note: s.hours === null ? '' : `${(s.hours / 24).toFixed(1)} days`,
+    }),
+    stat({
+      label: 'Mean score',
+      value: s.meanScore === null ? '–' : s.meanScore.toFixed(1),
+      to: '#tier-scale',
+      about: 'the scale',
+      note: tier ? `${esc(tier.name)} ${esc(tier.label)}` : '',
+      more: tier ? `, ${s.rated} rated` : '',
+      bar: tier ? bar(Math.round(s.meanScore!), `var(--tier-${tier.id}-solid)`) : '',
+    }),
+    stat({
+      label: 'Top genre',
+      value: genre ? esc(genre.name) : '–',
+      to: genre ? `?genre=${encodeURIComponent(genre.name)}#list` : '#genres',
+      about: 'show its titles in the list',
       // Counted with Plan to Watch; the genre chart counts only started titles, so the planned ones are named.
-      s.topGenre ? `${s.topGenre.count} titles${s.topGenre.started !== s.topGenre.count ? ` (${s.topGenre.count - s.topGenre.started} planned)` : ''}` : '',
-    ),
+      note: genre ? `${fmt(genre.count)} titles` : '',
+      more: genre && genre.started !== genre.count ? ` (${genre.count - genre.started} planned)` : '',
+      bar: genre ? bar(share(genre.count)) : '',
+    }),
   ].join('');
 }
 

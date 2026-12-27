@@ -127,6 +127,12 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         <a href="#list">List</a>
         <a href="#charts">Charts</a>
       </nav>
+      <a class="icon-btn" id="top-search" href="#list" aria-label="Search the list" title="Search the list ( / )">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5"></circle>
+          <path d="M15.5 15.5L21 21"></path>
+        </svg>
+      </a>
       <TitlesToggle />
       <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">
         <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
@@ -453,7 +459,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
           <div class="chart__body" id="studio-chart" set:html={charts['studio-chart']} />
         </figure>
 
-        <figure class="chart">
+        <figure class="chart" id="time">
           <figcaption>
             <h3 class="chart__title">Where the time went</h3>
             <p class="chart__sub" id="time-note">{charts['time-note']}</p>

@@ -50,6 +50,7 @@ import {
 import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
 import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
+import { sectionMenu } from './menu';
 import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import type { Charts } from './charts';
 import { genreSection } from './genres';
@@ -64,14 +65,7 @@ initThemeToggle();
 initTitlesToggle();
 runOnlyOnScreen(ENDLESS_EFFECTS);
 
-// Phones: the section links scroll sideways and fade out at the right edge while there is more.
-const sectionNav = document.querySelector<HTMLElement>('.nav');
-if (sectionNav) {
-  const atEnd = () => sectionNav.toggleAttribute('data-end', sectionNav.scrollLeft + sectionNav.clientWidth >= sectionNav.scrollWidth - 4);
-  sectionNav.addEventListener('scroll', atEnd, { passive: true });
-  window.addEventListener('resize', atEnd);
-  atEnd();
-}
+sectionMenu(document.querySelector<HTMLElement>('.nav')!);
 // The status tabs and the filter by tier fade out at the right edge only while more of them is hidden there.
 for (const row of [$('status-tabs'), $('filter-tier')]) {
   const hasMore = () => row.toggleAttribute('data-more', row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
@@ -495,6 +489,23 @@ window.addEventListener(
   },
   { passive: true },
 );
+
+// The magnifier of the top bar: to the list, ready to type (at once, or a phone keeps its keyboard shut).
+$('top-search').addEventListener('click', (e) => {
+  e.preventDefault();
+  search.focus({ preventScroll: true });
+  search.select();
+  holdLoadingUntilAt($('list'));
+  $('list').scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
+
+// The name at the top left leads up, without loading the page again.
+document.querySelector('.brand')!.addEventListener('click', (e) => {
+  const { ctrlKey, metaKey, shiftKey } = e as MouseEvent;
+  if (ctrlKey || metaKey || shiftKey) return;
+  e.preventDefault();
+  window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+});
 
 // "/" focuses the search box, unless the user is already typing somewhere.
 document.addEventListener('keydown', (e) => {
@@ -1034,7 +1045,10 @@ $('chars').addEventListener('click', (e) => {
 /** Re-render every section that depends on the list or on my notes. */
 function renderAll(): void {
   const stats = renderStats(computeStats(items));
-  if (stats !== statsHtml) $('stats').innerHTML = statsHtml = stats;
+  if (stats !== statsHtml) {
+    $('stats').classList.add('is-set'); // the bars have grown once already
+    $('stats').innerHTML = statsHtml = stats;
+  }
   watching.render();
   const top = topRated(items);
   $('top-list').innerHTML = renderTop(top);

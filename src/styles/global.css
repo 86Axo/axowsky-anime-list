@@ -125,13 +125,36 @@ textarea {
   color: var(--text-2);
 }
 .nav a {
-  padding: 0.375rem 0.625rem;
+  --pad: clamp(0.375rem, 4vw - 1.8rem, 0.625rem);
+  padding: 0.375rem var(--pad);
   border-radius: var(--radius-sm);
   white-space: nowrap;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .nav a:hover {
   background: var(--surface-2);
+  color: var(--text);
+}
+/* The section on the screen (src/scripts/menu.ts): a line on the lower edge of the bar. */
+@media (min-width: 54.01rem) {
+  .nav a {
+    position: relative;
+  }
+  .nav a::before {
+    content: '';
+    position: absolute;
+    inset: auto var(--pad) calc((3.25rem - 100%) / -2);
+    block-size: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform 0.25s var(--ease);
+  }
+  .nav a[aria-current]::before {
+    transform: none;
+  }
+}
+.nav a[aria-current] {
   color: var(--text);
 }
 .icon-btn {
@@ -238,6 +261,9 @@ html[data-titles='en'] .t-en {
     padding-block-start: 0.5rem;
   }
   .topbar__inner:has(.nav) .titles-toggle {
+    margin-inline-start: 0;
+  }
+  #top-search {
     margin-inline-start: auto;
   }
   .nav {
@@ -248,11 +274,16 @@ html[data-titles='en'] .t-en {
     padding: 0.5rem var(--gutter) 0.625rem;
     overflow-x: auto;
     scrollbar-width: none;
-    mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent);
+    /* An edge fades while more is hidden behind it. */
+    --fade-start: 2rem;
+    --fade-end: 4rem;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
   }
-  /* Scrolled to the end: nothing more to hint at. */
+  .nav[data-start] {
+    --fade-start: 0px;
+  }
   .nav[data-end] {
-    mask-image: none;
+    --fade-end: 0px;
   }
   /* The list is what most visitors look for: its link comes first. */
   .nav a[href='#list'] {
@@ -267,20 +298,22 @@ html[data-titles='en'] .t-en {
     border: 1px solid var(--border);
     border-radius: 999px;
   }
+  .nav a[aria-current] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
 }
-/* Fingers: the small controls of the bar, and "the scale", take taps a little outside what is
-   drawn (44 px for the bar's), without looking any bigger. */
+/* Fingers: the small controls of the bar take taps a little outside what is drawn (44 px), without
+   looking any bigger. */
 @media (pointer: coarse) {
-  .theme-toggle,
+  .topbar .icon-btn,
   .titles-toggle__opt,
-  .nav a,
-  .stat__link {
+  .nav a {
     position: relative;
   }
-  .theme-toggle::after,
+  .topbar .icon-btn::after,
   .titles-toggle__opt::after,
-  .nav a::after,
-  .stat__link::after {
+  .nav a::after {
     content: '';
     position: absolute;
     inset: -5px;
@@ -294,9 +327,6 @@ html[data-titles='en'] .t-en {
   }
   .nav a::after {
     inset: -7px -2px;
-  }
-  .stat__link::after {
-    inset: -0.75rem -0.5rem;
   }
 }
 
@@ -401,12 +431,58 @@ html[data-titles='en'] .t-en {
   gap: 1.5rem 2rem;
   margin-block-start: clamp(2.5rem, 6vw, 4rem);
 }
+/* Every number leads to what is behind it. The line above it shows how much of the whole it is. */
 .stat {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   padding-block-start: 0.875rem;
   border-block-start: 1px solid var(--border-strong);
+}
+.stat::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0 auto;
+  block-size: 3px;
+  background: var(--bar, none);
+  transform-origin: left;
+  animation: stat-bar 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.stats.is-set .stat::before {
+  animation: none;
+}
+@keyframes stat-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* The whole field takes the click. */
+.stat__link::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.5rem -0.5rem;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+.stat__link:focus-visible {
+  outline: none;
+}
+.stat__link:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.stat__label::after {
+  content: '→';
+  float: inline-end;
+  color: var(--text-3);
+  transition: translate var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.stat:hover .stat__label {
+  color: var(--text);
+}
+.stat:hover .stat__label::after {
+  color: var(--accent);
+  translate: 3px;
 }
 .stat__label {
   color: var(--text-2);
@@ -419,6 +495,10 @@ html[data-titles='en'] .t-en {
   line-height: 1.15;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
+}
+.stat__value--long {
+  font-size: 1.125rem;
+  line-height: 1.8;
 }
 .stat__note {
   display: block;
@@ -435,8 +515,11 @@ html[data-titles='en'] .t-en {
 }
 @media (max-width: 30rem) {
   .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem 1rem;
+    gap: 1.25rem 0.875rem;
+  }
+  .stat__more,
+  .stat__label::after {
+    display: none;
   }
   .avatar {
     inline-size: 3.25rem;
@@ -2181,14 +2264,6 @@ html[data-titles='en'] .t-en {
   font-size: 0.75rem;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-}
-.stat__link {
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 0.2em;
-}
-.stat__link:hover {
-  text-decoration-color: currentColor;
 }
 .bars__value {
   color: var(--text-2);

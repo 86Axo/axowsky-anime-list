@@ -141,6 +141,9 @@ export function annotate(items: ListItem[], annotations: AnnotationMap): ViewIte
 export const isRated = (i: ViewItem): boolean => i.final !== null && i.status !== 'Plan to Watch';
 
 export interface Stats {
+  statuses: Record<Status, number>;
+  /** Episodes still to come of the titles on the go, the number "Currently watching" names. */
+  left: number;
   total: number;
   completed: number;
   episodes: number;
@@ -164,9 +167,12 @@ export function computeStats(items: ViewItem[]): Stats {
   // The most common genre among titles I have started, counted over every title in it (Plan to
   // Watch included), so the number matches its card and the filtered list.
   const top = genreCounts(items)[0];
+  const statuses = statusCounts(items);
   return {
+    statuses,
+    left: watchGroups(items).going.reduce((sum, i) => sum + (episodesLeft(i) ?? 0), 0),
     total: items.length,
-    completed: items.filter((i) => i.status === 'Completed').length,
+    completed: statuses.Completed,
     episodes: items.reduce((sum, i) => sum + i.watched, 0),
     hours: timed > 0 ? Math.round(minutes / 60) : null,
     meanScore: rated.length ? rated.reduce((sum, i) => sum + i.final!, 0) / rated.length : null,
