@@ -299,7 +299,7 @@ describe('tier list view', () => {
     const view = annotate([item('Low', { score: 3 }), item('Top', { score: 10 }), item('Mid', { score: 7 }), item('Mid2', { score: 7 }), item('None', { score: null })], {
       'oa:mid2': note({ refinedScore: 73, highlight: true }),
     });
-    const html = renderTierList(view);
+    const html = renderTierList(view).join('');
     const order = [...html.matchAll(/<section class="tl__row" (?:data-tier="(\w+)"|data-none)/g)].map((m) => m[1] ?? 'none');
     expect(order).toEqual(['sp', 'b', 'f', 'none']);
     expect(html.indexOf('data-open="oa:mid2"')).toBeLessThan(html.indexOf('data-open="oa:mid"'));

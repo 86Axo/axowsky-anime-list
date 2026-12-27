@@ -109,6 +109,9 @@ export function tabGlider(container: HTMLElement): { place: () => void } {
   return { place };
 }
 
+/** Rows this far above and below the screen (px) still glide. */
+export const NEAR_SCREEN = 200;
+
 /**
  * FLIP for the list: remember where each row is (by its key) before a re-render, then let each
  * row that is still there glide from its old place to the new one. Rows new to the screen rise
@@ -117,18 +120,16 @@ export function tabGlider(container: HTMLElement): { place: () => void } {
 export function flipRows(list: HTMLElement): { play: () => void } | null {
   if (reducedMotion.matches || !('animate' in Element.prototype)) return null;
   const rowsNearScreen = () =>
-    [...list.querySelectorAll<HTMLElement>(':scope > [data-key]')].filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > -200 && r.top < window.innerHeight + 200;
-    });
-  const before = new Map(rowsNearScreen().map((el) => [el.dataset.key!, el.getBoundingClientRect()]));
+    [...list.querySelectorAll<HTMLElement>(':scope > [data-key]')]
+      .map((el) => [el, el.getBoundingClientRect()] as const)
+      .filter(([, r]) => r.bottom > -NEAR_SCREEN && r.top < window.innerHeight + NEAR_SCREEN);
+  const before = new Map(rowsNearScreen().map(([el, r]) => [el.dataset.key!, r]));
   return {
     play() {
       const limit = window.innerHeight * 0.8;
       const clamp = (v: number) => Math.max(-limit, Math.min(limit, v));
-      for (const el of rowsNearScreen()) {
+      for (const [el, now] of rowsNearScreen()) {
         const old = before.get(el.dataset.key!);
-        const now = el.getBoundingClientRect();
         const keyframes: Keyframe[] = old
           ? [{ transform: `translate(${clamp(old.left - now.left)}px, ${clamp(old.top - now.top)}px)` }, { transform: 'none' }]
           : [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, offset: 0.6 }, { transform: 'none' }];

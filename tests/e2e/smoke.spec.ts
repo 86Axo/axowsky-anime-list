@@ -186,6 +186,7 @@ test('headings divide the list, stay under the bar, and lead back to the filters
   await expect(jump).toBeHidden();
   // No heading twice when more rows come in.
   await page.locator('#show-all').evaluate((el: HTMLElement) => el.click());
+  await expect(titles(page)).toHaveCount(Number((await page.locator('#list-total').innerText()).replace(/\D/g, '')));
   const names = await heads.allInnerTexts();
   expect(new Set(names).size).toBe(names.length);
   const shown = (await page.locator('#anime-list > .lhead .lhead__count').allInnerTexts()).reduce((sum, n) => sum + Number(n), 0);
@@ -205,8 +206,11 @@ test('a click on a column sorts by it, a second one turns the order; titles go b
   } else await page.locator('#sort').selectOption('title');
   const names = async () => (await titles(page).allInnerTexts()).map((t) => t.trim());
   const sorted = (list: string[]) => [...list].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  // The buttons under the list come back once its first page is drawn.
+  await expect(page.locator('#list-more')).toBeVisible();
   expect(await names()).toEqual(sorted(await names()));
   await page.locator('#titles-toggle [data-titles="en"]').click();
+  await expect(page.locator('#list-more')).toBeVisible();
   expect(await names()).toEqual(sorted(await names()));
 });
 
@@ -444,11 +448,86 @@ test('the Charts link jumps straight to the charts without loading more of the l
   expect(await titles(page).count()).toBe(before);
 });
 
+test('the picked status and tier are in sight, however far along their rows', async ({ page, isMobile }) => {
+  await page.goto('/?status=dropped');
+  await expect(page.locator('#anime-list .item').first()).toBeVisible();
+  // The hint for the "/" key is for those who have one.
+  await expect(page.locator('.kbd')).toBeVisible({ visible: !isMobile });
+  const seen = (row: string, picked: string) =>
+    page.locator(row).evaluate((el, sel) => {
+      const [box, r] = [el.getBoundingClientRect(), el.querySelector(sel)!.getBoundingClientRect()];
+      return r.left >= box.left - 1 && r.right <= box.right + 1;
+    }, picked);
+  await expect.poll(() => seen('#status-tabs', '[aria-pressed="true"]')).toBe(true);
+  await page.locator('#clear-filters').click();
+  await expect.poll(() => page.locator('#status-tabs').evaluate((el) => el.scrollLeft)).toBe(0);
+  // The last tier with a title in it.
+  const last = page.locator('#filter-tier label:has(input:enabled)').last();
+  await last.evaluate((el: HTMLElement) => el.click());
+  await expect.poll(() => seen('#filter-tier', 'label:has(input:checked)')).toBe(true);
+});
+
+test('a search that the other filters keep empty leads to what it finds on the whole list', async ({ page }) => {
+  const { items } = (await (await page.request.get('/data.json')).json()) as { items: { title: string; status: string }[] };
+  const one = items.find((i) => i.status === 'Completed' && /^[\w ]{12,}$/.test(i.title))!;
+  await page.goto(`/?status=plan-to-watch&type=Movie&q=${encodeURIComponent(one.title)}`);
+  await expect(page.locator('#empty')).toContainText(/^\s*Not with these filters, but \d+ titles? on the whole list match(es)? “/);
+  const button = page.locator('#empty-clear');
+  await expect(button).toHaveText(/^Show (it|all \d+)$/);
+  await button.click();
+  // The words stay, the filters go.
+  await expect(page.locator('#search')).toHaveValue(one.title);
+  await expect(page.locator('#empty')).toBeHidden();
+  expect(new URL(page.url()).search).toBe(`?q=${one.title.replace(/ /g, '+')}`);
+  await expect(titles(page).filter({ hasText: one.title }).first()).toBeVisible();
+  // Words that are nowhere: nothing to lead to.
+  await page.locator('#search').fill('zzzz-nothing');
+  await expect(page.locator('#result-count')).toHaveText('No match for “zzzz-nothing”');
+  await expect(button).toHaveText('Clear filters');
+});
+
+test('rows drawn a few at a time all arrive, once each, also after quick changes', async ({ page }) => {
+  await ready(page);
+  const keys = () => page.locator('#anime-list > .item').evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.key));
+  const first = await keys();
+  await page.evaluate(() => {
+    for (const view of ['grid', 'tiers', 'list', 'tiers', 'grid', 'list']) document.querySelector<HTMLElement>(`.view-toggle [data-view=${view}]`)!.click();
+  });
+  await expect.poll(keys).toEqual(first);
+  await expect(page.locator('#tier-list > *')).toHaveCount(0);
+  await expect(page.locator('#list-more')).toBeVisible();
+  // The tier list as well: every title, the rows in their order.
+  await page.locator('.view-toggle [data-view=tiers]').click();
+  const total = Number((await page.locator('#list-total').innerText()).replace(/\D/g, ''));
+  await expect(page.locator('#tier-list .tl-item')).toHaveCount(total);
+  expect(await page.locator('#tier-list .tl__row').evaluateAll((all) => all.map((el) => (el as HTMLElement).style.getPropertyValue('--i')))).toEqual(
+    Array.from({ length: await page.locator('#tier-list .tl__row').count() }, (_, i) => String(i)),
+  );
+  await expect(page.locator('#list-more')).toBeHidden();
+  // A jump to a section below the list, while its rows are still coming.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.view-toggle [data-view=list]')!.click();
+    document.querySelector<HTMLElement>('.nav a[href="#charts"]')!.click();
+  });
+  await expect.poll(() => page.locator('#charts-title').evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBeLessThan(260);
+  await expect(page.locator('#charts-title')).toBeInViewport();
+});
+
 test('more rows are rendered on demand', async ({ page }) => {
   await ready(page);
   const before = await titles(page).count();
   await page.locator('#show-more').scrollIntoViewIfNeeded();
   await expect.poll(() => titles(page).count()).toBeGreaterThan(before);
+});
+
+test('the keyboard stays on "Show more" while more rows come', async ({ page }) => {
+  await ready(page);
+  const button = page.locator('#show-more');
+  const before = await titles(page).count();
+  await button.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+  await page.keyboard.press('Enter');
+  await expect.poll(() => titles(page).count()).toBeGreaterThanOrEqual(before + 60);
+  await expect(button).toBeFocused();
 });
 
 for (const scheme of ['light', 'dark'] as const) {

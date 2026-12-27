@@ -1489,6 +1489,9 @@ html[data-titles='en'] .t-en {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
+.view-toggle .icon-btn:not(:first-child, :last-child) {
+  border-radius: 0;
+}
 .view-toggle .icon-btn:last-child {
   margin-inline-start: -1px;
   border-start-start-radius: 0;
@@ -1572,7 +1575,14 @@ html[data-titles='en'] .t-en {
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
+@media (hover: none) {
+  /* No keyboard to press it on. */
+  .kbd {
+    display: none;
+  }
+}
 .link-btn {
+  position: relative;
   padding: 0;
   background: none;
   border: 0;
@@ -1581,6 +1591,12 @@ html[data-titles='en'] .t-en {
   text-decoration-color: var(--border-strong);
   text-underline-offset: 0.2em;
   cursor: pointer;
+}
+/* The text is small, the area to tap is not. */
+.link-btn::after {
+  content: '';
+  position: absolute;
+  inset: -0.625rem -0.5rem;
 }
 .link-btn:hover {
   text-decoration-color: currentColor;

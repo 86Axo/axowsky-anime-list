@@ -97,8 +97,16 @@ const fold = (s: string): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\n]+/gu, ' ');
 
-const searchText = (item: ViewItem): string =>
-  fold([item.title, item.titleEn ?? '', item.studio ?? '', item.favoriteCharacter ?? '', ...item.tags].join(' \n '));
+/** What the search looks through. Kept per title: each letter typed goes through the whole list a few times. */
+const searchTexts = new WeakMap<ViewItem, string>();
+function searchText(item: ViewItem): string {
+  let text = searchTexts.get(item);
+  if (text === undefined) {
+    text = fold([item.title, item.titleEn ?? '', item.studio ?? '', item.favoriteCharacter ?? '', ...item.tags].join(' \n '));
+    searchTexts.set(item, text);
+  }
+  return text;
+}
 
 interface Search {
   words: string[];
@@ -247,10 +255,11 @@ export function applyState(items: ViewItem[], state: ListState, english = false)
 }
 
 /**
- * The titles to show, filtered and sorted. When no title on the whole list matches the search
- * exactly, close matches are shown instead (`close: true`), so a typo still finds its title.
+ * The titles that pass the filters, in no particular order: enough for counting. When no title on
+ * the whole list matches the search exactly, close matches are taken instead (`close: true`), so a
+ * typo still finds its title.
  */
-export function searchList(items: ViewItem[], state: ListState, english = false): { items: ViewItem[]; close: boolean } {
+export function matching(items: readonly ViewItem[], state: ListState): { items: ViewItem[]; close: boolean } {
   const status = STATUS_BY_SLUG[state.status];
   const { words: tokens, studio, year, gap, best } = parseSearch(state.q);
   // Decided over the whole list, so every status tab agrees on exact or close.
@@ -269,7 +278,16 @@ export function searchList(items: ViewItem[], state: ListState, english = false)
       (!best || seasonPlace(i) === best) &&
       search(i, tokens),
   );
-  const byTitle = (a: ViewItem, b: ViewItem) => shownTitle(a, english).localeCompare(shownTitle(b, english), 'en', { sensitivity: 'base' });
+  return { items: filtered, close };
+}
+
+/** The same order as `localeCompare` with these options, which sets a new collator up at every call. */
+const names = new Intl.Collator('en', { sensitivity: 'base' });
+
+/** The titles to show, filtered and sorted. */
+export function searchList(items: ViewItem[], state: ListState, english = false): { items: ViewItem[]; close: boolean } {
+  const { items: filtered, close } = matching(items, state);
+  const byTitle = (a: ViewItem, b: ViewItem) => names.compare(shownTitle(a, english), shownTitle(b, english));
   const cmp: Record<SortKey, (a: ViewItem, b: ViewItem) => number> = {
     score: (a, b) => compareNullable(a.final, b.final, state.dir),
     title: (a, b) => (state.dir === 'asc' ? byTitle(a, b) : byTitle(b, a)),

@@ -951,33 +951,32 @@ export function renderEpisodes(items: ViewItem[], all = false): string {
 // ── Tier list view ───────────────────────────────────────────────────────────
 
 /** The list as a tier list: one row per tier, its covers in score order. Unrated titles come last. */
-export function renderTierList(items: ViewItem[]): string {
+export function renderTierList(items: ViewItem[]): string[] {
   const byScore = (a: ViewItem, b: ViewItem) => (b.final ?? 0) - (a.final ?? 0) || a.title.localeCompare(b.title);
   const groups = [
     ...TIERS.map((t) => ({ id: t.id, name: t.name, label: t.label, items: items.filter((i) => i.tierId === t.id) })),
     { id: 'none', name: '–', label: 'Not rated', items: items.filter((i) => i.tierId === null) },
   ].filter((g) => g.items.length > 0);
-  return groups
-    .map(
-      (g) =>
-        `<section class="tl__row"${g.id === 'none' ? ' data-none' : ` data-tier="${g.id}"`} aria-label="${esc(`${g.name} ${g.label}, ${g.items.length} titles`)}">` +
-        `<div class="tl__label${g.id === TOP_TIER_ID ? ' tl__label--top' : ''}" aria-hidden="true">` +
-        `<span class="tl__name">${esc(g.name)}</span><span class="tl__sub">${esc(g.label)}</span><span class="tl__count">${g.items.length}</span></div>` +
-        `<ul class="tl__items">` +
-        [...g.items]
-          .sort(byScore)
-          .map(
-            (item) =>
-              `<li class="${marks(item, 'tl-item')}">` +
-              `<button class="tl-item__open" type="button" data-open="${esc(item.key)}" title="${esc(`${item.title}${item.final === null ? '' : ` · ${item.final}`}`)}">` +
-              `<span class="tl-item__cover">${cover(item)}${ribbon(item, false)}</span>` +
-              `<span class="vh">${esc(item.title)}${item.final === null ? '' : `, ${item.final}`}${item.highlight ? ', honorable mention' : ''}</span>` +
-              `</button></li>`,
-          )
-          .join('') +
-        `</ul></section>`,
-    )
-    .join('');
+  // Each row knows its place, so that they can come in one after another.
+  return groups.map(
+    (g, i) =>
+      `<section class="tl__row"${g.id === 'none' ? ' data-none' : ` data-tier="${g.id}"`} style="--i:${i}" aria-label="${esc(`${g.name} ${g.label}, ${g.items.length} titles`)}">` +
+      `<div class="tl__label${g.id === TOP_TIER_ID ? ' tl__label--top' : ''}" aria-hidden="true">` +
+      `<span class="tl__name">${esc(g.name)}</span><span class="tl__sub">${esc(g.label)}</span><span class="tl__count">${g.items.length}</span></div>` +
+      `<ul class="tl__items">` +
+      [...g.items]
+        .sort(byScore)
+        .map(
+          (item) =>
+            `<li class="${marks(item, 'tl-item')}">` +
+            `<button class="tl-item__open" type="button" data-open="${esc(item.key)}" title="${esc(`${item.title}${item.final === null ? '' : ` · ${item.final}`}`)}">` +
+            `<span class="tl-item__cover">${cover(item)}${ribbon(item, false)}</span>` +
+            `<span class="vh">${esc(item.title)}${item.final === null ? '' : `, ${item.final}`}${item.highlight ? ', honorable mention' : ''}</span>` +
+            `</button></li>`,
+        )
+        .join('') +
+      `</ul></section>`,
+  );
 }
 
 // ── Details panel ────────────────────────────────────────────────────────────

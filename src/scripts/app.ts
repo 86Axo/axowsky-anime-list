@@ -16,6 +16,7 @@ import {
 } from '../lib/model';
 import {
   applyState,
+  matching,
   searchList,
   DEFAULT_DIR,
   DEFAULT_STATE,
@@ -52,7 +53,7 @@ import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
 import { sharePath } from '../lib/share';
 import { ANIME_TYPES, STATUSES, type AnnotationMap } from '../lib/types';
 import { sectionMenu } from './menu';
-import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
+import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, NEAR_SCREEN, reducedMotion, revealOnce, runOnlyOnScreen, tabGlider } from './motion';
 import type { Charts } from './charts';
 import { pickColumns } from './columns';
 import { genreSection } from './genres';
@@ -198,6 +199,8 @@ const listWrap = $('list-wrap');
 const more = $('list-more');
 const showAllBtn = $('show-all');
 const empty = $('empty');
+const emptyText = empty.querySelector('p')!;
+const emptyBtn = $('empty-clear');
 const resultCount = $('result-count');
 const clearBtn = $<HTMLButtonElement>('clear-filters');
 const search = $<HTMLInputElement>('search');
@@ -218,6 +221,18 @@ const MENTIONS = 'highlighted';
 
 let glider: { place: () => void } | null = null;
 
+/** On a phone the tabs and the tiers run off the screen: what is picked is brought into sight. */
+function showPicked(row: HTMLElement, el: HTMLElement | null | undefined): void {
+  if (!el || row.scrollWidth <= row.clientWidth) return;
+  const [box, r] = [row.getBoundingClientRect(), el.getBoundingClientRect()];
+  const fade = 48; // the end of the row, where it fades out
+  if (r.left >= box.left && r.right <= box.right - fade) return;
+  const seen = box.bottom > 0 && box.top < window.innerHeight && !reducedMotion.matches;
+  row.scrollTo({ left: row.scrollLeft + r.left - box.left - (box.width - r.width) / 2, behavior: seen ? 'smooth' : 'auto' });
+}
+/** The status and the tier the rows were last brought to. */
+const pickedLast = { status: 'all', tier: '' };
+
 function syncControls(): void {
   for (const t of tabs) t.setAttribute('aria-pressed', String(t.dataset.status === state.status));
   for (const b of viewBtns) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
@@ -230,6 +245,12 @@ function syncControls(): void {
   if (selType.value !== state.type) state.type = '';
   if (state.tier !== MENTIONS && !tierOpts.some((o) => o.value === state.tier)) state.tier = '';
   for (const o of tierOpts) o.checked = o.value === state.tier;
+  // Measured before anything about the list changes below: later, the browser would first have to
+  // lay out the old rows in the new view.
+  glider?.place();
+  if (pickedLast.status !== state.status) showPicked(tabs[0]!.parentElement!, tabs.find((t) => t.dataset.status === state.status));
+  if (pickedLast.tier !== state.tier) showPicked(spread, tierOpts.find((o) => o.checked)?.parentElement);
+  Object.assign(pickedLast, { status: state.status, tier: state.tier });
   mentionsBtn.setAttribute('aria-pressed', String(state.tier === MENTIONS));
   if (selSort.value !== state.sort) {
     state.sort = DEFAULT_STATE.sort;
@@ -249,7 +270,6 @@ function syncControls(): void {
   // Only the sorts that show a column more on narrow lists: any change here restyles every row.
   if (state.sort === 'gap' || state.sort === 'community') listWrap.dataset.sort = state.sort;
   else delete listWrap.dataset.sort;
-  glider?.place();
 }
 
 /**
@@ -257,7 +277,7 @@ function syncControls(): void {
  * tier) as they are, so "Watching 3" means three matches, not three on the whole list.
  */
 function updateStatusCounts(): void {
-  const counts = statusCounts(applyState(items, { ...state, status: 'all' }));
+  const counts = statusCounts(matching(items, { ...state, status: 'all' }).items);
   const all = STATUSES.reduce((sum, s) => sum + counts[s], 0);
   for (const tab of tabs) {
     const count = tab.querySelector('.tab__count');
@@ -268,7 +288,7 @@ function updateStatusCounts(): void {
 
 /** The same for the tiers: the columns follow the search, the status, the genre and the type. */
 function updateSpread(): void {
-  const found = applyState(items, { ...state, tier: '' });
+  const found = matching(items, { ...state, tier: '' }).items;
   const counts = tierSpread(found);
   for (const o of tierOpts) {
     const col = o.parentElement!;
@@ -285,52 +305,100 @@ const english = (): boolean => document.documentElement.dataset.titles === 'en';
 
 /** True while the list shows close matches for a search that matched nothing exactly. */
 let closeMatches = false;
+/** With an empty list: how many titles the search finds without the other filters. */
+let elsewhere = 0;
+
+/** Rows drawn in one go. The ones on the screen come first and the others a few per frame, so a slow phone answers a tap sooner. */
+const ROWS_STEP = 12;
+/** The rows of the tier list; empty in the other views. Each holds many covers. */
+let tierRows: string[] = [];
+const TIERS_STEP = 2;
+/** As many rows as there will be once `grow` is done, and the frame it waits for. */
+let goal = 0;
+let growing = 0;
+/** The first page of a new list is still being drawn. */
+let filling = false;
+/** The filters are out of sight above: the reader is in the list or past it (see `list-jump`). */
+let pastFilters = !('IntersectionObserver' in window);
 
 function renderList(): void {
+  cancelAnimationFrame(growing);
+  growing = 0;
   ({ items: results, close: closeMatches } = searchList(items, state, english()));
   rows = state.group && state.view === 'list' ? groupBySeries(results, series) : results.map((i) => [i]);
   heads = listHeads(rows, state.sort, english());
   updateStatusCounts();
   updateSpread();
+  elsewhere = results.length > 0 || !state.q.trim() ? 0 : matching(items, { ...DEFAULT_STATE, q: state.q }).items.length;
   const tiers = state.view === 'tiers';
   list.hidden = tiers;
   tierList.hidden = !tiers;
-  if (tiers) {
-    // The tier list shows every match at once: small covers, loaded lazily.
-    shown = rows.length;
-    list.innerHTML = '';
-    tierList.innerHTML = renderTierList(results);
-    // Each row knows its place, so the rows can come in one after another.
-    tierList.querySelectorAll<HTMLElement>('.tl__row').forEach((row, i) => row.style.setProperty('--i', String(i)));
-  } else {
-    shown = Math.min(PAGE_SIZE, rows.length);
-    tierList.innerHTML = '';
-    list.innerHTML = renderRows(rows, heads, 0, shown);
+  // The tier list shows every match: small covers, loaded lazily.
+  tierRows = tiers ? renderTierList(results) : [];
+  goal = tiers ? tierRows.length : Math.min(PAGE_SIZE, rows.length);
+  shown = 0;
+  list.innerHTML = '';
+  tierList.innerHTML = '';
+  // From within the list or below it, fewer rows for a moment would move the page.
+  if (pastFilters) addRows(goal);
+  else {
+    do addRows();
+    while (shown < goal && (tiers ? tierList : list).getBoundingClientRect().bottom < window.innerHeight + NEAR_SCREEN);
   }
+  filling = shown < goal;
+  if (filling) growing = requestAnimationFrame(grow);
   updateMeta();
 }
 
-function showMore(): void {
-  if (state.view === 'tiers' || shown >= rows.length) return;
-  addRows(shown + PAGE_SIZE);
+function addRows(to = shown + (state.view === 'tiers' ? TIERS_STEP : ROWS_STEP)): void {
+  const end = Math.min(to, goal);
+  if (state.view === 'tiers') tierList.insertAdjacentHTML('beforeend', tierRows.slice(shown, end).join(''));
+  else list.insertAdjacentHTML('beforeend', renderRows(rows, heads, shown, end));
+  shown = end;
 }
 
-function addRows(to: number): void {
-  list.insertAdjacentHTML('beforeend', renderRows(rows, heads, shown, to));
-  shown = Math.min(to, rows.length);
-  updateMeta();
+/** Up to `goal`, a few rows per frame. */
+function grow(): void {
+  addRows();
+  growing = shown < goal ? requestAnimationFrame(grow) : 0;
+  if (!growing) filling = false;
+  updateMore();
+}
+
+/** Asked again while the rows are still coming (the page is scrolled fast): then there will be more of them. */
+function growTo(to: number): void {
+  if (state.view === 'tiers' || filling || shown >= rows.length) return;
+  goal = Math.min(Math.max(goal, to), rows.length);
+  if (!growing) grow();
+}
+const showMore = (): void => growTo(shown + PAGE_SIZE);
+
+/** The buttons under the list wait for its first page: only then is it clear whether more rows are needed. */
+function updateMore(): void {
+  more.hidden = filling || state.view === 'tiers' || goal >= rows.length;
 }
 
 function updateMeta(): void {
   const filtered = !isDefaultFilter(state);
-  resultCount.textContent = closeMatches
-    ? `No exact match for “${state.q.trim()}”: ${results.length} close ${results.length === 1 ? 'match' : 'matches'}`
-    : filtered
-      ? `${results.length} of ${items.length} titles`
-      : `Showing all ${items.length} titles`;
+  const q = `“${state.q.trim()}”`;
+  resultCount.textContent =
+    closeMatches && results.length > 0
+      ? `No exact match for ${q}: ${results.length} close ${results.length === 1 ? 'match' : 'matches'}`
+      : closeMatches && elsewhere === 0
+        ? `No match for ${q}`
+        : filtered
+          ? `${results.length} of ${items.length} titles`
+          : `Showing all ${items.length} titles`;
   clearBtn.hidden = !filtered;
   empty.hidden = results.length > 0;
-  more.hidden = shown >= rows.length;
+  // A search that only the other filters keep empty: the way on drops them, and not the words.
+  const one = elsewhere === 1;
+  emptyText.textContent =
+    elsewhere === 0
+      ? 'Nothing matches these filters.'
+      : `Not with these filters, but ${elsewhere} ${one ? 'title' : 'titles'} on the whole list ${closeMatches ? (one ? 'comes close to' : 'come close to') : one ? 'matches' : 'match'} ${q}.`;
+  emptyBtn.textContent = elsewhere === 0 ? 'Clear filters' : one ? 'Show it' : `Show all ${elsewhere}`;
+  updateMore();
   showAllBtn.textContent = `Show all ${results.length}`;
 }
 
@@ -342,13 +410,14 @@ function commit({ animate = false } = {}): void {
   const newView = state.view !== list.dataset.view;
   const flip = !animate ? null : newView || state.view === 'tiers' ? flipCovers(listWrap) : flipRows(list);
   syncControls();
-  history.replaceState(null, '', location.pathname + stateToQuery(state) + location.hash);
   renderList();
+  // Here and no earlier: the browser lays the page out for it, which would be the old rows in the new view.
+  history.replaceState(null, '', location.pathname + stateToQuery(state) + location.hash);
   flip?.play();
 }
 
-function clearFilters(): void {
-  Object.assign(state, { status: 'all', q: '', genre: '', type: '', tier: '' });
+function clearFilters(q = ''): void {
+  Object.assign(state, { status: 'all', q, genre: '', type: '', tier: '' });
   commit({ animate: true });
 }
 
@@ -433,14 +502,11 @@ sortDir.addEventListener('click', () => {
   state.dir = state.dir === 'asc' ? 'desc' : 'asc';
   commit({ animate: true });
 });
-clearBtn.addEventListener('click', clearFilters);
-$('empty-clear').addEventListener('click', clearFilters);
+clearBtn.addEventListener('click', () => clearFilters());
+emptyBtn.addEventListener('click', () => clearFilters(elsewhere > 0 ? state.q : ''));
 $('show-more').addEventListener('click', showMore);
 // Every remaining row at once (the list otherwise grows by a page as it is scrolled).
-showAllBtn.addEventListener('click', () => {
-  if (state.view === 'tiers' || shown >= rows.length) return;
-  addRows(rows.length);
-});
+showAllBtn.addEventListener('click', () => growTo(rows.length));
 
 // Load the next rows shortly before the "Show more" button scrolls into view from below.
 // Two things keep jumps to a section below the list (such as Charts) exact:
@@ -463,6 +529,14 @@ let releaseHold = (): void => {};
 function holdLoadingUntilAt(target: HTMLElement): void {
   releaseHold(); // a newer jump replaces an unfinished one
   jumping = true;
+  if (growing && list.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    // Rows still to come would push it further down.
+    cancelAnimationFrame(growing);
+    growing = 0;
+    filling = false;
+    addRows(goal);
+    updateMore();
+  }
   const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const arrived = () =>
     Math.abs(target.getBoundingClientRect().top - pad) < 4 ||
@@ -487,7 +561,7 @@ document.addEventListener('click', (e) => {
 // Once the filters are out of sight, a way back to them stays at the end of the headings.
 if ('IntersectionObserver' in window) {
   // The area it watches has no end downwards: the filters leave it only upwards, however fast the page moves.
-  new IntersectionObserver(([e]) => $('list-jump').toggleAttribute('data-on', !e!.isIntersecting), {
+  new IntersectionObserver(([e]) => $('list-jump').toggleAttribute('data-on', (pastFilters = !e!.isIntersecting)), {
     rootMargin: '0px 0px 10000000px 0px',
   }).observe(document.querySelector('#list .controls')!);
 }
@@ -1206,7 +1280,7 @@ if (untouched) {
   results = applyState(items, state);
   rows = results.map((i) => [i]);
   heads = listHeads(rows, state.sort);
-  shown = Math.min(PAGE_SIZE, rows.length);
+  goal = shown = Math.min(PAGE_SIZE, rows.length);
   updateMeta();
 } else renderList();
 
