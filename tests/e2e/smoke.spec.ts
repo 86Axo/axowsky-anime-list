@@ -1253,6 +1253,52 @@ test('with high contrast on, pressed buttons look pressed', async ({ page }) => 
   }
 });
 
+test('the Top 10 shows one title per series, or the movies, with the honorable mentions under it', async ({ page, isMobile }) => {
+  type Item = { key: string; title: string; type: string; malId: number | null };
+  const { items, series } = (await (await page.request.get('/data.json')).json()) as { items: Item[]; series: Record<string, number> };
+  // Two seasons of one series lead; a movie is far behind; one more title is singled out.
+  const of = (i: Item) => (i.malId === null ? undefined : series[String(i.malId)]);
+  const first = items.find((i) => of(i) !== undefined && items.some((o) => o !== i && of(o) === of(i)))!;
+  const second = items.find((i) => i !== first && of(i) === of(first))!;
+  const alone = items.filter((i) => i.malId !== null && of(i) === undefined && i.type === 'TV').slice(0, 14);
+  const movie = items.find((i) => i.type === 'Movie' && i.malId !== null && of(i) === undefined)!;
+  const annotations = {
+    ...Object.fromEntries(items.map((i) => [i.key, { noScore: true }])),
+    ...Object.fromEntries(alone.map((i, n) => [i.key, { refinedScore: 90 - n }])),
+    [first.key]: { refinedScore: 99 },
+    [second.key]: { refinedScore: 98 },
+    [movie.key]: { refinedScore: 40 },
+    [alone[13]!.key]: { refinedScore: 60, highlight: true },
+  };
+  await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
+  await ready(page);
+  const keys = () => page.locator('#top-list .top-item__title').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.open));
+  await expect.poll(keys).toEqual([first.key, second.key, ...alone.slice(0, 8).map((i) => i.key)]);
+  const tab = (view: string) => page.locator(`#top-tabs [data-top="${view}"]`);
+
+  const below = () => page.evaluate(() => document.querySelector('#top-tabs')!.getBoundingClientRect().top - document.querySelector('#top-title')!.getBoundingClientRect().top);
+  if (isMobile) await page.setViewportSize({ width: 360, height: 740 });
+  const before = await below();
+  await tab('series').click();
+  await expect(tab('series')).toHaveAttribute('aria-pressed', 'true');
+  expect(await keys()).toEqual([first.key, ...alone.slice(0, 9).map((i) => i.key)]);
+  await expect(page.locator('#top-list .top-item__of')).toHaveText('best of 2');
+  // Nothing above the tabs may change with them: they would jump away from under the finger.
+  expect(await below()).toBeCloseTo(before, 0);
+  await tab('movies').click();
+  expect(await keys()).toEqual([movie.key]);
+
+  // The mentions stay the same whatever is picked above; a click opens the title, the link the list.
+  const mentions = page.locator('#top-mentions .hm');
+  await expect(mentions).toHaveCount(1);
+  await mentions.locator('.hm__title').click();
+  await expect(page.locator('#details-title')).toContainText(alone[13]!.title);
+  await page.keyboard.press('Escape');
+  await page.locator('#top-mentions .group-btn').click();
+  await expect(page).toHaveURL(/tier=highlighted/);
+  await expect(page.locator('#anime-list .item')).toHaveCount(1);
+});
+
 test('the Top 10 can be saved as a picture', async ({ page }) => {
   // The covers come from outside: answer for them, with the permission their server gives.
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -1272,6 +1318,10 @@ test('the Top 10 can be saved as a picture', async ({ page }) => {
   expect(asked).toHaveLength(10);
   await expect(button).toHaveText('Picture saved');
   await expect(button).toHaveText('Save as picture', { timeout: 6000 });
+  // The one on the screen is saved, under its own name.
+  await page.locator('#top-tabs [data-top="series"]').click();
+  const [other] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(other.suggestedFilename()).toBe('axo86-top-10-series.png');
 });
 
 test('the status tabs count what the other filters leave', async ({ page }) => {

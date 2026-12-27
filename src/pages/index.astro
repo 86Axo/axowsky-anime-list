@@ -21,9 +21,11 @@ import {
   drawPool,
   favoriteCharacters,
   gapStats,
+  honorableMentions,
   hotTakes,
   statusCounts,
   toListItems,
+  TOP_VIEWS,
   topRated,
   watchGroups,
   type WatchOrder,
@@ -41,6 +43,7 @@ import {
   renderRows,
   renderSpread,
   renderStats,
+  renderMentions,
   renderTop,
   renderWatching,
   watchNote,
@@ -224,6 +227,15 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
       <div class="section__head">
         <h2 class="section__title" id="top-title">Top 10</h2>
         <p class="section__note">Highest rated</p>
+        <div class="tabs genre-tabs top-tabs" role="group" aria-label="Pick the Top 10 from" id="top-tabs">
+          {
+            Object.entries(TOP_VIEWS).map(([id, { name, title }]) => (
+              <button class="tab" type="button" data-top={id} title={title} aria-pressed={id === 'all' ? 'true' : 'false'}>
+                {name}
+              </button>
+            ))
+          }
+        </div>
         <button class="group-btn" id="top-picture" type="button" title="Download the Top 10 as one picture, to share it" hidden={top.length === 0}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 4v11M7 10l5 5 5-5M4 20h16"></path>
@@ -233,6 +245,7 @@ const listAsOf = latestDay !== syncMeta.listDate ? longDate(syncMeta.listDate) :
         <span class="vh" id="top-picture-status" role="status"></span>
       </div>
       <div class="top" id="top-list" set:html={renderTop(top)} />
+      <div class="top-mentions" id="top-mentions" set:html={renderMentions(honorableMentions(items))} />
     </section>
 
     <section class="section wrap" id="genres" aria-labelledby="genres-title">

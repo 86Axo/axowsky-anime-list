@@ -96,7 +96,8 @@ function evenLines(ctx: CanvasRenderingContext2D, text: string, width: number, m
   return best;
 }
 
-export async function topPicture(items: ViewItem[], english: boolean): Promise<Blob> {
+/** `heading` says which ten these are, after my name. */
+export async function topPicture(items: ViewItem[], heading: string, english: boolean): Promise<Blob> {
   const titleOf = (i: ViewItem) => (english && i.titleEn ? i.titleEn : i.title);
   const all = items.map(titleOf).join('');
   const [covers] = await Promise.all([
@@ -212,7 +213,7 @@ export async function topPicture(items: ViewItem[], english: boolean): Promise<B
   ctx.fillStyle = accent;
   box(PAD, 68, 6, 46, 3);
   ctx.fill();
-  write(`${SITE.nickname}’s Top 10 anime`, PAD + 26, 108, `600 54px ${DISPLAY}`, text);
+  write(`${SITE.nickname}’s ${heading}`, PAD + 26, 108, `600 54px ${DISPLAY}`, text);
   write(new URL(SITE.url).host, W - PAD, 92, `600 26px ${TEXT}`, accent, 'right');
   write(new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), W - PAD, 124, `400 20px ${TEXT}`, text3, 'right');
 

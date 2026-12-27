@@ -1,5 +1,6 @@
 import { finalScore, tierFor, TIERS, TOP_TIER_ID } from '../config/rating';
 import { applyProgress, characterKey, findAnnotation, indexAnnotations, settleStatus } from './annotations';
+import { groupBySeries } from './series';
 import { communityScore, coverColor, type Community, type CommunityFile } from './community';
 import { STATUSES, type AnimeEntry, type AnimeType, type Annotation, type AnnotationMap, type Status } from './types';
 
@@ -235,6 +236,31 @@ export function rankRated(items: ViewItem[]): ViewItem[] {
 }
 
 export const topRated = (items: ViewItem[], n = 10): ViewItem[] => rankRated(items).slice(0, n);
+
+/** What the Top 10 can be picked from: its tab, and the heading and file name of its picture. */
+export type TopView = 'all' | 'series' | 'movies';
+export const TOP_VIEWS: Record<TopView, { name: string; title: string; heading: string; file: string }> = {
+  all: { name: 'All titles', title: 'Every title I rated', heading: 'Top 10 anime', file: 'axo86-top-10.png' },
+  series: { name: 'One per series', title: 'Only the best title of each series', heading: 'Top 10 anime, one per series', file: 'axo86-top-10-series.png' },
+  movies: { name: 'Movies', title: 'Movies only', heading: 'Top 10 anime movies', file: 'axo86-top-10-movies.png' },
+};
+
+/**
+ * The ten best of a view. With one title per series, `among` says how many rated titles of its
+ * series each one is the best of (only where there is more than one).
+ */
+export function topOf(items: ViewItem[], view: TopView, series: Map<string, string>, n = 10): { top: ViewItem[]; among: Map<string, number> } {
+  const ranked = rankRated(items);
+  if (view !== 'series') return { top: (view === 'movies' ? ranked.filter((i) => i.type === 'Movie') : ranked).slice(0, n), among: new Map() };
+  const rows = groupBySeries(ranked, series).slice(0, n);
+  return { top: rows.map(([best]) => best!), among: new Map(rows.filter((r) => r.length > 1).map((r) => [r[0]!.key, r.length])) };
+}
+
+/** The titles I singled out that did not make the Top 10: rated ones first, the best first. */
+export function honorableMentions(items: ViewItem[]): ViewItem[] {
+  const top = new Set(topRated(items));
+  return items.filter((i) => i.highlight && !top.has(i)).sort((a, b) => (b.final ?? -1) - (a.final ?? -1) || a.title.localeCompare(b.title));
+}
 
 /**
  * Shows I am part-way through, for the tabs of "Currently watching". One watched episode is often

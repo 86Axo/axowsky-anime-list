@@ -180,7 +180,11 @@ No badge carries icons or glyphs; the top of the scale stands out by finish inst
 
 **Top 10.** The covers of the first three stand on one podium (2 · 1 · 3). The front of each step carries the place in gold, silver or bronze, the title, the score, my favorite character and the best episode, and is tinted with the main color of its cover (from AniList; the violet accent without one). The steps grow with their text and always keep their order. Places 4–10 follow as one row of seven covers with large numbers. On a phone first place stands above the other two, and the row is swiped.
 
-"Save as picture" next to the heading downloads the Top 10 as one PNG (1600×1000, dark, titles in the language picked with JP | EN), for places where a link would only show text. The browser draws it from the same data and colors (`src/scripts/top-picture.ts`, loaded on the first click); nothing is sent anywhere.
+Three tabs pick what the ten are taken from: "All titles", "One per series" (only the best title of each series, with "best of 11" next to its score when more of the series is rated; the same series as in the grouped list) and "Movies". Under them stand the honorable mentions that did not make the Top 10 of all titles, rated ones first; "Show in the list" opens the list with only those. The code is in `src/scripts/top.ts`.
+
+A phone gets the smaller cover file for places 4–10, and for a PNG on second or third place: at that size the difference is hard to see, and the ten covers weigh about a third (`topSizes` in `src/lib/render.ts`).
+
+"Save as picture" next to the heading downloads the Top 10 on the screen (all titles, one per series or movies) as one PNG (1600×1000, dark, titles in the language picked with JP | EN), for places where a link would only show text. The browser draws it from the same data and colors (`src/scripts/top-picture.ts`, loaded on the first click); nothing is sent anywhere.
 
 ## What else the page shows
 

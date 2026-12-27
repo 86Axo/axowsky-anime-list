@@ -45,7 +45,6 @@ import {
   tierSpread,
   renderStats,
   renderTierList,
-  renderTop,
 } from '../lib/render';
 import type { AirDates } from '../lib/community';
 import { groupBySeries, seriesOf, type SeriesMap } from '../lib/series';
@@ -56,6 +55,7 @@ import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOn
 import type { Charts } from './charts';
 import { genreSection } from './genres';
 import type { Wall } from './wall';
+import { topSection } from './top';
 import { watchingSection } from './watching';
 import { initThemeToggle, initTitlesToggle } from './theme';
 
@@ -74,9 +74,10 @@ for (const row of [$('status-tabs'), $('filter-tier'), $('watch-tabs')]) {
   // Also reports once at the start, when the layout is known.
   if ('ResizeObserver' in window) new ResizeObserver(hasMore).observe(row);
 }
-// The arrows of "Currently watching" work at once; its tabs and order, and the tabs of the genres, need the list.
+// The arrows of "Currently watching" work at once; its tabs and order, and the tabs of the Top 10 and the genres, need the list.
 let listReady = false;
 const watching = watchingSection(() => (listReady ? items : []));
+const topCards = topSection(() => (listReady ? items : []), () => series);
 const genreCards = genreSection(() => (listReady ? items : []));
 
 // The stats as rendered, before the count-up changes their text: fresh notes redraw them only if they differ.
@@ -618,31 +619,6 @@ let chartsOld = false;
   near.observe($('charts'));
 }
 
-// ── The Top 10 as a picture ──────────────────────────────────────────────────
-const pictureBtn = $<HTMLButtonElement>('top-picture');
-const pictureText = pictureBtn.querySelector('span')!;
-let drawing = false;
-pictureBtn.addEventListener('click', async () => {
-  if (drawing) return;
-  drawing = true;
-  const say = (text: string) => ($('top-picture-status').textContent = pictureText.textContent = text);
-  say('Drawing…');
-  try {
-    const { topPicture } = await import('./top-picture');
-    const blob = await topPicture(topRated(items), document.documentElement.dataset.titles === 'en');
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'axo86-top-10.png';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    say('Picture saved');
-  } catch {
-    say('Did not work, reload the page to try again');
-  }
-  drawing = false;
-  setTimeout(() => drawing || (pictureText.textContent = 'Save as picture'), 4000);
-});
-
 // ── Details panel ────────────────────────────────────────────────────────────
 // Every title on the page (rows, cards, covers, characters) carries a button with data-open.
 const dialog = $<HTMLDialogElement>('details');
@@ -655,7 +631,7 @@ const canFly = () => !reducedMotion.matches && 'showPopover' in HTMLElement.prot
  * portraits are not covers, so a character opens the panel without the flight.
  */
 function coverOf(btn: HTMLElement): HTMLElement | null {
-  const holder = btn.closest('.item, .top-item, .watch-card, .gbest-item, .take, .tl-item, .ep, .rk-row');
+  const holder = btn.closest('.item, .top-item, .hm, .watch-card, .gbest-item, .take, .tl-item, .ep, .rk-row');
   const box = holder?.querySelector('img.cover')?.parentElement;
   // Only a cover that is on screen can fly.
   if (!box) return null;
@@ -1050,10 +1026,8 @@ function renderAll(): void {
   const stats = renderStats(computeStats(items));
   if (stats !== statsHtml) $('stats').innerHTML = statsHtml = stats;
   watching.render();
-  const top = topRated(items);
-  $('top-list').innerHTML = renderTop(top);
-  pictureBtn.hidden = top.length === 0;
-  $('hero-covers').innerHTML = renderHeroCovers(top);
+  topCards.render();
+  $('hero-covers').innerHTML = renderHeroCovers(topRated(items));
   wall?.fill(items);
   drawBtn.hidden = drawPool(items).length < 5;
   chartsOld = true;

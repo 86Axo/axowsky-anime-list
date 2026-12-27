@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isEmptyAnnotation, sanitizeAnnotation } from '../../src/lib/annotations';
-import { annotate, drawPool, watchGroups, type ListItem } from '../../src/lib/model';
+import { annotate, drawPool, honorableMentions, topOf, watchGroups, type ListItem } from '../../src/lib/model';
 import { applyState, DEFAULT_STATE } from '../../src/lib/query';
-import { airsText, renderHeroCovers, renderItem, renderTop, renderWatching, tierBadge, watchNote } from '../../src/lib/render';
+import { airsText, renderHeroCovers, renderItem, renderMentions, renderTop, renderWatching, tierBadge, watchNote } from '../../src/lib/render';
 import type { Annotation } from '../../src/lib/types';
 
 const item = (title: string, extra: Partial<ListItem> = {}): ListItem => ({
@@ -69,6 +69,66 @@ describe('highlight', () => {
     const card = renderWatching([watching], 1);
     expect(card).toContain('<li class="watch-card watch-card--highlight"');
     expect(card).toContain(mark);
+  });
+});
+
+describe('the views of the Top 10', () => {
+  const view = annotate(
+    [
+      item('Show', { score: 9 }),
+      item('Show 2', { score: 10 }),
+      item('Show Movie', { score: 7, type: 'Movie' }),
+      item('Alone', { score: 8 }),
+      item('Film', { score: 6, type: 'Movie' }),
+      item('Not rated', { score: null, type: 'Movie' }),
+    ],
+    {},
+  );
+  const series = new Map([['oa:show', '1'], ['oa:show 2', '1'], ['oa:show movie', '1']]);
+  const titles = (v: 'all' | 'series' | 'movies', n?: number) => topOf(view, v, series, n).top.map((i) => i.title);
+
+  it('hold every rated title, the best of each series, or the movies', () => {
+    expect(titles('all')).toEqual(['Show 2', 'Show', 'Alone', 'Show Movie', 'Film']);
+    expect(titles('series')).toEqual(['Show 2', 'Alone', 'Film']);
+    expect(titles('movies')).toEqual(['Show Movie', 'Film']);
+    expect(titles('series', 2)).toEqual(['Show 2', 'Alone']);
+  });
+
+  it('say how many of its series a title is the best of', () => {
+    const { top, among } = topOf(view, 'series', series);
+    expect([...among]).toEqual([['oa:show 2', 3]]);
+    expect(renderTop(top, among)).toContain('<span class="top-item__of">best of 3</span>');
+    expect(renderTop(topOf(view, 'all', series).top)).not.toContain('best of');
+  });
+
+  it('take the smaller cover on a phone from place 4 on, and for a heavy PNG next to first place', () => {
+    const covers = annotate(
+      ['png', 'png', 'jpg', 'jpg'].map((ext, i) => item(`T${i}`, { score: 10 - i, image: `https://s4.anilist.co/cover/medium/${i}.${ext}` })),
+      {},
+    );
+    const sizes = [...renderTop(covers).matchAll(/sizes="([^"]+)"/g)].map((m) => m[1]);
+    expect(sizes).toEqual(['240px', '(max-width: 44.99rem) 75px, 200px', '200px', '(max-width: 44.99rem) 75px, 150px']);
+  });
+});
+
+describe('the honorable mentions under the Top 10', () => {
+  const names = Array.from({ length: 10 }, (_, i) => `T${i}`);
+  const view = annotate(
+    [...names.map((n) => item(n, { score: 9 })), item('Lower', { score: 5 }), item('Low', { score: 6 }), item('Open', { score: null, status: 'Watching', watched: 2 })],
+    Object.fromEntries(['oa:t3', 'oa:lower', 'oa:low', 'oa:open'].map((k) => [k, note({ highlight: true })])),
+  );
+
+  it('are the ones that did not make it, the best first and those without a score last', () => {
+    expect(honorableMentions(view).map((i) => i.title)).toEqual(['Low', 'Lower', 'Open']);
+  });
+
+  it('show their score, or their status when there is none; nothing at all without a mention', () => {
+    const html = renderMentions(honorableMentions(view));
+    expect(html).toContain('data-open="oa:low"');
+    expect(html).toContain('<p class="hm__meta">Watching · TV · 2020</p>');
+    expect(html).toMatch(/hm__meta"><span class="score-chip"[^>]*><span class="vh">My score <\/span>60<\/span>TV · 2020<\/p>/);
+    expect(html).toContain('href="?tier=highlighted#list" data-list-link');
+    expect(renderMentions([])).toBe('');
   });
 });
 

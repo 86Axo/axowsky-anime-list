@@ -151,7 +151,7 @@ export function cover(item: ViewItem, { large = false, eager = false, priority =
   let srcset = '';
   if (large) srcset = ` srcset="${esc(item.image)} 225w, ${esc(largeCover(item.image))} 425w" sizes="${esc(sizes ?? '225px')}"`;
   // sizes="auto" lets the browser pick by the rendered width, which differs between list and grid view.
-  else if (small && !eager) srcset = ` srcset="${esc(small)} 100w, ${esc(item.image)} 230w" sizes="auto"`;
+  else if (small && !eager) srcset = ` srcset="${esc(small)} 100w, ${esc(item.image)} 230w" sizes="${esc(sizes ?? 'auto')}"`;
   // The cover's own main color stands in while it loads, and if it never does.
   const tint = item.coverColor && /^#[0-9a-f]{6}$/.test(item.coverColor) ? ` style="background-color:${item.coverColor}"` : '';
   return (
@@ -382,21 +382,36 @@ function topPicks(item: ViewItem): string {
   return picks ? `<div class="top-item__picks">${picks}</div>` : '';
 }
 
-/** The first three stand on a podium, with the reasons on its steps; the rest follow in one row of covers. */
-export function renderTop(items: ViewItem[]): string {
+/**
+ * Widths to say a cover of the Top 10 has. On a phone a smaller one than it really has, so that the
+ * browser takes the 230px file: on such a small cover that is still nearly two dots of the picture
+ * for each one of the page, for a third of the bytes. First place always gets the large file, and
+ * so do the other two on the podium unless it is a PNG (three to five times the size of a JPEG).
+ */
+const topSizes = (item: ViewItem, rank: number): string => {
+  const real = rank === 1 ? '240px' : rank <= 3 ? '200px' : '150px';
+  return rank > 3 || (rank > 1 && item.image?.endsWith('.png')) ? `(max-width: 44.99rem) 75px, ${real}` : real;
+};
+
+/**
+ * The first three stand on a podium, with the reasons on its steps; the rest follow in one row of
+ * covers. `among`: how many titles of its series one is the best of, to be said next to its score.
+ */
+export function renderTop(items: ViewItem[], among: ReadonlyMap<string, number> = new Map()): string {
   if (items.length === 0) return `<p class="top-empty">No rated titles yet.</p>`;
   const title = (item: ViewItem, rank: number) =>
     `<p class="title-line"><span class="vh">Rank ${rank}: </span><button class="top-item__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>`;
+  const bestOf = (item: ViewItem) => (among.has(item.key) ? `<span class="top-item__of">best of ${among.get(item.key)}</span>` : '');
   const podium = items.slice(0, 3).map((item, idx) => {
     const rank = idx + 1;
     const meta = [item.type, item.year, item.studio].filter(Boolean).map((v) => esc(String(v))).join(' · ');
     return (
       `<li class="${marks(item, 'top-item')} top-item--podium top-item--p${rank}"${tintStyle(item)}>` +
-      `<div class="top-item__cover">${cover(item, { large: true, sizes: rank === 1 ? '240px' : '200px' })}${ribbon(item)}${ring(item)}</div>` +
+      `<div class="top-item__cover">${cover(item, { large: true, sizes: topSizes(item, rank) })}${ribbon(item)}${ring(item)}</div>` +
       `<div class="top-item__step"><span class="top-item__rank" aria-hidden="true">${rank}</span>` +
       title(item, rank) +
       (meta ? `<p class="top-item__meta">${meta}</p>` : '') +
-      `<span class="badge-row">${tierBadge(item.final)}</span>` +
+      `<span class="badge-row">${tierBadge(item.final)}${bestOf(item)}</span>` +
       topPicks(item) +
       `</div></li>`
     );
@@ -404,12 +419,32 @@ export function renderTop(items: ViewItem[]): string {
   const rest = items.slice(3).map(
     (item, idx) =>
       `<li class="${marks(item, 'top-item')}">` +
-      `<div class="top-item__cover">${cover(item, { large: true, sizes: '150px' })}${ribbon(item)}${ring(item)}</div>` +
+      `<div class="top-item__cover">${cover(item, { large: true, sizes: topSizes(item, idx + 4) })}${ribbon(item)}${ring(item)}</div>` +
       `<span class="top-item__rank" aria-hidden="true">${idx + 4}</span>` +
       title(item, idx + 4) +
-      `<span class="badge-row">${tierBadge(item.final, true)}</span></li>`,
+      `<span class="badge-row">${tierBadge(item.final, true)}${bestOf(item)}</span></li>`,
   );
   return `<ol class="top__podium">${podium.join('')}</ol>` + (rest.length > 0 ? `<ol class="top__rest" start="4">${rest.join('')}</ol>` : '');
+}
+
+/**
+ * The honorable mentions under the Top 10, on small cards; nothing without any. Their covers are
+ * 56px wide: the `sizes` makes every screen take the 100px file, a third of the next one.
+ */
+export function renderMentions(items: ViewItem[]): string {
+  if (items.length === 0) return '';
+  const cards = items.map(
+    (item) =>
+      `<li class="hm"><div class="hm__cover">${cover(item, { sizes: '33px' })}${ribbon(item, false)}</div><div class="hm__body">` +
+      `<p class="title-line"><button class="hm__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button></p>` +
+      `<p class="hm__meta">${item.final === null ? '' : scoreChip(item.final)}${esc([item.final === null ? item.status : null, item.type, item.year].filter(Boolean).join(' · '))}</p>` +
+      `</div></li>`,
+  );
+  return (
+    `<div class="hms__head"><h3 class="hms__title">Honorable mentions</h3><p class="section__note">Worth a nod, whatever their score</p>` +
+    `<a class="group-btn" href="?tier=highlighted#list" data-list-link>Show in the list</a></div>` +
+    `<ul class="hms">${cards.join('')}</ul>`
+  );
 }
 
 // ── Full list ────────────────────────────────────────────────────────────────
