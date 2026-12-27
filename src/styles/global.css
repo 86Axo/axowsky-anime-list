@@ -4030,8 +4030,33 @@ html[data-titles='en'] .t-en {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+/* The sentence about the picked bar takes the place of the other one. */
+.tilt__split {
+  position: relative;
+}
+.tilt__pick {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.is-picking .tilt__all {
+  visibility: hidden;
+}
+.tilt__link {
+  /* The text is small, the area to tap is not. */
+  padding-block: 0.625rem;
+  color: var(--accent);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tilt__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .tilt__chart {
   display: flex;
+  touch-action: pan-y;
+  user-select: none;
   block-size: 7rem;
   padding-block-end: 1.25rem;
 }
@@ -4043,20 +4068,33 @@ html[data-titles='en'] .t-en {
   align-items: flex-end;
   padding-inline: 1px;
   border-block-end: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+.tilt__step:has(:disabled) {
+  cursor: default;
+}
+.tilt__step:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 .tilt__step i {
+  --bar: color-mix(in oklab, var(--text-3) 62%, var(--surface));
   flex: 1;
   border-radius: 3px 3px 0 0;
-  background: color-mix(in oklab, var(--text-3) 62%, var(--surface));
+  background: var(--bar);
 }
 .tilt__step--up i {
-  background: var(--up);
+  --bar: var(--up);
 }
 .tilt__step--down i {
-  background: var(--down);
+  --bar: var(--down);
+}
+/* A color and no opacity: that would be a layer for every bar. */
+.is-picking .tilt__step:not(.is-picked) i {
+  background: color-mix(in oklab, var(--bar) 42%, var(--surface));
 }
 @media (hover: hover) {
-  .tilt__step:hover {
+  .tilt__step:hover:not(:has(:disabled)) {
     background: var(--surface-2);
   }
 }
@@ -5507,7 +5545,7 @@ body::after {
   }
   .motion .takes.is-in .tilt__step i {
     transform-origin: bottom;
-    transition: scale 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 18ms);
+    transition: scale 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 18ms), background-color 0.12s;
   }
   .motion .takes.is-in :is(.take__bar, .take__me) {
     transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 70ms), translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 70ms);

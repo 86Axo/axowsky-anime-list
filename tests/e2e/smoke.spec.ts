@@ -586,6 +586,69 @@ test('"All" in the hot takes sorts the list by how far my score is from the comm
   expect(high).toEqual([...high].sort((a, b) => b - a));
 });
 
+test('a bar in the chart of the hot takes tells its titles, and leads to them in the list', async ({ page, isMobile }) => {
+  await ready(page);
+  const tilt = page.locator('.tilt');
+  test.skip((await tilt.count()) === 0, 'no community scores in the data');
+  await tilt.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const bars = tilt.locator('.tilt__step:has(input:enabled)');
+  const [first, second] = [bars.nth(0), bars.nth(1)];
+  const says = (bar: typeof first) => bar.locator('.tilt__says').innerText();
+  const pick = tilt.locator('.tilt__pick');
+  const height = (await tilt.boundingBox())!.height;
+  await expect(tilt.locator('.tilt__all')).toBeVisible();
+  await expect(pick).toBeEmpty();
+
+  if (isMobile) {
+    // A tap picks, another one lets go; only the link leads away.
+    await first.tap();
+    await expect(pick).toContainText(await says(first));
+    await expect(tilt.locator('.tilt__all')).toBeHidden();
+    await second.tap();
+    await expect(pick).toContainText(await says(second));
+    await second.tap();
+    await expect(pick).toBeEmpty();
+    await expect(tilt.locator('.tilt__all')).toBeVisible();
+    // A finger drawn along the bars picks each one it comes to.
+    const [from, to] = [(await second.boundingBox())!, (await first.boundingBox())!];
+    const at = (box: typeof from) => [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at({ ...from, x: (from.x + to.x) / 2 }) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(to) });
+    // The finger comes to rest: after a fling the browser itself swallows the next tap, on any page.
+    await page.waitForTimeout(150);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(pick).toContainText(await says(first));
+    expect(new URL(page.url()).search).toBe('');
+  } else {
+    await second.hover();
+    await expect(pick).toContainText(await says(second));
+    await first.hover();
+    await expect(pick).toContainText(await says(first));
+    await expect(tilt.locator('.is-picked')).toHaveCount(1);
+    await page.locator('#takes-title').hover();
+    await expect(pick).toBeEmpty();
+    await expect(tilt.locator('.tilt__all')).toBeVisible();
+    // The keyboard picks with the arrows and stays in the chart.
+    await first.locator('input').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(pick).toContainText(await says(second));
+    await page.keyboard.press('ArrowLeft');
+    await expect(pick).toContainText(await says(first));
+    expect(new URL(page.url()).search).toBe('');
+  }
+  expect((await tilt.boundingBox())!.height).toBe(height);
+
+  const [count, at] = [parseInt(await says(first)), await first.locator('input').inputValue()];
+  await (isMobile ? pick.locator('a').tap() : first.click());
+  await expect(page).toHaveURL(new RegExp(`[?&]q=gap%3A${at}&sort=gap`));
+  await expect(page.locator('#list')).toBeInViewport();
+  await expect(page.locator('#result-count')).toContainText(new RegExp(`^${count} of `));
+  await page.locator('#clear-filters').click();
+  await expect(page.locator('#result-count')).toContainText('Showing all');
+});
+
 for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const) {
   test(`the ${id} section shows whole rows and expands to everything`, async ({ page }) => {
     // Notes of our own, so the test has a ranking and enough picks in any data.

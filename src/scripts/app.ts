@@ -55,6 +55,7 @@ import { countUp, ENDLESS_EFFECTS, flipCovers, flipRows, reducedMotion, revealOn
 import type { Charts } from './charts';
 import { genreSection } from './genres';
 import type { Wall } from './wall';
+import { gapChart } from './takes';
 import { topSection } from './top';
 import { watchingSection } from './watching';
 import { initThemeToggle, initTitlesToggle } from './theme';
@@ -86,7 +87,9 @@ countUp($('stats'));
 // A quarter of it, so that a phone held sideways can show that much as well.
 revealOnce($('top-list'), 0.25);
 revealOnce($('genre-best'), 0.15, genreCards.deal);
-revealOnce(document.getElementById('hot-takes'), 0.2);
+const takes = document.getElementById('hot-takes'); // null without community scores
+revealOnce(takes, 0.2);
+if (takes) gapChart(takes);
 // The cards of the best characters lie face down until then; `is-dealt` clears that away afterwards.
 revealOnce($('chars'), 0.2, () => setTimeout(() => $('chars').classList.add('is-dealt'), 1400));
 revealOnce($('eps'), 0.2);
@@ -1033,7 +1036,6 @@ function renderAll(): void {
   chartsOld = true;
   charts?.draw(items, series, true);
   genreCards.render();
-  const takes = document.getElementById('hot-takes');
   if (takes) takes.innerHTML = renderHotTakes(hotTakes(items), gapStats(items));
   characters = favoriteCharacters(items);
   episodes = bestEpisodes(items);

@@ -1,6 +1,6 @@
 import { tierById } from '../config/rating';
 import { STATUSES, type Status } from './types';
-import { communityOf, isRated, scoreGap, type ViewItem } from './model';
+import { communityOf, gapStep, isRated, scoreGap, type ViewItem } from './model';
 
 /** `gap` is how far my score is above the community's. */
 export type SortKey = 'score' | 'title' | 'community' | 'gap';
@@ -105,11 +105,17 @@ interface Search {
   studio: string | null;
   /** `year:2016` */
   year: string | null;
+  /** `gap:-20`: the titles of one bar in the chart of "Hot takes", from 18 to 22 points below the community. */
+  gap: number | null;
 }
 function parseSearch(q: string): Search {
-  const search: Search = { words: [], studio: null, year: null };
-  const rest = q.replace(/(?<!\S)(studio|year):(?:"([^"]*)"|(\S+))/gi, (_, key: string, quoted?: string, word?: string) => {
+  const search: Search = { words: [], studio: null, year: null, gap: null };
+  let rest = q.replace(/(?<!\S)(studio|year):(?:"([^"]*)"|(\S+))/gi, (_, key: string, quoted?: string, word?: string) => {
     search[key.toLowerCase() as 'studio' | 'year'] = fold(quoted ?? word ?? '').trim() || null;
+    return ' ';
+  });
+  rest = rest.replace(/(?<!\S)gap:([+−-]?)(\d+)(?!\S)/gi, (_, sign: string, points: string) => {
+    search.gap = gapStep(Number(points) * (sign && sign !== '+' ? -1 : 1));
     return ' ';
   });
   search.words = fold(rest).split(/\s+/).filter(Boolean);
@@ -239,7 +245,7 @@ export function applyState(items: ViewItem[], state: ListState, english = false)
  */
 export function searchList(items: ViewItem[], state: ListState, english = false): { items: ViewItem[]; close: boolean } {
   const status = STATUS_BY_SLUG[state.status];
-  const { words: tokens, studio, year } = parseSearch(state.q);
+  const { words: tokens, studio, year, gap } = parseSearch(state.q);
   // Decided over the whole list, so every status tab agrees on exact or close.
   const close = tokens.length > 0 && !items.some((i) => matchesSearch(i, tokens));
   const search = close ? matchesClosely : matchesSearch;
@@ -252,6 +258,7 @@ export function searchList(items: ViewItem[], state: ListState, english = false)
         (state.tier === 'none' ? i.tierId === null : state.tier === 'highlighted' ? i.highlight : i.tierId === state.tier)) &&
       (!studio || fold(i.studio ?? '').trim() === studio) &&
       (!year || String(i.year) === year) &&
+      (gap === null || (isRated(i) && scoreGap(i) !== null && gapStep(scoreGap(i)!) === gap)) &&
       search(i, tokens),
   );
   const byTitle = (a: ViewItem, b: ViewItem) => shownTitle(a, english).localeCompare(shownTitle(b, english), 'en', { sensitivity: 'base' });

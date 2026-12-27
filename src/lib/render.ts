@@ -619,19 +619,19 @@ function renderTilt(stats: GapStats, source: string): string {
   const bars = stats.steps
     .map(
       (s, i) =>
-        `<span class="tilt__step tilt__step--${s.at > 0 ? 'up' : s.at < 0 ? 'down' : 'even'}" style="--i:${i}" title="${s.count} ${s.count === 1 ? 'title' : 'titles'}: ${gapRange(s.at)}">` +
+        `<label class="tilt__step tilt__step--${s.at > 0 ? 'up' : s.at < 0 ? 'down' : 'even'}" style="--i:${i}">` +
+        `<input class="vh" type="radio" name="gap" value="${s.at}"${s.count === 0 ? ' disabled' : ''}>` +
         `<i style="block-size:${s.count === 0 ? 0 : Math.max(3, Math.round((s.count / most) * 100))}%"></i>` +
-        (s.at % 25 === 0 ? `<b>${signed(s.at).replace('±', '')}</b>` : '') +
-        `</span>`,
+        (s.at % 25 === 0 ? `<b aria-hidden="true">${signed(s.at).replace('±', '')}</b>` : '') +
+        `<span class="tilt__says vh"><strong>${s.count} ${s.count === 1 ? 'title' : 'titles'}</strong> ${gapRange(s.at)} ${s.at === 0 ? 'of ' : ''}${esc(source)}</span></label>`,
     )
     .join('');
   return (
     `<div class="tilt"><div class="tilt__sum">` +
     `<p class="tilt__mean"><strong class="tilt__num tilt__num--${dir}">${Math.abs(mean)}</strong> <span>${esc(verdict)}</span></p>` +
-    `<p class="tilt__split">Of ${stats.rated} titles I score <strong>${stats.lower}</strong> lower, <strong>${stats.higher}</strong> higher and <strong>${stats.same}</strong> the same.</p></div>` +
-    `<div class="tilt__chart" role="img" aria-label="${esc(
-      `How far my scores are from ${source}'s. ${stats.steps.filter((s) => s.count > 0).map((s) => `${gapRange(s.at)}: ${s.count}`).join(', ')}.`,
-    )}">${bars}</div></div>`
+    // The sentence about a picked bar lies over the first one, so that nothing moves (takes.ts).
+    `<p class="tilt__split"><span class="tilt__all">Of ${stats.rated} titles I score <strong>${stats.lower}</strong> lower, <strong>${stats.higher}</strong> higher and <strong>${stats.same}</strong> the same.</span><span class="tilt__pick"></span></p></div>` +
+    `<div class="tilt__chart" role="radiogroup" aria-label="${esc(`How far my scores are from ${source}'s`)}">${bars}</div></div>`
   );
 }
 
@@ -646,7 +646,8 @@ export function renderHotTakes(takes: HotTakes, stats: GapStats): string {
     const c = communityOf(item)!;
     return (
       `<li class="${marks(item, 'take')}" style="--i:${i};--me:${onScale(item.final!)};--them:${onScale(c.score)}">` +
-      `<div class="take__cover">${cover(item)}${ribbon(item)}</div>` +
+      // 48px wide. The smaller number keeps the 100px file, as on a computer, for the sharp screens of phones.
+      `<div class="take__cover">${cover(item, { sizes: '33px' })}${ribbon(item)}</div>` +
       `<button class="take__title open-btn" type="button" data-open="${esc(item.key)}">${titleHtml(item)}</button>` +
       `<span class="take__gap">${gapChip(item)}</span>` +
       `<div class="take__scale"><div class="take__track"><span class="take__bar"></span>` +

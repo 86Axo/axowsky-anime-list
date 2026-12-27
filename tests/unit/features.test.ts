@@ -110,8 +110,24 @@ describe('hot takes', () => {
     const html = renderHotTakes(hotTakes(view), stats);
     expect(html).toContain('<strong class="tilt__num tilt__num--down">2.2</strong> <span>points below AniList on average</span>');
     expect(html).toContain('Of 6 titles I score <strong>2</strong> lower, <strong>3</strong> higher and <strong>1</strong> the same.');
-    expect(html).toContain('title="1 title: 43 to 47 points below"');
+    expect(html).toContain('<strong>1 title</strong> 43 to 47 points below AniList</span>');
+    expect(html).toContain('<strong>2 titles</strong> within 2 points of AniList</span>');
+    // A step without titles cannot be picked.
+    expect(html.match(/<input class="vh" type="radio" name="gap" value="-?\d+">/g)).toHaveLength(5);
+    expect(html.match(/<input [^>]* disabled>/g)).toHaveLength(11);
     expect(html).toContain('data-gap-link="asc">All 2<');
+  });
+
+  it('finds the titles of each bar in the list, as many as the bar says', () => {
+    const planned = annotate([item('Planned', { score: 10, status: 'Plan to Watch', community: { score: 80, source: 'anilist' } }), item('Unknown', { score: 9 })], {});
+    const all = [...view, ...planned];
+    const find = (q: string) => searchList(all, { ...DEFAULT_STATE, q }).items.map((i) => i.title);
+    for (const { at, count } of gapStats(all).steps) expect(find(`gap:${at}`), `gap:${at}`).toHaveLength(count);
+    expect(find('gap:30')).toEqual(['Loved']);
+    expect(find('gap:+30 loved')).toEqual(['Loved']);
+    expect(find('gap:-45 loved')).toEqual([]);
+    expect(find('gap:−45')).toEqual(find('gap:-45')); // a real minus sign as well
+    expect(find('gap:-45')).toHaveLength(1);
   });
 
   it('shows no chart while no title has both scores', () => {

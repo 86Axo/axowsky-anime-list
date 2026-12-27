@@ -352,14 +352,13 @@ export interface GapStats {
 }
 /** Half a step on either side of its middle: 20 stands for the gaps from 18 to 22. */
 export const GAP_STEP = 5;
+/** The step a gap falls into, by its middle. */
+export const gapStep = (gap: number): number => Math.round(gap / GAP_STEP) * GAP_STEP || 0; // no "-0"
 
 export function gapStats(items: ViewItem[]): GapStats {
   const gaps = items.filter(isRated).flatMap((i) => scoreGap(i) ?? []);
   const counts = new Map<number, number>();
-  for (const g of gaps) {
-    const at = Math.round(g / GAP_STEP) * GAP_STEP || 0; // no "-0"
-    counts.set(at, (counts.get(at) ?? 0) + 1);
-  }
+  for (const g of gaps) counts.set(gapStep(g), (counts.get(gapStep(g)) ?? 0) + 1);
   const steps: GapStats['steps'] = [];
   if (gaps.length > 0) {
     // At least ten points to each side, so that the middle is never at the very edge.
