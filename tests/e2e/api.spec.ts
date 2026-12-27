@@ -336,7 +336,7 @@ test('the admin panel edits notes and reorders the Top 10', async ({ browser, re
   await expect(visitor.locator('#details .details__picks')).toContainText('My Song 3');
   await visitor.keyboard.press('Escape');
   // Both sections rank them; each opens the title.
-  await expect(visitor.locator('#characters-note')).toHaveText('1 ranked');
+  await expect(visitor.locator('#characters-note')).toHaveText('1 character, all ranked');
   await expect(visitor.locator('#chars .cc')).toContainText('Kanade Tachibana');
   await expect(visitor.locator('#chars .cc .tier__num')).toHaveText('97');
   await expect(visitor.locator('#eps .ep')).toContainText('My Song 3');
@@ -430,6 +430,7 @@ test('the panel keeps notes safe: not loaded, changed in another tab, not saved 
   const save = row.getByRole('button', { name: 'Save', exact: true });
   const open = async () => {
     await page.goto('/admin/');
+    await expect(page.locator('#adm-user')).toHaveText('Signed in as e2e-admin');
     await page.locator('#adm-search').fill('angel beats');
     await expect(row).toHaveCount(1);
     await row.locator('.adm-row__head').click();

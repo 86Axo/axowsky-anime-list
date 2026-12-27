@@ -97,7 +97,8 @@ const fold = (s: string): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\n]+/gu, ' ');
 
-const searchText = (item: ViewItem): string => fold([item.title, item.titleEn ?? '', item.studio ?? '', ...item.tags].join(' \n '));
+const searchText = (item: ViewItem): string =>
+  fold([item.title, item.titleEn ?? '', item.studio ?? '', item.favoriteCharacter ?? '', ...item.tags].join(' \n '));
 
 interface Search {
   words: string[];

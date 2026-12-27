@@ -35,6 +35,7 @@ import {
   episodesNote,
   renderCharacters,
   renderPortraits,
+  SPARE,
   renderEpisodes,
   renderDetails,
   renderHotTakes,
@@ -935,6 +936,8 @@ interface PicksSection {
   box: HTMLElement;
   toggle: HTMLElement;
   expanded: boolean;
+  /** What "Show all" has still to put into the lists. */
+  left: { list: Element; entry: Element }[];
 }
 const picks = (id: string, box: string, of: Pick<PicksSection, 'count' | 'note' | 'html'>): PicksSection => ({
   ...of,
@@ -942,6 +945,7 @@ const picks = (id: string, box: string, of: Pick<PicksSection, 'count' | 'note' 
   box: $(box),
   toggle: $(`${box}-toggle`),
   expanded: false,
+  left: [],
 });
 let characters = favoriteCharacters(items);
 /** The order of the characters without a score. */
@@ -982,7 +986,34 @@ function glideCharTabs(): void {
   const tabs = document.querySelector<HTMLElement>('#chars .chars-tabs');
   charGlider = tabs && tabGlider(tabs);
 }
+/** Entries that "Show all" adds at a time. */
+const PICKS_STEP = 12;
+/**
+ * The rest of the entries joins the ones that are there, which keep their pictures. A few per frame:
+ * all of them at once would hold up a slow phone for almost half a second.
+ */
+function expandPicks(p: PicksSection): void {
+  const all = document.createElement('template');
+  all.innerHTML = p.html(true);
+  const full = all.content.querySelectorAll('[data-target]');
+  p.left = [...p.box.querySelectorAll('[data-target]')].flatMap((list, n) => {
+    for (const entry of list.children) entry.removeAttribute('data-cut');
+    return [...full[n]!.children].slice(list.children.length).map((entry) => ({ list, entry }));
+  });
+  const add = (): void => {
+    for (const { list, entry } of p.left.splice(0, PICKS_STEP)) list.append(entry);
+    if (p.left.length > 0) requestAnimationFrame(() => setTimeout(add));
+  };
+  add();
+}
+function collapsePicks(p: PicksSection): void {
+  p.left = [];
+  for (const list of p.box.querySelectorAll<HTMLElement>('[data-target]')) {
+    for (const entry of [...list.children].slice(Number(list.dataset.target) + SPARE)) entry.remove();
+  }
+}
 function renderPicks(p: PicksSection): void {
+  p.left = [];
   p.box.innerHTML = p.html(p.expanded);
   if (p.box.id === 'chars') glideCharTabs();
   p.section.hidden = $(`nav-${p.section.id}`).hidden = p.count() === 0;
@@ -1003,7 +1034,9 @@ for (const p of picksSections) {
   p.toggle.addEventListener('click', () => {
     p.expanded = !p.expanded;
     p.toggle.setAttribute('aria-expanded', String(p.expanded));
-    renderPicks(p);
+    if (p.expanded) expandPicks(p);
+    else collapsePicks(p);
+    fitPicks(p);
     if (!p.expanded) p.section.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   });
 }

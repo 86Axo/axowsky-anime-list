@@ -672,7 +672,7 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     );
     await page.route('**/api/annotations', (r) => r.fulfill({ json: { annotations } }));
     await ready(page);
-    await expect(page.locator(`#${id}-note`)).toHaveText('20 ranked, 40 not scored yet');
+    await expect(page.locator(`#${id}-note`)).toHaveText(id === 'characters' ? '60 characters, 20 ranked' : '20 ranked, 40 not scored yet');
     const entries = page.locator(`#${box} :is(.char, .cc, .ep, .rk-row)`);
     // Five characters on cards, four episodes on the film strip.
     await expect(page.locator(`#${box} :is(.cc, .ep) .tier__num`)).toHaveText(['100', '99', '98', '97', ...(id === 'characters' ? ['96'] : [])]);
@@ -703,14 +703,22 @@ for (const [id, box] of [['characters', 'chars'], ['episodes', 'eps']] as const)
     // Every list ends in a full row.
     const cols = await rows.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
     expect((await rows.locator('.rk-row:not([data-cut])').count()) % cols).toBe(0);
-    expect(await entries.count()).toBeLessThan(60);
-    await toggle.click();
+    const few = await entries.count();
+    expect(few).toBeLessThan(60);
+    // The ones that are there stay as they are; the rest joins them, also when the button is pressed again meanwhile.
+    await entries.evaluateAll((all) => all.forEach((e) => e.setAttribute('data-seen', '')));
+    await toggle.evaluate((b) => [1, 2, 3].forEach(() => (b as HTMLElement).click()));
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(entries).toHaveCount(60);
+    await expect(page.locator(`#${box} [data-seen]`)).toHaveCount(few);
+    await expect(page.locator(`#${box} [data-cut]`)).toHaveCount(0);
+    const keys = await entries.locator('.open-btn').evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.open));
+    expect(new Set(keys).size).toBe(60);
     await expect(entries.last()).toBeVisible();
     await toggle.click();
     await expect(toggle).toHaveText('Show all 60');
-    expect(await entries.count()).toBeLessThan(60);
+    await expect(entries).toHaveCount(few);
+    expect((await rows.locator('.rk-row:not([data-cut])').count()) % cols).toBe(0);
   });
 }
 

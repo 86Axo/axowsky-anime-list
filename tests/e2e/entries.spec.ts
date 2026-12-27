@@ -244,6 +244,8 @@ test('a title is still added when only its score cannot be saved, and the panel 
   const page = await context.newPage();
   try {
     await page.goto('/admin/');
+    // The panel listens once its data is there; a click before that is lost.
+    await expect(page.locator('#adm-user')).toHaveText('Signed in as e2e-admin');
     await page.locator('.adm-tabs [data-panel="add"]').click();
     await page.locator('#add-search').fill('brotherhood');
     await page.locator('#add-results .add-result', { hasText: FMAB.title }).click();
@@ -272,6 +274,7 @@ test('the notes editor changes the status and episodes of a title on my list unt
   const page = await context.newPage();
   try {
     await page.goto('/admin/');
+    await expect(page.locator('#adm-user')).toHaveText('Signed in as e2e-admin');
     await page.locator('#adm-search').fill(target.title);
     const row = page.locator('.adm-row:visible').first();
     await row.locator('.adm-row__head').click();

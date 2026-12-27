@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { annotationsFingerprint, characterKey, sanitizeAnnotation } from '../../src/lib/annotations';
 import { annotate, bestEpisodes, episodesByPlace, favoriteCharacters, seasonPlace, unscoredCharacters, type ListItem } from '../../src/lib/model';
+import { DEFAULT_STATE, searchList } from '../../src/lib/query';
 import { charactersNote, episodesNote, renderCharacters, renderDetails, renderEpisodes, renderItem, renderPortraits } from '../../src/lib/render';
 
 const item = (title: string, score = 8): ListItem =>
@@ -48,10 +49,10 @@ describe('the rankings', () => {
     const v = view({ A: hero('Low', 60), B: hero('High', 99), C: hero('Best title'), D: hero('Other'), E: hero('HIGH', 99) }, { C: 10, D: 7, E: 9 });
     const chars = favoriteCharacters(v);
     expect(chars.map((c) => [c.name, c.score])).toEqual([['High', 99], ['Low', 60], ['Best title', null], ['Other', null]]);
-    expect(charactersNote(chars)).toBe('2 ranked, 2 not scored yet');
+    expect(charactersNote(chars)).toBe('4 characters, 2 ranked');
     const html = renderCharacters(chars);
     expect(html).toContain('/character/large/b1-x.png'); // sharp on the large card
-    expect(html).toContain('<h3 class="rk-rest">Not scored yet</h3>');
+    expect(html).toContain('<h3 class="rk-rest">More favorites</h3>');
     expect(html.match(/class="cc cc--/g)).toHaveLength(2);
     expect(html).not.toContain('chars-tabs'); // two portraits need no orders
   });
@@ -64,7 +65,16 @@ describe('the rankings', () => {
     expect(html.match(/ cc--top/g)).toHaveLength(2);
     expect(html).toContain('<ol class="rk-rows" start="6"');
     expect(html).toContain('<span class="vh">Rank </span>6</span>');
-    expect(html).not.toContain('Not scored yet');
+    expect(html).not.toContain('More favorites');
+    expect(charactersNote(favoriteCharacters(v))).toBe('7 characters, all ranked');
+  });
+
+  it('are found in the list by the name of the character, a typo included', () => {
+    const v = view({ A: hero('Rimuru Tempest', 95), B: hero('Émile'), C: {} });
+    const find = (q: string) => searchList(v, { ...DEFAULT_STATE, q });
+    expect(find('rimuru').items.map((i) => i.title)).toEqual(['A']);
+    expect(find('emile').items.map((i) => i.title)).toEqual(['B']);
+    expect(find('rimuro')).toMatchObject({ close: true, items: [{ title: 'A' }] });
   });
 
   it('puts the characters without a score in the order asked for', () => {

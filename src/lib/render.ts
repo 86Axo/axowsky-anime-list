@@ -718,15 +718,15 @@ export function renderGenreBest(groups: GenreBest[]): string {
 /** How many entries a list shows before "Show all"; the browser rounds it up to whole rows. */
 const ROWS_SHOWN = 9;
 /** Entries in the page beyond that number, so that there is something to round up with. */
-const SPARE = 8;
+export const SPARE = 8;
 
-/** A list in a section that is cut to `target` entries until all of it is asked for. */
+/** A list in a section that is cut to `target` entries (data-target) until all of it is asked for. */
 function cutList(tag: 'ol' | 'ul', cls: string, attrs: string, entries: string[], target: number, all: boolean): string {
   if (entries.length === 0) return '';
   const html = all
     ? entries
     : entries.slice(0, target + SPARE).map((li, i) => (i < target ? li : li.replace('<li ', '<li data-cut ')));
-  return `<${tag} class="${cls}"${attrs}${all ? '' : ` data-target="${target}"`}>${html.join('')}</${tag}>`;
+  return `<${tag} class="${cls}"${attrs} data-target="${target}">${html.join('')}</${tag}>`;
 }
 
 interface RankEntry {
@@ -759,15 +759,19 @@ function rankRows(ranked: RankEntry[], from: number, all: boolean): string {
 }
 
 /** The heading over the picks without a score; only needed below a ranking. */
-const unscoredHead = (ranked: number, rest: number): string => (ranked > 0 && rest > 0 ? '<h3 class="rk-rest">Not scored yet</h3>' : '');
+const unscoredHead = (ranked: number, rest: number, words = 'Not scored yet'): string => (ranked > 0 && rest > 0 ? `<h3 class="rk-rest">${words}</h3>` : '');
 
 /** "12 ranked, 161 not scored yet", or what the order is while nothing has a score. */
 const picksNote = (what: string, ranked: number, total: number): string =>
   ranked === 0
     ? `${total} ${what}${total === 1 ? '' : 's'}, from my best-rated titles down`
     : `${ranked} ranked${total > ranked ? `, ${total - ranked} not scored yet` : ''}`;
-export const charactersNote = (chars: FavoriteCharacter[]): string =>
-  picksNote('character', chars.filter((c) => c.score !== null).length, chars.length);
+/** "175 characters, 31 ranked" */
+export function charactersNote(chars: FavoriteCharacter[]): string {
+  const ranked = chars.filter((c) => c.score !== null).length;
+  if (ranked === 0) return picksNote('character', 0, chars.length);
+  return `${chars.length} character${chars.length === 1 ? '' : 's'}, ${ranked === chars.length ? 'all' : ranked} ranked`;
+}
 export const episodesNote = (items: ViewItem[]): string =>
   picksNote('episode', items.filter((i) => i.bestEpisodeScore !== null).length, items.length);
 
@@ -851,7 +855,7 @@ export function renderCharacters(chars: FavoriteCharacter[], all = false, order:
           ([id, name, title]) => `<button class="tab" type="button" data-order="${id}" aria-pressed="${id === order}" title="${title}">${name}</button>`,
         ).join('') +
         `</div>`;
-  const head = unscoredHead(scored.length, rest);
+  const head = unscoredHead(scored.length, rest, 'More favorites');
   return (
     (scored.length ? `<ol class="ccs">${scored.slice(0, CARDS).map(characterCard).join('')}</ol>` : '') +
     rankRows(rows, CARDS, all) +
